@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Päckchen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@500;700;800&display=swap" rel="stylesheet" />
+<style>
+:root{--bg:#0e0b14;--bg2:#1a1426;--text:#f3e6c4;--muted:#b3a47e;--gold:#e8b94a;--line:#2c2440}
+*{box-sizing:border-box;margin:0}
+/* HINTERGRUND: Bild liegt in public/hintergrund.jpg */
+html,body{height:100%;overflow:hidden;background:url('/hintergrund.jpg') center/cover no-repeat, var(--bg);color:var(--text);font-family:'Cinzel',Georgia,serif;-webkit-tap-highlight-color:transparent}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.ui{position:fixed;left:0;right:0;padding:16px 20px;display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none}
+.ui>*{pointer-events:auto}
+#top{top:0;padding-top:max(16px,env(safe-area-inset-top))}
+#bottom{bottom:0;padding-bottom:max(20px,env(safe-area-inset-bottom))}
+#logo{display:block;height:64px;max-width:80vw;object-fit:contain}
+
+/* ---- Schrift: Fantasy ---- */
+h1,.n{font-family:'Cinzel Decorative','Cinzel',Georgia,serif;font-weight:900;letter-spacing:.05em;color:#f6dd9a;text-shadow:0 2px 0 #5a3b0a,0 0 18px rgba(232,185,74,.45)}
+h1{font-size:1.6rem}
+.sub{color:var(--muted);font-size:.8rem;letter-spacing:.22em;text-transform:uppercase}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+.main{background:linear-gradient(#f4cf74,#c8932a);color:#2a1a02;font-weight:800;font-size:1.05rem;letter-spacing:.08em;padding:16px 36px;border-radius:14px;border:2px solid #6e4a0c;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 22px rgba(232,185,74,.35);text-shadow:0 1px 0 rgba(255,255,255,.35);min-width:240px;transition:transform .15s,opacity .2s}
+.main:active{transform:scale(.96)}
+.main:disabled{background:var(--bg2);color:var(--muted);border:1px solid var(--line);box-shadow:none;text-shadow:none;cursor:default}
+.link{background:none;color:var(--muted);font-size:.9rem;letter-spacing:.1em;padding:8px;text-decoration:underline;text-underline-offset:4px}
+#result{text-align:center;display:none}
+#result .r{font-size:.85rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase}
+#result .n{font-size:1.9rem}
+.hidden{display:none!important}
+
+/* ---- Sammlung ---- */
+#collection{position:fixed;inset:0;background:linear-gradient(rgba(14,11,20,.4),rgba(14,11,20,.4)),url('/hintergrund2.jpg') center/cover no-repeat,var(--bg);display:none;flex-direction:column;z-index:5}
+#collection.open{display:flex}
+.chead{padding:max(16px,env(safe-area-inset-top)) 20px 12px;display:flex;justify-content:space-between;align-items:baseline}
+.grid{flex:1;overflow:auto;padding:28px;display:grid;grid-template-columns:repeat(2,1fr);gap:28px;align-content:start}
+.card{aspect-ratio:1/1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:10px}
+.card.found{cursor:pointer}
+.card img{width:100%;flex:1;min-height:0;object-fit:contain;opacity:0;transition:opacity .3s;pointer-events:none}
+.card img.ready{opacity:1}
+.card.locked img{filter:brightness(0)}
+/* dicke Kontur mit Farbverlauf: außen Farbe, nach innen transparent.
+   Die Filter #o-common usw. baut main.js (Dicke dort einstellbar). */
+.card[data-r=common]{filter:url(#o-common)}
+.card[data-r=rare]{filter:url(#o-rare)}
+.card[data-r=epic]{filter:url(#o-epic)}
+.card[data-r=legendary]{filter:url(#o-legendary)}
+.card .nm{font-weight:800;font-size:1.05rem;letter-spacing:.04em;color:#fff3d0}
+.card .rr{font-weight:700;font-size:.75rem;letter-spacing:.14em;text-transform:uppercase;color:#e9d9ac}
+.card.locked .nm,.card.locked .rr{color:rgba(243,230,196,.5)}
+.cfoot{padding:8px 20px max(16px,env(safe-area-inset-bottom));display:flex;justify-content:space-between}
+#viewer{display:none}
+#viewer.on{display:flex}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div class="ui" id="top">
+  <img id="logo" src="/wort.png" alt="Tagespäckchen">
+  <h1 id="title" class="hidden">Tagespäckchen</h1>
+  <div class="sub" id="subtitle">Alle 24 Stunden ein neues Objekt</div>
+</div>
+
+<div class="ui" id="bottom">
+  <div id="result"><div class="r" id="rRarity"></div><div class="n" id="rName"></div></div>
+  <button class="main" id="openBtn">Päckchen öffnen</button>
+  <button class="link" id="collBtn">Sammlung</button>
+</div>
+
+<div class="ui hidden" id="viewer" style="bottom:0;padding-bottom:max(20px,env(safe-area-inset-bottom))">
+  <div id="vInfo" style="text-align:center"><div class="r" id="vRarity" style="font-weight:700;letter-spacing:.2em;text-transform:uppercase;font-size:.85rem"></div><div class="n" id="vName" style="font-size:1.9rem"></div></div>
+  <button class="main" id="vBack">Zurück</button>
+</div>
+
+<div id="collection">
+  <div class="chead"><h1>Sammlung</h1><span class="sub" id="count"></span></div>
+  <div class="grid" id="grid"></div>
+  <div class="cfoot">
+    <button class="link" id="resetTimer">Test: Sperre aufheben</button>
+    <button class="link" id="closeColl">Schließen</button>
+  </div>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

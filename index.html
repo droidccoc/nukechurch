@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en" class="ps2">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Daily Package</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@800&family=Doto:wght@900&family=Michroma&display=swap" rel="stylesheet" />
+<style>
+/* ---- Farben: hier anpassen. Große Schriftzüge: src/lettering.js, Metallrahmen: src/rahmen.js ---- */
+:root{
+  --ink:#0c0c16; --paper:#f5f5f2; --lime:#a4cf2f; --ice:#a8dcf5; --blue:#0f5f93; --orange:#f0571e; --green:#0f9a5c; --violet:#5a2a86; --slate:#5f6f7c;
+  --text:Copperplate,"Copperplate Gothic Bold",Cinzel,serif;
+  --led:'Doto','Courier New',monospace;      /* LED-Punkte: Schilder, Zahlen, Sammlung */
+  --info:'Michroma','Eurostile Extended',Arial,sans-serif;   /* kleine Hinweise */
+}
+*{box-sizing:border-box;margin:0}
+/* HINTERGRUND: Bild liegt in public/hintergrund.jpg (sichtbar, wenn USE_CHURCH = false) */
+html,body{height:100%;overflow:hidden;background:url('/hintergrund.jpg') center/cover no-repeat,var(--ink);color:var(--paper);font-family:var(--text);font-weight:700;-webkit-tap-highlight-color:transparent}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:6}
+.hidden{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* ---- Rasterkreuze ---- */
+#bogen,#bogen *{pointer-events:none}
+#bogen{position:fixed;inset:0;z-index:1}
+#raster{position:absolute;inset:0;opacity:.4;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='84'%3E%3Cpath d='M42 37v10M37 42h10' stroke='%23fff' stroke-width='1'/%3E%3C/svg%3E") center}
+#haut canvas{position:absolute;inset:0;width:100%;height:100%;animation:fadeIn .35s ease-out}
+
+.ui{position:fixed;left:0;right:0;z-index:3;padding:0 30px;display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none}
+.ui button{pointer-events:auto}
+.top{top:0;padding-top:max(32px,env(safe-area-inset-top))}
+.bottom{bottom:0;padding-bottom:max(38px,calc(env(safe-area-inset-bottom) + 24px))}
+
+/* ---- Schrift ---- */
+h1,.name{font-size:2rem;line-height:1;text-align:center}
+h1 canvas,.name canvas{margin-inline:auto;max-width:none}
+/* Hinweise: schmaler Papierstreifen. Seltenheit: schräges Farbschild */
+.sub{font-family:var(--info);font-weight:400;font-size:.74rem;line-height:1.5;letter-spacing:.02em;text-align:center;color:var(--ink);background:linear-gradient(#fff,#cfd5dc);padding:3px 12px 4px;border:1.5px solid var(--ink);box-shadow:2px 2px 0 rgba(0,0,0,.5);-webkit-text-stroke:.35px currentColor}
+.rar{font-family:var(--info);font-weight:400;font-size:.78rem;line-height:1.4;letter-spacing:.06em;text-transform:uppercase;padding:3px 18px 4px;color:var(--ink);background:linear-gradient(rgba(255,255,255,.55),transparent 45%,rgba(0,0,0,.22)),var(--r,var(--ice));clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);-webkit-text-stroke:.4px currentColor}
+#result{display:none;flex-direction:column;align-items:center;gap:7px}
+#result.pop{animation:popIn .45s cubic-bezier(.2,.9,.3,1.2)}
+
+.strip,.tag b,.fader time,#pct{font-family:var(--led);font-weight:900;-webkit-text-stroke:1.1px currentColor}
+/* ---- Buttons ---- */
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+/* Chromfassung, in der ein glänzender Farbkern liegt. --a hell, --b satt, --c dunkel */
+.fader,.strip{--a:#dcf58a;--b:#8fbf1c;--c:#33560a;border:5px solid transparent;
+  background:linear-gradient(rgba(255,255,255,.62),rgba(255,255,255,.12) 44%,transparent 46%) padding-box,linear-gradient(var(--a),var(--b) 48%,var(--c)) padding-box,linear-gradient(#fbfdff,#93a9ba 24%,#22303e 47%,#6f8798 56%,#f0f7fb 74%,#3c4c5a) border-box;
+  box-shadow:0 0 0 1.5px var(--ink),0 4px 0 1px rgba(4,4,12,.7),inset 0 0 0 1.5px rgba(0,0,0,.75),inset 0 -5px 9px rgba(0,0,0,.3);transition:transform .12s,filter .2s}
+/* Hauptbutton: Fader, dessen Kugel beim Berühren über die Bahn rollt. --p = Stellung von 0 bis 1 */
+.fader{--p:0;position:relative;width:min(340px,78vw);height:66px;border-radius:33px;color:#10190a}
+.fader .txt{display:block;font-size:1.32rem;letter-spacing:.05em;padding:0 16px 1px 58px;text-shadow:0 1px 0 rgba(255,255,255,.55);transition:padding .35s cubic-bezier(.3,.8,.3,1)}
+.knob{position:absolute;top:5px;left:calc(6px + (100% - 58px)*var(--p));width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 34% 24%,#fff 0 7%,transparent 16%),radial-gradient(circle at 70% 78%,rgba(120,150,255,.55),transparent 26%),radial-gradient(circle,#07070d 0 48%,#3a4150 60%,#05050a 63%,transparent 64%),conic-gradient(#f7fbfd,#6d8596,#eef5f8,#33424f,#dfe9ef,#7b92a2,#f7fbfd);box-shadow:0 0 0 1.5px var(--ink),0 3px 5px rgba(0,0,0,.55);transition:left .35s cubic-bezier(.3,.8,.3,1)}
+.fader.small{--a:#ffd9a0;--b:#f0701e;--c:#7a1c10;width:auto;min-width:184px;height:58px}.fader.small .txt{font-size:1.18rem;padding-left:52px}.fader.small .knob{width:38px;height:38px;left:calc(6px + (100% - 50px)*var(--p))}
+@media (hover:hover){.fader:hover:not(:disabled):not(.tipp){--p:1}.fader:hover:not(:disabled):not(.tipp) .txt{padding:0 58px 1px 16px}.strip:hover,.round:hover:not(:disabled){filter:brightness(1.18)}}
+.fader:active:not(:disabled),.strip:active,.round:active:not(:disabled){transform:translateY(3px)}
+.fader:disabled{cursor:default}
+/* beim Antippen des Päckchens und in der Wartezeit: Text oben, Bahn darunter zeigt den Fortschritt */
+.fader.tipp,.fader.wait{height:80px;border-radius:26px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 12px 9px}
+.fader.tipp{--a:#bfe9ff;--b:#3f9adf;--c:#123a78}
+.fader.wait{--a:#4c5570;--b:#232a40;--c:#0c0f1c;color:#e6eefc}
+.fader.tipp .txt,.fader.wait .txt{padding:0}.fader.wait .txt{text-shadow:0 1px 0 #000}
+.fader.tipp::before,.fader.wait::before{content:'';position:absolute;left:14px;right:14px;bottom:12px;height:10px;border-radius:5px;background:linear-gradient(90deg,var(--lime),#e9ff9a) 0/calc(100%*var(--p)) 100% no-repeat,#05060c;box-shadow:0 1px 0 rgba(255,255,255,.35)}
+.fader.tipp .knob,.fader.wait .knob{top:auto;bottom:4px;width:26px;height:26px;left:calc(10px + (100% - 46px)*var(--p))}
+.fader time{font-size:1.4rem;letter-spacing:-.03em;line-height:1;margin-left:.2em;color:#c9f04a}
+/* Sammlung: violette Platte mit schrägen Seiten und LED-Schrift */
+.strip{--a:#c9a6ff;--b:#6a35b4;--c:#220c52;border-radius:4px 22px 4px 22px;font-size:1.45rem;line-height:1;letter-spacing:.04em;text-transform:uppercase;color:#fff;text-shadow:0 2px 0 #1a083c;padding:11px 26px 12px}
+/* Pfeile: schwarze Kugel im Tonperlenring */
+.round{position:relative;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;color:#d8ff5a;background:radial-gradient(circle at 32% 22%,rgba(255,255,255,.95) 0 5%,transparent 15%),radial-gradient(circle at 72% 80%,rgba(120,150,255,.5),transparent 28%),radial-gradient(circle,#0a0a12 0 52%,#2d3140 64%,#1a1216 66%);border:6px dotted #e2ccb4;box-shadow:0 0 0 1.5px var(--ink),0 4px 0 1px rgba(4,4,12,.6);transition:transform .12s,filter .2s}
+.round svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:butt}
+.round:disabled{cursor:default;color:#4d5360;border-color:#7d7068}
+.quiet{font-family:var(--info);font-weight:400;font-size:.68rem;padding:7px 8px;color:#dfe6f2;text-shadow:0 1px 2px #000,0 0 5px #000;text-decoration:underline;text-underline-offset:4px}
+button:focus-visible{outline:3px solid var(--orange);outline-offset:4px}
+.row{display:flex;align-items:center;gap:16px}
+
+/* ---- Krypta ---- */
+#crypt .ui,#viewer{animation:fadeIn .5s ease-out}
+#crypt .top{gap:10px}
+/* Fortschritt: Zahl und ein Balken */
+.prog{display:flex;align-items:center;gap:12px}
+#pct{font-size:1.45rem;line-height:1;min-width:2.4em;text-align:right;text-shadow:0 1px 0 #000,0 0 6px #000}
+.bar{--v:0%;width:min(190px,42vw);height:8px;background:linear-gradient(90deg,#a4cf2f,#e9ff9a) 0/var(--v) 100% no-repeat,#12080c;border:1px solid #9aa3ab}
+#tags{position:fixed;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+/* Schilder: dunkles Glas mit Farbkante, Name in LED-Schrift */
+.tag{position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-height:48px;padding:9px 14px 8px;white-space:nowrap;color:#fff;background:linear-gradient(rgba(255,255,255,.2),rgba(255,255,255,.03) 42%,transparent 43%),rgba(8,8,18,.88);border:2px solid;border-color:#dfe9ef #5c6c7a #33414d #a9bac6;border-top:5px solid var(--r);border-radius:2px 12px 2px 12px;box-shadow:0 3px 0 rgba(0,0,0,.55)}
+.tag b{max-width:12ch;white-space:normal;text-align:left;font-size:1.3rem;line-height:1;letter-spacing:.01em;text-transform:uppercase}
+.tag i{font-family:var(--info);font-weight:400;font-style:normal;font-size:.62rem;line-height:1;letter-spacing:.06em;color:var(--r)}
+.tag.locked b{color:#8c93a6}
+.tag.deny{animation:deny .4s}
+@keyframes deny{20%,60%{translate:-6px 0}40%,80%{translate:6px 0}}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes popIn{from{opacity:0;transform:scale(.6)}}
+@media (max-height:560px){.ui{gap:8px}.top{padding-top:26px}.bottom{padding-bottom:28px}.fader,.fader.small{height:50px;width:280px}.fader.small{width:auto}.fader .knob,.fader.small .knob{top:4px;width:32px;height:32px}.fader .txt{font-size:1.02rem}.strip{font-size:1.2rem;padding:8px 20px}
+  .fader.tipp,.fader.wait{height:64px;padding:4px 12px 6px}.fader.tipp .knob,.fader.wait .knob{top:auto;width:22px;height:22px}.fader time{font-size:1.2rem}
+  #bottom{flex-direction:row;justify-content:center;flex-wrap:wrap}#bottom .sub,#result{width:100%;width:auto}#result{flex-basis:100%}
+  #crypt .bottom{flex-direction:row;justify-content:center;gap:18px}.round{width:44px;height:44px}}
+/* ---- PS2-Look: blaue Menüflächen, Bildzeilen. 3D-Teil: src/ps2.js ---- */
+.ps2 #raster{opacity:.6}
+.ps2 #haut{position:fixed;inset:0;z-index:7;pointer-events:none}   /* Metallrahmen: über Blitz und Kamerafahrt, siehe src/rahmen.js */
+.ps2 #scene{image-rendering:auto}
+.ps2 body::after{content:'';position:fixed;inset:0;z-index:9;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,10,.2) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 62%,rgba(0,0,12,.38))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="flash"></div>
+
+<!-- Rahmen: reine Verzierung -->
+<div id="bogen" aria-hidden="true"><div id="raster"></div></div>
+<div id="haut" aria-hidden="true"></div>
+
+<div class="ui top" id="top">
+  <!-- Eigenes Logo: wort.png in public/ ablegen. Fehlt die Datei, erscheint der Schriftzug. -->
+  <div id="logo"><h1 id="logoText">Daily Package</h1></div>
+  <h1 id="title" class="hidden">New in your collection</h1>
+</div>
+
+<div class="ui bottom" id="bottom">
+  <div id="result"><div class="rar" id="rRarity"></div><div class="name" id="rName"></div></div>
+  <div class="sub" id="subtitle">A new object every 24 hours</div>
+  <button class="fader" id="openBtn"><span class="txt">Open package</span><i class="knob"></i></button>
+  <button class="strip" id="collBtn">Collection</button>
+</div>
+
+<!-- Sammlung: Bedienung über der 3D-Krypta -->
+<div id="tags" class="hidden"></div>
+<div id="crypt" class="hidden">
+  <div class="ui top">
+    <h1 id="collTitle" >Collection</h1>
+    <div class="prog"><span id="pct">0%</span><div class="bar" id="bar" aria-hidden="true"></div></div>
+    <div class="sr" id="count"></div>
+  </div>
+  <div class="ui bottom">
+    <div class="row">
+      <button class="round" id="nearer" aria-label="Back towards the stairs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9 10 9-10"/></svg></button>
+      <button class="fader small" id="closeColl"><span class="txt">Back up</span><i class="knob"></i></button>
+      <button class="round" id="deeper" aria-label="Further in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l9-10 9 10"/></svg></button>
+    </div>
+    <button class="quiet" id="resetTimer">Test: reset timer</button>
+  </div>
+</div>
+
+<!-- Nahaufnahme eines Objekts in der Krypta -->
+<div class="ui bottom hidden" id="viewer">
+  <div class="rar" id="vRarity"></div>
+  <div class="name" id="vName"></div>
+  <div class="sub">Drag to rotate</div>
+  <button class="fader small" id="vBack"><span class="txt">Back</span><i class="knob"></i></button>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
