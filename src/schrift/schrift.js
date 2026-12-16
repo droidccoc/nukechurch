@@ -1,8 +1,8 @@
 // Große Schriftzüge. Jeder Ort und jede Seltenheit hat einen eigenen Stil, siehe STYLES.
 // art 'gravur': breite Versalien mit feinen Serifen auf einer dunklen Wulst (hier in dieser Datei).
-// art 'tube': gebogene Röhren, als Chrom, Streifen oder weiche Farbform (src/roehren.js).
+// art 'tube': gebogene Röhren, als Chrom, Streifen oder weiche Farbform (src/schrift/roehren.js).
 // Benutzung: setLetters(element, 'Text', 'stil', { max, maxH, tall })
-import { clamp01, distance, mix, rgb, smooth, soften } from './feld.js';
+import { clamp01, distance, mix, rgb, smooth, soften } from '../grafik/feld.js';
 import { drawTubes } from './roehren.js';
 
 /* ============ HIER STELLST DU DIE SCHRIFTEN EIN ============

@@ -1,6 +1,6 @@
 {
-  "name": "meine-app",
-  "version": "0.0.0",
+  "name": "nukechurch",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,5 +13,6 @@
   },
   "dependencies": {
     "three": "^0.187.0"
-  }
+  },
+  "description": "Daily Package: alle 24 Stunden ein Päckchen öffnen und 3D-Objekte sammeln"
 }

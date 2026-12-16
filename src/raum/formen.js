@@ -1,7 +1,7 @@
 // Bausteine für Kirche und Krypta: Gewölbeprofile, Oberflächen, Wachstumsfenster, Membranen, Korallen, Wolken, Fader.
 import * as THREE from './three-raum.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { METAL, alphaMask, clamp01, distance, invert, membrane, mix, noise, ramp, rgb, smooth, stops } from './feld.js';
+import { METAL, alphaMask, clamp01, distance, invert, membrane, mix, noise, ramp, rgb, smooth, stops } from '../grafik/feld.js';
 
 const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;   // auf Handys mit weniger Perlen bauen
 export const v3 = (x, y, z) => new THREE.Vector3(x, y, z);

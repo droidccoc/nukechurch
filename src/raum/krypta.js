@@ -1,7 +1,7 @@
 import * as THREE from './three-raum.js';
 import { at, bboxUV, clouds, coral, faders, glassMaterial, glowPoints, graded, jewel, lancetPath, mergeParts, pipe, pointed, resetSeed, ribbon, roundPath, shine, skin, v3 } from './formen.js';
 import { mirrorPlane } from './spiegel.js';
-import { CFG, FLOOR_Y, HATCH } from './church.js';
+import { CFG, FLOOR_Y, HATCH } from './kirche.js';
 
 /* ============ HIER STELLST DU DIE KRYPTA EIN ============ */
 const LOOK = {

@@ -1,7 +1,7 @@
 // Eigene Schrift aus gebogenen Röhren. Jeder Buchstabe ist eine Mittellinie mit runden Ecken,
 // die Oberfläche (Chrom, Streifen, weicher Schein) wird aus dem Abstand zum Rand gerechnet.
-// Stile (Farben, Konturen) stehen in src/lettering.js.
-import { METAL, alphaMask, clamp01, distance, invert, mix, rgb, soften } from './feld.js';
+// Stile (Farben, Konturen) stehen in src/schrift/schrift.js.
+import { METAL, alphaMask, clamp01, distance, invert, mix, rgb, soften } from '../grafik/feld.js';
 
 /* ---------- Alphabet ----------
    Feld: Höhe 100, Breite je Zeichen. "x,y x,y" = Mittellinie (12 = Rand oben/links), "z" am Ende = geschlossen. */

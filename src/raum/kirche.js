@@ -1,6 +1,6 @@
 import * as THREE from './three-raum.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { clamp01, mix, noise } from './feld.js';
+import { clamp01, mix, noise } from '../grafik/feld.js';
 import { WINDOWS, at, aurora, bboxUV, chain, clouds, coil, coral, dimShine, faders, glassMaterial, glowPoints, graded, growthTexture, hairlines, jewel, lancetPath, loopTextures, makeCanvas, mergeParts, panelTextures, pipe, pointed, resetSeed, ribbon, rnd, roundPath, rr, shine, skin, toTex, v3 } from './formen.js';
 import { buildDoor } from './tuer.js';
 
@@ -134,7 +134,7 @@ export function buildChurch() {
   { const g = bboxUV(new THREE.ShapeGeometry(roundPath(2.6, 0))), uv = g.attributes.uv;          // Rosette hinten
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i), 0.224 + uv.getY(i) * 0.5);
     add(place(at(g, 0, Y(7.4), -0.35), 'B'), glassMaterial(fx, glassTex.main, 0.95, 2)); }
-  const gate = buildDoor({ fx, glassTex }); gate.group.position.set(0, FLOOR_Y, Z_BACK); gate.group.rotation.y = Math.PI; scene.add(gate.group);   // Portal darunter: src/tuer.js
+  const gate = buildDoor({ fx, glassTex }); gate.group.position.set(0, FLOOR_Y, Z_BACK); gate.group.rotation.y = Math.PI; scene.add(gate.group);   // Portal darunter: src/raum/tuer.js
 
   /* ---------- Lichtbahnen und Farbflecken auf dem Boden ---------- */
   const rayMat = new THREE.ShaderMaterial({

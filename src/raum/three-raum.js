@@ -1,6 +1,6 @@
 // three.js für die beiden Räume. Für die PS2-Grafik liefern dieselben Bausteine weniger Ecken, kleine Texturen und einfaches Licht.
 import * as THREE from 'three';
-import { LOOK2, shrink } from './ps2.js';
+import { LOOK2, shrink } from '../grafik/ps2.js';
 export * from 'three';
 
 const d = LOOK2.detail, few = (n, min) => Math.min(n, Math.max(min, Math.round(n * d)));
