@@ -82,7 +82,7 @@ function setButton(html, look = '', p = 0) {
 // Farben des Membranrahmens [oben, unten]
 const SKIN = { church: ['#b4e2f7', '#86c6ec'], crypt: ['#c3e648', '#93c222'] };
 const skinOf = (r) => { const c = new THREE.Color(r.color); return ['#' + c.clone().lerp(new THREE.Color(0xffffff), 0.35).getHexString(), '#' + c.getHexString()]; };
-logoImg.src = '/wort.png';
+logoImg.src = import.meta.env.BASE_URL + 'wort.png';
 
 /* ---------- three.js Grundaufbau ---------- */
 const canvas = $('scene');
@@ -169,7 +169,7 @@ const cache = new Map();
 const PACK_FILE = 'paeckchen.glb';   // Datei in public/models/
 const PACK_SIZE = 2.2;               // Größe im Bild, bei Bedarf anpassen
 let flashMats = [boxMat];
-loader.load(`/models/${PACK_FILE}`, (gltf) => {
+loader.load(`${import.meta.env.BASE_URL}models/${PACK_FILE}`, (gltf) => {
   const obj = downgrade(gltf.scene);
   const box = new THREE.Box3().setFromObject(obj);
   const size = box.getSize(new THREE.Vector3());
@@ -196,7 +196,7 @@ function placeholder(item) {
 function loadModel(item) {
   if (cache.has(item.file)) return cache.get(item.file);
   const p = new Promise((resolve) => {
-    loader.load(`/models/${item.file}`, (gltf) => {
+    loader.load(`${import.meta.env.BASE_URL}models/${item.file}`, (gltf) => {
       const obj = downgrade(gltf.scene);
       const box = new THREE.Box3().setFromObject(obj);
       const size = box.getSize(new THREE.Vector3());
