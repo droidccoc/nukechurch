@@ -262,7 +262,7 @@ export const VOW_LIST = [
 export const GOAL = { trials: 24, more: 16, clean: 5, gift: 2, giftMax: 12 };
 export const OUTSIDE = [
   'The gate was never locked. It was only heavy.', 'Outside it smells of rain and cold metal.', 'Behind you every letter is still burning.',
-  'Eight keepers stand in the doorway. They do not follow. They wave.', 'For the first time in twelve years you hear nothing hum.', 'The light stays on. Somebody has to open the package tomorrow.',
+  'Ten keepers stand in the doorway. They do not follow. They wave.', 'For the first time in twelve years you hear nothing hum.', 'The light stays on. Somebody has to open the package tomorrow.',
 ];
 
 /* ============ KAPITEL ============ */
@@ -339,7 +339,7 @@ export const ACH = [
   { id: 'keep300', e: '👑', n: 'High Keeper', d: 'Reach keeper level 300', t: (s) => s.keeper >= 300 },
   // Wächter
   { id: 'trial1', e: '🥊', n: 'Tested', d: 'Win a trial against a keeper', t: (s) => s.seals >= 1 },
-  { id: 'trial8', e: '🎱', n: 'Once Around', d: 'Beat all eight keepers', t: (s) => s.seals >= 8 },
+  { id: 'trial8', e: '🎱', n: 'Once Around', d: 'Beat the keeper of every room', t: (s) => s.seals >= 10 },
   { id: 'trial25', e: '🛡️', n: 'Keeper of Keepers', d: 'Win 25 trials', t: (s) => s.seals >= 25 },
   { id: 'trial60', e: '🐉', n: 'Nothing Left to Fear', d: 'Win 60 trials', t: (s) => s.seals >= 60 },
   { id: 'clean', e: '🧊', n: 'Cold Hands', d: 'Win a trial without a miss', t: (s) => s.clean >= 1 },

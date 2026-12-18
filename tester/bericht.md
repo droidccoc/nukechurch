@@ -1,49 +1,40 @@
-# Bericht des Spieltesters, 18. Dezember 2026, siebter Durchlauf
+# Bericht des Spieltesters, 18. Dezember 2026, achter Durchlauf
 
-## Zwei neue Räume und strengere Bosskämpfe
-**Geprüft:** 28 Tage im Zeitraffer (je 2 Durchläufe), dazu im Browser alle neuen Teile angesehen.
-- **Kämpfe:** Siege dauern bei 90 Minuten am Tag rund 20 Sekunden, bei 16 Minuten am Tag rund 40. Verloren: bei 16 Minuten am Tag etwa 6 von 10, bei 90 Minuten am Tag etwa 1 von 4, bei Vielspielern etwa 1 von 5. Die Regel mit den Fehlern macht Kämpfe deutlich riskanter.
-- **Räume bei 90 Minuten am Tag:** Star Vault Tag 5, Bell Foundry Tag 6, Drowned Baptistry Tag 20. Bei Vielspielern Tag 2, 2 und 4.
-- **Größtes Problem:** Nach der Bell Foundry steckt man bei etwa 35 Prüfungen fest, bis man sich die Drowned Baptistry leisten kann, bei 90 Minuten am Tag 8 bis 16 Tage lang. Danach springt man auf etwa 90 Prüfungen und steckt wieder fest. Diese Stufe gab es in kleinerer Form schon vorher bei 32 Prüfungen. Vorschlag: die Kraft der Bosse ab Prüfung 24 an die eigene Stärke koppeln statt fest zu steigern.
-
-## 18. Dezember, sechster Durchlauf
-
-## Neuer Durchlauf am 18. Dezember
-**Geprüft:** 21 Tage im Zeitraffer (je 2 Durchläufe) und zwei Minuten Autopilot im Browser in Handygröße mit einem Spielstand in der Mitte des Spiels.
-- **Browser:** 4 Kämpfe gewonnen in 12 bis 24 Sekunden, keine Fehlermeldungen, 57 bis 58 Bilder pro Sekunde. Einmal dauerte ein Bild 86 ms, als sich eine Tür öffnete.
-- **Kämpfe in der Simulation:** bei 16 Minuten am Tag 55 gewonnen und 30 verloren, Siege dauern rund 50 bis 60 Sekunden. Bei 90 Minuten am Tag geht etwa jeder neunte verloren, Siege dauern 23 bis 26 Sekunden.
-- **Tempo:** wie zuletzt. Bei 90 Minuten am Tag ist der letzte Raum an Tag 5 offen, bei 16 Minuten am Tag erst nach drei Wochen.
-- **Weiter offen:** Die späten Räume öffnen für Viel- und Normalspieler schnell, danach gibt es lange nichts Neues (Vielspieler bis zu 19 Stunden Spielzeit). Das ist jetzt die größte Baustelle.
-
-# Bericht vom 17. Dezember, fünfter Durchlauf
-
-**Geprüft:** 21 Tage im Zeitraffer (je 2 Durchläufe für drei Arten zu spielen), dazu knapp fünf Minuten Autopilot im Browser in Handygröße: zwei Minuten mit neuem Spielstand, zweieinhalb Minuten mit einem fortgeschrittenen. Die Zahlen schwanken zwischen den Durchläufen deutlich.
-
-## Neu seit dem letzten Bericht
-- **Punkte antippen statt Muster wischen.** Jeder fünfte Punkt ist groß und löst die Besonderheit des Raums aus. Die Simulation tippt jetzt auch.
+**Geprüft:** 28 Tage im Zeitraffer (zehn Durchläufe für 16 Minuten am Tag, je sechs für 90 und 225 Minuten), dazu zweieinhalb Minuten Autopilot im Browser in 390x844 und 1280x800. Die Trefferquoten der drei Spielertypen sind Annahmen der Simulation, keine Messungen an Menschen.
 
 ## So läuft es jetzt
 | | 16 Minuten am Tag | 90 Minuten am Tag | 225 Minuten am Tag |
 |---|---|---|---|
-| Halo Chapel | Tag 10 | Tag 3 | Tag 1 |
-| Thorn Garden | Tag 13 | Tag 4 | Tag 2 |
-| Star Vault | Tag 19 | Tag 4 | Tag 2 |
-| gewonnene Prüfungen nach 21 Tagen | 22 bis 46 | 80 | 91 |
-| verlorene Kämpfe | gut die Hälfte bis zwei Drittel | etwa 1 von 8 | etwa 1 von 17 |
+| verlorene Bosskämpfe | 59 % (je Durchlauf 44 bis 70 %) | 18 % (13 bis 24 %) | 6 % (5 bis 8 %) |
+| Star Vault, letzter Raum | nur in 2 von 10 Durchläufen, Tag 25 und 28 | Tag 3 bis 10 | Tag 2 bis 4 |
+| gewonnene Prüfungen nach 28 Tagen | 23 bis 48 | 151 bis 168 | 325 bis 339 |
+| erste Pilgerfahrt | nur in 2 von 6 Durchläufen, Tag 25 und 28 | Tag 9 | Tag 3 bis 4 |
 
-**Im Browser:** 5 Kämpfe, alle gewonnen, in etwa 6 bis 10 von 30 Sekunden. Keine Fehlermeldungen, 56 bis 58 Bilder pro Sekunde. Der Autopilot trifft rund vier Punkte je Sekunde, das ist schneller als die meisten Menschen.
+Die Zeile zur ersten Pilgerfahrt stammt aus den Durchläufen mit genauem Protokoll: sechs, zwei und zwei.
 
-## Was sich verbessern lässt
-1. **Die späten Räume öffnen zu schnell.** Bei 90 Minuten am Tag ist der letzte Raum an Tag 4 offen. Mit höheren Preisen ab der Culture Vault (`ROOMS` in `daten.js`: 1e14, 1e18, 1e23, 1e30, 1e38) war es in der Probe Tag 11, die ersten drei Räume blieben am ersten Tag.
-2. **Nach dem letzten Raum fehlt Neues.** Bei 90 Minuten am Tag gab es bis zu 7 Stunden Spielzeit ohne etwas Neues, bei Vielspielern bis zu 16. Idee: nach 24 Prüfungen neue Fassungen der Wächter mit eigenen Punktmustern. Nicht nachgerechnet.
-3. **Die Chancen-Anzeige vor einem Kampf passt nicht zu langsamen Spielern.** Sie rechnet mit schnellem Tippen. Bei 16 Minuten am Tag gehen in der Simulation deshalb gut die Hälfte bis zwei Drittel der Kämpfe verloren. Idee: die Anzeige misst das eigene Tempo. Die Strafe für Fehlgriffe zu halbieren hat in der Probe nichts gebracht (verloren vorher 66 %, nachher 66 %).
-4. **Kämpfe sind für schnelle Spieler kurz.** Ein gut vorbereiteter Kampf ist nach 6 bis 10 Sekunden vorbei. Idee: jeder Wächter bekommt ein eigenes Verhalten für seine Punkte. Nicht nachgerechnet.
+- **Gut:** Die wochenlange Wand bei 35 Prüfungen ist weg. Ab Boss 25 sinkt die Verlustquote auf 40, 11 und 3 %.
+- **Verluste kommen aus Fehlern:** 85 % der Niederlagen bei 16 Minuten am Tag beendet die Fehlerregel, nicht die Zeit. Die Regel ist gewollt und bleibt.
 
-## Danach umgesetzt
-- **Kämpfe dauern länger:** 90 statt 30 Sekunden Zeit, ein Treffer nimmt weniger. Siege dauern in der Simulation bei 90 Minuten am Tag meist 25 bis 28 Sekunden, bei 16 Minuten am Tag rund 70.
-- **Das eigene Tempo zählt:** Die Chancen-Anzeige misst es, und wer langsamer tippt, zieht mit einem Treffer mehr ab. Heilung und Strafe für Fehlgriffe sind kleiner.
-- **Verloren** (14 Tage, je 2 Durchläufe): bei 16 Minuten am Tag etwa die Hälfte statt zwei Drittel, bei 90 Minuten am Tag etwa jeder zehnte Kampf, fast wie vorher.
+## Drei Vorschläge
+1. **Kürzere Pause nach einem Sieg ab Boss 24.** `TRIAL.rest` in `src/klicker/daten.js` von 1200 auf 600. Heute gibt die Pause das Tempo vor: genau 6 Siege am Tag bei 90 Minuten, 12 bei 225 Minuten. Durststrecken über 15 Minuten in 28 Tagen: vorher 45 bis 55, nachher 2 bis 6 (90 Minuten am Tag), vorher 196 bis 200, nachher 1 bis 8 (225 Minuten am Tag). Nebenwirkung: rund 1,5- bis 1,8-mal so viele Siege.
+2. **Die zweite Pilgerfahrt nicht verschenken.** `GOAL.more` in `daten.js` von 16 auf 24. Die zweite verlangt heute 40 Siege und 5 fehlerfreie. Wer durch das Tor geht, hat das oft schon: In 4 von 6 Durchläufen mit Pilgerfahrt kamen Nummer 1 und 2 am selben Tag mit demselben Stand. Zusammen mit Vorschlag 1 und 3 war es noch 1 von 6, und dort lagen 8 Siege dazwischen. Danach dauert eine Pilgerfahrt bei 90 Minuten am Tag weiter zwei bis drei Tage.
+3. **Kürzere Kämpfe für langsame Spieler.** In `strike` in `src/klicker/spiel.js` die Obergrenze 2.4 auf 3.4 und `TRIAL.even` mal 1,4. Weniger nötige Treffer heißt weniger Gelegenheiten für Fehler, die Fehlerregel bleibt gleich. Bei 16 Minuten am Tag: Verlust 59 %, nachher 48 % (zwölf Durchläufe, sechs davon mit Vorschlag 1 und 2 zusammen), Sieg nach 46, nachher 36 Sekunden. Bei 90 und 225 Minuten änderte sich die Verlustquote kaum. Das macht Kämpfe leichter, deshalb bitte bewusst entscheiden.
+
+**Ausprobiert und verworfen:** Halo Chapel und Star Vault hundert- und dreihundertmal billiger. Bei 16 Minuten am Tag öffnete Star Vault trotzdem in keinem von zwei Durchläufen.
+
+## Gefundene Fehler
+- **Das Tor nennt den falschen Faktor.** Nach zwei Pilgerfahrten steht dort x2, gerechnet wird x4. Der Text in `askLeave` in `ui.js` nimmt `GOAL.gift` statt `pilgrimGift()`.
+- **Alte Zahl acht:** „Eight keepers stand in the doorway“ und die Trophäe „Beat all eight keepers“ (schon bei 8 Siegen). Es sind zehn Räume.
+- **Trophäen-Meldung verdeckt Wichtiges:** am Handy Signale und Reliquien, bei 1280x800 die Kaufmengen x10, x100 und Max. Rund vier Sekunden je Trophäe.
+- **Hinweise am Handy** liegen über „Bosses“ und „Autopilot stop“, Segensschilder über der Kombo-Anzeige. Bei 1280x800 stößt die Energiezahl an die Leiste „Exhale“.
+- **Die Pause steht in Sekunden da** („Trial 32 · 1200 s“). Minuten wären klarer.
+- **Das Protokoll zählt Testkämpfe als echte Prüfungen** („11 gewonnen“ nach einem Testkampf).
+
+Keine Fehlermeldungen in der Konsole.
 
 ## Nicht geprüft
-- Ein echtes Handy, auch nicht das Tippen mit zwei Daumen.
-- Die Gelübde rechnet die Simulation noch nicht mit.
+- Ein echtes Handy, Klang und echte Bilder je Sekunde (der Tab war verdeckt).
+- Kämpfe ab Boss 24 im Browser nur einmal und mit künstlich starkem Spielstand: gewonnen.
+- Pilgerfahrt im Browser nur mit gesetztem Spielstand, nicht erspielt.
+- Ossuary und die fünf letzten Räume wurden angesehen. Server Room, Organ Chamber, Culture Vault, Reactor Nave und Thorn Garden nicht.
+- Die Gelübde rechnet die Simulation nicht mit.
