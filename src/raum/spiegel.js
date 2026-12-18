@@ -4,16 +4,24 @@ import * as THREE from 'three';
 
 const SCALE = 0.75;                 // Auflösung des Spiegelbilds gegenüber dem Bildschirm
 
-export function mirrorPlane(x, facing) {          // Ebene bei x, facing = Richtung, in die der Spiegel schaut (1 oder -1)
+/** Ebene bei x (oder z, wenn axis = 'z'), facing = Richtung, in die der Spiegel schaut (1 oder -1). move(v) verschiebt sie */
+export function mirrorPlane(x, facing, axis = 'x', scale = SCALE) {
+  const deep = axis === 'z', normal = deep ? new THREE.Vector3(0, 0, facing) : new THREE.Vector3(facing, 0, 0), spot = new THREE.Vector3();
   const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }), cam = new THREE.PerspectiveCamera();
   cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false;
-  const flip = new THREE.Matrix4().set(-1, 0, 0, 2 * x, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1), turn = new THREE.Matrix4().makeScale(-1, 1, 1);
+  const flip = new THREE.Matrix4(), aim = () => (deep ? flip.set(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 2 * x, 0, 0, 0, 1) : flip.set(-1, 0, 0, 2 * x, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)), turn = new THREE.Matrix4().makeScale(-1, 1, 1);
   const uMap = { value: target.texture }, uMat = { value: new THREE.Matrix4() }, size = new THREE.Vector2(), plane = new THREE.Plane(), c = new THREE.Vector4(), q = new THREE.Vector4();
+  let drawn = false;
   const own = [];                                 // Spiegel dieser Ebene: im eigenen Bild unsichtbar
+  aim();
   return {
     own,
+    /** Noch nie gezeichnet oder nach einer neuen Fenstergröße leer: dann sofort zeichnen, sonst sieht man ein dunkles Glas */
+    stale(renderer) { renderer.getDrawingBufferSize(size).multiplyScalar(scale).floor(); return !drawn || target.width !== size.x || target.height !== size.y; },
+    move(v) { if (v !== x) { x = v; aim(); } },
     render(renderer, scene, camera) {
-      renderer.getDrawingBufferSize(size).multiplyScalar(SCALE).floor();
+      drawn = true;
+      renderer.getDrawingBufferSize(size).multiplyScalar(scale).floor();
       if (target.width !== size.x || target.height !== size.y) target.setSize(size.x, size.y);
       camera.updateMatrixWorld();
       cam.matrixWorld.multiplyMatrices(flip, camera.matrixWorld).multiply(turn);
@@ -21,7 +29,7 @@ export function mirrorPlane(x, facing) {          // Ebene bei x, facing = Richt
       cam.projectionMatrix.copy(camera.projectionMatrix);
       uMat.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
       // alles hinter dem Spiegel abschneiden (schräge Nahebene)
-      plane.set(new THREE.Vector3(facing, 0, 0), -facing * x).applyMatrix4(cam.matrixWorldInverse);
+      plane.setFromNormalAndCoplanarPoint(normal, deep ? spot.set(0, 0, x) : spot.set(x, 0, 0)).applyMatrix4(cam.matrixWorldInverse);
       c.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
       const p = cam.projectionMatrix.elements;
       q.set((Math.sign(c.x) + p[8]) / p[0], (Math.sign(c.y) + p[9]) / p[5], -1, (1 + p[10]) / p[14]);

@@ -1,15 +1,14 @@
 import * as THREE from './three-raum.js';
-import { at, bboxUV, clouds, coral, faders, glassMaterial, glowPoints, graded, jewel, lancetPath, mergeParts, pipe, pointed, resetSeed, ribbon, roundPath, shine, skin, v3 } from './formen.js';
+import { at, bboxUV, glassMaterial, glowPoints, graded, hairlines, jewel, lancetPath, mergeParts, pipe, pointed, resetSeed, roundPath, shine, v3 } from './formen.js';
+import { irisMaterial } from './muster.js';
 import { mirrorPlane } from './spiegel.js';
 import { CFG, FLOOR_Y, HATCH } from './kirche.js';
 
 /* ============ HIER STELLST DU DIE KRYPTA EIN ============ */
 const LOOK = {
   // Farbverlauf der Wände: [Höhe in Metern, Farbe]. -8,5 ist der Boden der Krypta, -1,7 der Boden der Kirche
-  walls: [[-8.5, '#0f5a52'], [-7, '#2f7f9a'], [-5.6, '#5a6fd0'], [-4.3, '#e0709f'], [-3.4, '#ffd05a'], [-1.9, '#f0683a']],
-  floor: [[-62, '#1c5a66'], [-32, '#2f4f80'], [-9, '#54488a']],
-  skin: [[0, '#c3e648'], [1, '#93c222']],       // Membranringe im Gang
-  clouds: { low: '#3b2f9a', high: '#e07ab4', rim: '#ffe1a0' },
+  walls: [[-8.5, '#0e2430'], [-7, '#1c5a6a'], [-5.6, '#3a3f9a'], [-4.3, '#8a4aa0'], [-3.4, '#d0708a'], [-1.9, '#2a1a4a']],
+  floor: [[-62, '#1c1440'], [-32, '#1c4450'], [-9, '#3a3a7a']],
   fog: 0x101a2a,
 };
 /* ======================================================== */
@@ -36,7 +35,7 @@ export function buildCrypt({ glassTex, wallTex, floorTex }, items, rarities, env
   scene.fog = new THREE.FogExp2(LOOK.fog, 0.034);
   const uTime = { value: 0 }, uLevel = { value: 1 }, fx = { uTime, uLevel };
   const add = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); scene.add(m); return m; };
-  const panels = [], floors = [], oils = [], steels = [], chromes = [], clays = [], limes = [], tracks = [];
+  const panels = [], floors = [], oils = [], steels = [], chromes = [], clays = [], limes = [], pearls = [], golds = [];
 
   /* ---------- Treppe und Schacht ---------- */
   for (let i = 0; i < STEPS; i++) {
@@ -61,10 +60,6 @@ export function buildCrypt({ glassTex, wallTex, floorTex }, items, rarities, env
     f.lineTo(SW, 0); f.lineTo(RC, 0); f.lineTo(RC, w); f.lineTo(-RC, w); f.closePath();
     panels.push(at(new THREE.ShapeGeometry(f).rotateY(Math.PI), 0, YC, Z0)); }
   [HATCH.z1, HATCH.z1 - 1.4, HATCH.z1 - 2.8, Z0].forEach((z) => oils.push(pipe(Array.from({ length: 25 }, (_, i) => { const x = (i / 12 - 1) * SW; return v3(x, spring(z) + arch(x) - 0.03, z); }), 0.12, 40)));
-  // Fader laufen parallel zur Treppe
-  const slope = v3(0, -RISE, -RUN).normalize();
-  [-1, 1].forEach((s) => [0.8, 3.4, 6.0].forEach((d) => { const p = v3(s * (SW - 0.03), FLOOR_Y + 0.75, HATCH.z0 - 0.3).addScaledVector(slope, d + 1); if (p.y < FLOOR_Y - 0.35) tracks.push([p, slope.clone().multiplyScalar(1.5), v3(-s, 0, 0)]); }));
-
   /* ---------- Gang: Boden, Wände mit Nischen, Gewölbe ---------- */
   floors.push(at(new THREE.PlaneGeometry(2 * RC, LEN).rotateX(-Math.PI / 2), 0, YC, (Z0 + Z1) / 2));
   const bayZ = Array.from({ length: bays }, (_, i) => Z0 - BAY * (i + 0.5)), edgeZ = Array.from({ length: bays + 1 }, (_, i) => Z0 - BAY * i);
@@ -93,7 +88,7 @@ export function buildCrypt({ glassTex, wallTex, floorTex }, items, rarities, env
     const x = s * (RC - 0.04);
     panels.push(at(new THREE.CylinderGeometry(0.28, 0.28, SPR, 16), x, YC + SPR / 2, z));
     steels.push(at(new THREE.SphereGeometry(0.44, 18, 12).scale(1, 0.5, 1), x, YC + SPR - 0.05, z), at(new THREE.CylinderGeometry(0.34, 0.46, 0.3, 18), x, YC + 0.15, z));
-    if (z > Z1 + 0.1) tracks.push([v3(x - s * 0.34, YC + 1.5, z), v3(0, 1.1, 0), v3(-s, 0, 0)]);
+    for (let i = 0; i < 8; i++) (i === 3 ? golds : pearls).push(at(new THREE.SphereGeometry(i === 3 ? 0.16 : 0.12, 12, 8), x - s * 0.36, YC + 0.42 + i * 0.27, z));   // Perlensäulen
   }));
 
   /* ---------- Stirnwand mit Rosette und Schmuckstück ---------- */
@@ -166,27 +161,19 @@ export function buildCrypt({ glassTex, wallTex, floorTex }, items, rarities, env
     return { item, index: i, side: s, pair, z, k, ring, pivot, hit, color: new THREE.Color(col), has: false, obj: null, born: 0, tag: v3(x, YC + 0.62, z + 0.3) };
   });
 
-  /* ---------- Membranringe, Korallen, Wolke, Bänder, Raster ---------- */
-  const HH = top(0) - YC + 0.15;
-  edgeZ.slice(1, -1).forEach((z, i) => { if (i % 2 && i < bays - 1) return;
-    skin(scene, { w: 2 * RC, h: HH, y: YC, z: z + 0.1, close: 0.34, res: 70, fill: LOOK.skin, draw: (g) => {
-      const cy = 2.05, r = 2.12; g.lineWidth = 0.15; g.beginPath(); g.arc(0, cy, r, 0, 7); g.stroke();
-      [0.1, 0.45, 0.8, 1.2, 1.95, 2.35, 2.7, 3.05, 3.5, 3.9, 5.5, 5.9].forEach((a, n) => { g.lineWidth = 0.05; g.beginPath(); g.moveTo(Math.cos(a) * r, cy + Math.sin(a) * r); g.lineTo(Math.cos(a + (n % 2 ? 0.2 : -0.16)) * 4.5, cy + Math.sin(a + (n % 2 ? 0.2 : -0.16)) * 4.5); g.stroke(); });
-    } });
-  });
-  const roots = [];
-  edgeZ.slice(1, -1).forEach((z, i) => [-1, 1].forEach((s) => { if ((i + (s > 0)) % 2) roots.push([s * 2.45, YC, z - 0.4, [[-s * 0.1, 1, 0.2], [-s * 0.3, 0.6, -0.8], [-s * 0.35, 0.5, 0.8], [0, 1, -0.5]], 1.3, 0.13]); }));
-  [-1, 1].forEach((s) => roots.push([s * (RC + 0.45), YC + 0.2, bayZ[0], [[0, 1, 0.1], [0, 1, 0.6], [0, 1, -0.55], [-s * 0.4, 0.7, 0.9], [-s * 0.4, 0.8, -0.9], [-s * 0.5, 1, 0]], 2.2, 0.2]));
-  coral(scene, roots, 0.78);
-  clouds(scene, fx, [[[[-2.3, YC + 2.4, Z0 - 3], [-1.5, YC + 3.6, Z0 - 6], [0.5, YC + 4.1, Z0 - 9], [2.1, YC + 3.3, Z0 - 12], [1.2, YC + 4, Z0 - 16], [-1.4, YC + 3.7, Z0 - 20]], 0.27]], { ...LOOK.clouds, y0: YC + 2.4, y1: YC + 4.4, fog: LOOK.fog });
-  const bands = edgeZ.slice(1, -1).map((z, i) => { const s = i % 2 ? 1 : -1; return ribbon([[s * 2.3, YC + 3.1, z - 0.5], [s * 1.9, YC + 2.5, z - 0.8], [s * 2.35, YC + 1.9, z - 0.5], [s * 2.0, YC + 1.3, z - 0.8], [s * 2.3, YC + 0.7, z - 0.6]], 0.15, s * 1.6, 60); });
-  if (bands.length) add(mergeParts(bands), shine('satin'));
+  /* ---------- Rippen, Tropfen und Bodenringe ---------- */
+  // zwischen den Bögen laufen Rippen wie im Ossuary von der Decke herab und enden frei über dem Boden
+  bayZ.forEach((z0, n) => [-1.1, 1.1].forEach((dz, j) => [-1, 1].forEach((s) => (((n + j) % 2) ? steels : pearls).push(pipe(Array.from({ length: 12 }, (_, i) => { const t = i / 11, x = Math.min(1, t * 1.5) * (RC - 0.12), e = Math.max(0, (t - 0.667) * 3); return v3(s * (x - e * e * 0.16), lerp(vaultY(x, dz) - 0.1, YC + 2.35, e), z0 + dz + t * 0.3); }), 0.06, 30)))));
+  const threads = [], still = { value: 0.01 }, calmHot = { value: 0.1 }, drops = [];
+  edgeZ.slice(1, -1).forEach((z, i) => { const x = i % 2 ? 0.75 : -0.75, r = 0.13 + (i % 3) * 0.03, y = top(x / RC) - 0.75 - (i % 3) * 0.14, g = new THREE.SphereGeometry(r, 22, 16), p = g.attributes.position; for (let q = 0; q < p.count; q++) { const h = p.getY(q) / r; if (h > 0) p.setXYZ(q, p.getX(q) * (1 - h * 0.75), p.getY(q) * (1 + h * 0.9), p.getZ(q) * (1 - h * 0.75)); } drops.push(g.translate(x, y, z)); threads.push(v3(x, top(x / RC), z), v3(x, y + r * 1.8, z)); });
+  add(mergeParts(drops), irisMaterial(uTime, still, calmHot, 2)); hairlines(scene, threads, 0xd8e8ff, 0.6);
+  items.forEach((item, i) => { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(rarities[item.rarity].color).multiplyScalar(0.7) }); add(mergeParts([0.72, 0.9].map((r) => new THREE.TorusGeometry(r, 0.012, 4, 44).rotateX(Math.PI / 2).translate((i % 2 ? 1 : -1) * SLOT_X, YC + 0.015, pairZ(i >> 1)))), m); });
+  add(mergeParts(pearls), shine('pearl')); add(mergeParts(golds), shine('gold'));
   const wallMat = graded(new THREE.MeshStandardMaterial({ ...wallTex, bumpScale: 2, roughness: 0.5, metalness: 0.25 }), 'y', LOOK.walls);
   const floorMat = graded(new THREE.MeshStandardMaterial({ ...floorTex, bumpScale: 1.5, roughness: 0.32, metalness: 0.2 }), 'z', LOOK.floor);
   add(mergeParts(panels, 3.6), wallMat); add(mergeParts(floors, 3.6), floorMat);
   add(mergeParts(oils), shine('oil')); add(mergeParts(steels), shine('steel')); add(mergeParts(chromes), shine('chrome')); add(mergeParts(clays), shine('clay'));
-  add(mergeParts(limes), new THREE.MeshBasicMaterial({ color: 0xa4cf2f }));
-  const moveFaders = faders(scene, tracks);
+  add(mergeParts(limes), new THREE.MeshBasicMaterial({ color: 0x6fb0ff }));
   glowPoints(scene, [v3(0, YC + ROSE.y, Z1 + 0.9)], 0xff9a5a, 5, 0.16);
 
   /* ---------- Licht ---------- */
@@ -261,8 +248,7 @@ export function buildCrypt({ glassTex, wallTex, floorTex }, items, rarities, env
       });
       under.forEach((l, i) => { const slot = slots.find((o) => o.pair === near && o.side === (i ? 1 : -1)); if (!slot) { l.intensity = 0; return; } l.position.z = slot.z; l.color.copy(slot.color); l.intensity = lerp(l.intensity, slot.has ? l.userData.base : 0, f); });
       ahead.position.z = lerp(ahead.position.z, pairZ(s) - BAY * 1.2, f);
-      gem.rotation.y = Math.sin(t * 0.5) * 0.3; gem.userData.lace.rotation.z = t * 0.07;
-      moveFaders(t);
+      gem.rotation.y = Math.sin(t * 0.5) * 0.3; gem.userData.look(t); gem.userData.lace.rotation.z = t * 0.07;
       slots.forEach((o, i) => {
         o.k.value = lerp(o.k.value, o.has ? (active === o ? 0.6 : 0.5) : 0.1, f);
         o.ring.material.opacity = o.has ? 1 : 0.35;

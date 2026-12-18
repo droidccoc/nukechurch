@@ -1,6 +1,8 @@
 // Portal im Rücken der Kamera: zweiflügelige Stahltür, sichtbar beim Umdrehen und beim Hinausgehen.
+// Drei Ketten liegen quer darüber, eine für jede Bedingung (Räume, Prüfungen, Objekte). Ist eine erfüllt, fällt ihre Kette und ihr Siegel leuchtet (setGoals).
 import * as THREE from './three-raum.js';
-import { at, bboxUV, glassMaterial, jewel, lancetPath, makeCanvas, mergeParts, pipe, pointed, shine, toTex, v3 } from './formen.js';
+import { at, bboxUV, glassMaterial, glowPoints, jewel, lancetPath, makeCanvas, mergeParts, pipe, pointed, shine, toTex, v3 } from './formen.js';
+import { irisMaterial, kaleidoscope } from './muster.js';
 
 const W = 3.3, H = 5.3, R = W / 2, SP = H - R * pointed(0), GAP = 0.035;
 const archY = (x) => SP + R * pointed(x / R);
@@ -10,6 +12,18 @@ function leafPoints(s, inset) {                   // Umriss eines Flügels, s = 
   for (let i = 1; i <= 12; i++) { const x = b + (a - b) * (i / 12); p.push([s * x, archY(Math.min(R, x + inset * 0.6)) - inset * 0.8]); }
   return p;
 }
+/** Ring aus Schrift, die im Kreis läuft (wie auf den Plakaten) */
+export function textRing(text, color = '#0a0a12', paper = '#f4f4f0') {
+  const [c, g] = makeCanvas(1024, 64); g.fillStyle = paper; g.fillRect(0, 0, 1024, 64); g.fillStyle = color; g.font = '700 40px "Courier New", monospace'; g.textBaseline = 'middle';
+  let x = 8; while (x < 1024) { g.fillText(text, x, 34); x += g.measureText(text).width; } g.fillStyle = color; g.fillRect(0, 0, 1024, 3); g.fillRect(0, 61, 1024, 3);
+  const t = toTex(c, { repeat: true }); t.wrapS = THREE.RepeatWrapping; return t;
+}
+/** Band als Ring: Innenradius r, Breite w. Die Schrift läuft außen herum */
+export function ringBand(r, w, tex) { const geo = new THREE.RingGeometry(r, r + w, 96, 1), p = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), a = Math.atan2(y, x), d = Math.hypot(x, y); uv.setXY(i, (1 - (a / (Math.PI * 2) + 0.5)) * 3, (d - r) / w); } return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })); }
+/** Knochen aus Chrom: Stange von a nach b mit dicken Gelenken (Plakat-Look) */
+export function boneBar(a, b, knots, r = 0.035) { const d = b.clone().sub(a), len = d.length(), q = new THREE.Quaternion().setFromUnitVectors(v3(0, 1, 0), d.clone().normalize()), parts = [new THREE.CylinderGeometry(r, r, len, 10).translate(0, len / 2, 0)];
+  for (let i = 0; i < knots; i++) { const y = len * (knots > 1 ? i / (knots - 1) : 0.5); parts.push(new THREE.SphereGeometry(r * 2.6, 14, 10).scale(1, 0.75, 1).translate(0, y, 0), new THREE.CylinderGeometry(r * 1.5, r * 2.4, r * 1.6, 12).translate(0, y + r * 1.6, 0), new THREE.CylinderGeometry(r * 2.4, r * 1.5, r * 1.6, 12).translate(0, y - r * 1.6, 0)); }
+  return mergeParts(parts).applyQuaternion(q).translate(a.x, a.y, a.z); }
 function steelTexture() {                         // dunkles, gebürstetes Blech mit Laufspuren
   const [c, g] = makeCanvas(256, 512), l = g.createLinearGradient(0, 0, 0, 512);
   l.addColorStop(0, '#8b97c4'); l.addColorStop(0.45, '#4a5486'); l.addColorStop(1, '#33274e'); g.fillStyle = l; g.fillRect(0, 0, 256, 512);
@@ -67,11 +81,27 @@ export function buildDoor({ fx, glassTex }) {
     });
     chromes.push(at(new THREE.TorusGeometry(0.17, 0.032, 8, 26), s * 0.5, 1.98, 0.27));    // Ringgriffe
   });
-  add(mergeParts(sheet), new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.16, roughness: 0.4, metalness: 0.5 }));
+  const uHot = { value: 0 }; add(mergeParts(sheet), irisMaterial(fx.uTime, { value: 0 }, uHot, 11)); void tex;      // Flügel mit schillernder Haut wie in den Räumen
 
   // Stufe und Schloss
   steels.push(at(new THREE.BoxGeometry(W + 1.9, 0.12, 0.95), 0, 0.06, 0.4));
   add(mergeParts(oils), shine('oil')); add(mergeParts(steels), shine('steel')); add(mergeParts(chromes), shine('chrome'));
   const lock = jewel(0.2); lock.position.set(0, 2.32, 0.42); g.add(lock);
-  return { group: g, update(t) { lock.userData.lace.rotation.z = t * 0.25; lock.userData.ring.rotation.z = -t * 0.3; uK.value = 0.85 + 0.15 * Math.sin(t * 1.3); } };
+  // Ketten und Siegel
+  const sealMats = [], chains = [0.95, 2.32, 3.7].map((y, i) => {
+    const pts = Array.from({ length: 26 }, (_, n) => { const q = n / 25, x = -R + q * W; return v3(x, y + 0.55 * (i === 1 ? -1 : 1) * (q - 0.5) - 0.18 * Math.sin(q * Math.PI), 0.42); });
+    const m = add(mergeParts(pts.map((p, n) => new THREE.SphereGeometry(n % 4 === 2 ? 0.1 : 0.065, 12, 8).translate(p.x, p.y, p.z))), shine('pearl'));      // Perlenschnur
+    const sm = new THREE.MeshBasicMaterial({ color: '#2a2050' }); sealMats.push(sm); const s = new THREE.Group(); s.position.set(-R - 0.42, y, 0.46); g.add(s); s.add(new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.05, 7, 24), shine('gold')), new THREE.Mesh(new THREE.CircleGeometry(0.2, 20), sm)); s.userData.i = i; return { m, s, fall: 0 };
+  });
+  // Wie in den Räumen: Kaleidoskop-Rosette um das Schloss mit zwei Blütenkränzen, Spiegelkugeln an Fäden, Lichtkegel
+  const VEIL = [[0, '#060a1c'], [0.3, '#1c3a8a'], [0.58, '#5ac8ff'], [0.82, '#c8a8ff'], [1, '#ffffff']];
+  const rose = new THREE.Mesh(new THREE.CircleGeometry(0.62, 44), new THREE.MeshBasicMaterial({ map: kaleidoscope(180, VEIL, 4.2), fog: false })); rose.position.set(0, 2.32, 0.3); g.add(rose);
+  const wreaths = [[12, 0.66, 0.2, 0.34, 'chrome'], [9, 0.5, 0.16, 0.26, 'gold']].map(([n, r, w, h, m], j) => { const q = add(mergeParts(Array.from({ length: n }, (_, i) => pipe(lancetPath(w, h).getPoints().slice(0, -1).map((p) => v3(p.x, p.y + r - h * 0.25, 0)), 0.014, 36, true, 5).rotateZ((i / n) * Math.PI * 2))), shine(m)); q.position.set(0, 2.32, 0.33 + j * 0.02); return q; });
+  add(mergeParts(Array.from({ length: 24 }, (_, i) => { const a = (i / 24) * Math.PI * 2; return new THREE.SphereGeometry(0.05 + (i % 2) * 0.025, 10, 8).translate(Math.cos(a) * 0.98, 2.32 + Math.sin(a) * 0.98, 0.32); })), shine('pearl'));
+  const bowls = [[-R - 1.2, 3.4, 0.34, 2.2], [R + 1.25, 2.6, 0.28, 3], [-R - 0.7, 1.3, 0.2, 4.3], [R + 0.9, 0.9, 0.22, 4.6]].map(([x, y, r, L]) => { const b = new THREE.Group(); b.position.set(x, y + L, 0.7); g.add(b); b.add(new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14).translate(0, -L, 0), shine('orb')), new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, L, 4).translate(0, -L / 2, 0), shine('chrome'))); return b; });
+  const beams = add(mergeParts([0, 1, 2].map((i) => new THREE.ConeGeometry(0.7, 6, 14, 1, true).translate(0, -3, 0).rotateZ((i - 1) * 0.35))), new THREE.MeshBasicMaterial({ color: '#c8e0ff', transparent: true, opacity: 0.06, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); beams.position.set(0, H + 2.4, 0.9);
+  let goals = [0, 0, 0];
+  return { group: g, setGoals(list) { goals = list.map((q) => Math.min(1, q)); }, update(t) {
+    chains.forEach((c, i) => { const done = goals[i] >= 1; c.fall += ((done ? 1 : 0) - c.fall) * 0.05; c.m.visible = c.fall < 0.98; c.m.position.y = -c.fall * c.fall * 4; c.m.rotation.z = c.fall * 0.3 * (i % 2 ? 1 : -1); c.s.rotation.z = t * (done ? 0.8 : 0.15); sealMats[i].color.set(done ? '#ffe08a' : '#2a2050').lerp(new THREE.Color('#9fc4ff'), done ? 0 : goals[i] * 0.6).multiplyScalar(done ? 0.9 + 0.2 * Math.sin(t * 3 + i) : 1); });
+    const k = (goals[0] + goals[1] + goals[2]) / 3; uHot.value = 0.15 + k * 0.6; rose.rotation.z = -t * 0.08; wreaths.forEach((q, i) => { q.rotation.z = t * (i ? -0.25 : 0.15); }); bowls.forEach((b, i) => { b.rotation.z = Math.sin(t * 0.6 + i * 1.7) * 0.05; b.children[0].rotation.y = t * 0.5; }); beams.rotation.z = Math.sin(t * 0.4) * 0.15; beams.material.opacity = 0.03 + k * 0.08; lock.userData.look(t); lock.userData.lace.rotation.z = t * 0.25; lock.userData.ring.rotation.z = -t * 0.3; uK.value = (0.35 + 0.65 * (goals[0] + goals[1] + goals[2]) / 3) * (0.85 + 0.15 * Math.sin(t * 1.3)); } };
 }

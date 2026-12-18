@@ -23,7 +23,7 @@ export const ITEMS = [
   { name: 'DOXXER', file: 'doxxer.glb', rarity: 'rare' },
   { name: 'SPIRAL OF DEATH', file: 'spiral-of-death.glb', rarity: 'rare' },
   { name: 'NEOGEO', file: 'neogeo.glb', rarity: 'rare' },
-  { name: 'LAST SUPPER', file: 'objekt08.glb', rarity: 'epic' },
+  { name: 'PORK PYRAMID', file: 'objekt08.glb', rarity: 'epic' },
   { name: 'WIRED SAINT', file: 'objekt09.glb', rarity: 'epic' },
   { name: 'DATASWORLD', file: 'datasworld.glb', rarity: 'epic' },
   { name: 'SWAG DOGGER', file: 'swag-dogger.glb', rarity: 'epic' },

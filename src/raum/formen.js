@@ -1,7 +1,7 @@
-// Bausteine für Kirche und Krypta: Gewölbeprofile, Oberflächen, Wachstumsfenster, Membranen, Korallen, Wolken, Fader.
+// Bausteine für alle Räume: Gewölbeprofile, Oberflächen, Glanz, Auge, Wolken, Röhren.
 import * as THREE from './three-raum.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { METAL, alphaMask, clamp01, distance, invert, membrane, mix, noise, ramp, rgb, smooth, stops } from '../grafik/feld.js';
+import { METAL, noise } from '../grafik/feld.js';
 
 const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;   // auf Handys mit weniger Perlen bauen
 export const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -138,69 +138,6 @@ export function loopTextures(cells = 4) {
   return { map };
 }
 
-// verwischter Farbverlauf, der strahlenförmig um (cx, cy) zieht
-export function aurora(W, H, list, cx, cy, k) {
-  const st = stops(list);
-  return (x, y) => {
-    const dx = (x - cx) / W, dy = (y - cy) / W, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx), ca = Math.cos(a), sa = Math.sin(a);
-    const n = noise(ca * 2.1 + k, sa * 2.1 + r * 0.8 + k) * 0.66 + noise((x / W) * 2.3 + k * 3, (y / W) * 2.3) * 0.34;
-    const l = 0.42 + 0.95 * noise(ca * 3.2 + 9 + k, sa * 3.2 + r * 1.3);
-    const c = ramp(st, clamp01((n - 0.2) * 1.7));
-    return [c[0] * l, c[1] * l, c[2] * l];
-  };
-}
-
-/* Fenster: ein spiegelbildlich gewachsener Organismus mit Höhenlinien über einem verwischten Verlauf.
-   cyber = Abstand zum Kern, damit im Shader Wellen nach außen laufen können. */
-export const WINDOWS = {
-  main: { bg: [[0, '#0b1030'], [0.2, '#0d5f74'], [0.42, '#8fb6c4'], [0.58, '#5a2a78'], [0.76, '#d3452a'], [0.9, '#f7a51e'], [1, '#ffe04a']], core: '#d8c81e', line: '#e2da6a', ink: '#232b6e', rim: [[0, '#4a3f9c'], [0.5, '#9a7fd0'], [0.8, '#d9b4d2'], [1, '#e6e4ea']] },
-  red: { bg: [[0, '#14081e'], [0.3, '#8c1c3c'], [0.5, '#e8482a'], [0.7, '#5b3a9a'], [1, '#a8dcf5']], core: '#bfe23a', line: '#d7f08a', ink: '#0d3f4a', rim: [[0, '#0f6a6e'], [0.55, '#7fc6cf'], [1, '#e3f2f5']] },
-  teal: { bg: [[0, '#06141c'], [0.3, '#0a4d52'], [0.55, '#3f7fd0'], [0.75, '#c45ab0'], [1, '#ffe04a']], core: '#ff8a2a', line: '#ffc27a', ink: '#4a0f3a', rim: [[0, '#8a2f86'], [0.55, '#d98ac4'], [1, '#f6e0ee']] },
-};
-export function growthTexture(W, H, pal, { cy = 0.43, arms, k = 0 }) {
-  const [c, g] = makeCanvas(W, H), U = W / 100, cx = W / 2;
-  g.fillStyle = g.strokeStyle = '#fff'; g.lineCap = 'round';
-  const disc = (x, y, r) => [x, W - x].forEach((X) => { g.beginPath(); g.arc(X, y, r, 0, 7); g.fill(); });
-  const link = (a, b, p, q, w) => { g.lineWidth = w; [(X) => X, (X) => W - X].forEach((m) => { g.beginPath(); g.moveTo(m(a), b); g.lineTo(m(p), q); g.stroke(); }); };
-  const grow = (x, y, a, r, n, fork) => {
-    for (let i = 0; i < n && r > U * 0.8; i++) {
-      disc(x, y, r);
-      const p = x + Math.cos(a) * r * 2.25, q = y + Math.sin(a) * r * 2.25;
-      if (i < n - 1 && rnd() < 0.8) link(x, y, p, q, r * rr(0.2, 0.7));
-      x = p; y = q; a += rr(-0.26, 0.26); r *= rr(0.92, 1);
-      if (fork > 0 && i > 1 && rnd() < 0.15) grow(x, y, a + (rnd() < 0.5 ? -1 : 1) * rr(0.6, 1.1), r * 0.85, Math.ceil((n - i) * 0.7), fork - 1);
-    }
-  };
-  arms.forEach(([a, r, n]) => grow(cx + U * 1.5, H * cy, a, r * U, n, 2));
-  disc(cx, H * cy, U * 7);
-  const m = alphaMask(g, W, H), out = distance(m, W, H), ins = distance(invert(m), W, H);
-  const sky = aurora(W, H, pal.bg, cx, H * cy, 3.7 + k), core = rgb(pal.core), line = rgb(pal.line), ink = rgb(pal.ink), rim = stops(pal.rim);
-  const im = g.createImageData(W, H), px = im.data, [kc, kg] = makeCanvas(W, H), ki = kg.createImageData(W, H), kp = ki.data, R1 = U * 5.5, R2 = U * 9, per = U * 1.2;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const i = y * W + x, o = i * 4, wob = (noise(x / (U * 7), y / (U * 7)) - 0.5) * U * 5 + (noise(x / (U * 2), y / (U * 2)) - 0.5) * U * 1.2, d = out[i] + wob * smooth(0, U * 5, out[i]);
-    const gx = (out[i + 1] || 0) - (out[i - 1] || 0), gy = (out[i + W] || 0) - (out[i - W] || 0), grain = (noise(x * 0.9, y * 0.9) - 0.5);
-    let col;
-    if (m[i]) { const e = smooth(U * 1.1, 0, ins[i]); col = mix(core, ink, e * 0.55); col = mix(col, [255, 255, 240], smooth(0.2, 1, noise(x / (U * 1.5), y / (U * 1.5))) * 0.14); }
-    else if (d < R2) {
-      const ph = (d / per) * 6.283, v = 0.5 + 0.5 * Math.sin(ph), fade = smooth(R1 * 0.45, R1, d), em = -(gx * 0.5 + gy * 0.8) * Math.cos(ph) * (1 - fade) * 46;
-      col = mix(mix(ink, line, v), ramp(rim, clamp01((d - R1 * 0.5) / (R2 - R1 * 0.5))), fade);
-      const s = em + grain * 46 * fade; col = [col[0] + s, col[1] + s, col[2] + s];
-      if (d > R2 - U * 0.55) col = [232, 240, 242];
-    } else {
-      col = sky(x, y);
-      const sh = smooth(R2 + U * 2.6, R2, d) * 0.85; col = mix(col, [4, 4, 14], d < R2 + U * 0.5 ? 1 : sh);
-      const gr = U * 4.4, a = Math.abs((x + gr / 2) % gr - gr / 2), b = Math.abs((y + gr / 2) % gr - gr / 2);          // kleine Kreuze
-      if (Math.min(a, b) < U * 0.14 && Math.max(a, b) < U * 0.8) col = mix(col, [255, 255, 255], 0.3);
-      col = [col[0] + grain * 18, col[1] + grain * 18, col[2] + grain * 18];
-    }
-    const ex = Math.min(x, W - x) / U;                                         // feine Linien am Rand
-    if (ex < 1.6) col = [8, 8, 18]; else if (ex > 3 && ex < 3.45) col = mix(col, [255, 255, 255], 0.7);
-    px[o] = col[0]; px[o + 1] = col[1]; px[o + 2] = col[2]; px[o + 3] = 255;
-    kp[o] = kp[o + 1] = kp[o + 2] = m[i] ? 0 : 255 * clamp01(1 - d / R2); kp[o + 3] = 255;
-  }
-  g.putImageData(im, 0, 0); kg.putImageData(ki, 0, 0);
-  return { map: toTex(c), cyber: toTex(kc, { srgb: false }) };
-}
 export const glassMaterial = ({ uTime, uLevel }, tex, gain, phase) => new THREE.ShaderMaterial({
   uniforms: { map: { value: tex.map }, cyber: { value: tex.cyber }, uTime, uLevel, uGain: { value: gain }, uPhase: { value: phase } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
@@ -229,39 +166,6 @@ export function shine(name) {
   shiny.push(m); return m;
 }
 export const dimShine = (k) => shiny.forEach((m) => m.color.setScalar(k));
-
-/* ---------- Membran als flache, gespannte Haut im Raum ----------
-   draw(g) zeichnet in Metern (x nach rechts, y nach oben, Ursprung = Mitte unten) */
-export function skin(scene, { w, h, x = 0, y, z, draw, close, fill, gloss = 0, res = 44, back = true }) {
-  const W = Math.round(w * res), H = Math.round(h * res);
-  const c = membrane({ w: W, h: H, close: close * res, fill, gloss, edgeW: res * 0.025, draw: (g) => { g.setTransform(res, 0, 0, -res, W / 2, H); draw(g); g.setTransform(1, 0, 0, 1, 0, 0); } });
-  const geo = new THREE.PlaneGeometry(w, h), map = toTex(c), m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.08, side: THREE.DoubleSide }));
-  m.position.set(x, y + h / 2, z); scene.add(m); shiny.push(m.material);
-  if (back) { const s = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, color: 0x10101c, alphaTest: 0.5, side: THREE.DoubleSide })); s.position.set(x, y + h / 2, z - 0.14); scene.add(s); }   // dunkle Rückseite gibt Dicke
-  return m;
-}
-
-/* ---------- Koralle aus Perlen mit dunkler Kontur ---------- */
-export function coral(scene, roots, size = 1) {
-  const list = [], o = new THREE.Object3D(), STEP = TOUCH ? 0.19 : 0.145;
-  roots.forEach(([x, y, z, arms, reach, thick]) => {
-    const p0 = v3(x, y, z);
-    arms.forEach(([dx, dy, dz]) => {
-      const p = p0.clone(), d = v3(dx, dy, dz).normalize(), L = reach * rr(0.7, 1.15);
-      for (let s = 0; s < L; s += STEP) {
-        const t = s / L, R = thick * (1 - t * 0.75);
-        for (let q = 0; q < 2 + (t < 0.35 ? 1 : 0); q++) list.push([p.x + rr(-R, R), p.y + rr(-R, R), p.z + rr(-R, R), rr(0.4, 1) * 0.105 * size * (1 - 0.45 * t)]);
-        if (rnd() < 0.12) list.push([p.x + rr(-3, 3) * R, p.y + rr(-2, 3) * R, p.z + rr(-3, 3) * R, rr(0.3, 0.6) * 0.1 * size]);       // losgelöste Perlen
-        d.x += rr(-0.12, 0.12); d.y += rr(-0.1, 0.13); d.z += rr(-0.12, 0.12); d.normalize(); p.addScaledVector(d, STEP);
-      }
-    });
-  });
-  const geo = new THREE.SphereGeometry(1, 8, 6), bead = new THREE.InstancedMesh(geo, shine('pearl'), list.length);
-  const line = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0x1f1440, side: THREE.BackSide }), list.length);
-  list.forEach(([x, y, z, r], i) => { o.position.set(x, y, z); o.scale.setScalar(r); o.updateMatrix(); bead.setMatrixAt(i, o.matrix); o.scale.setScalar(r + 0.035 * size); o.updateMatrix(); line.setMatrixAt(i, o.matrix); });
-  [bead, line].forEach((m) => { m.frustumCulled = false; scene.add(m); });
-  return list.length;
-}
 
 /* ---------- schwebende Wolkenschläuche ---------- */
 export function clouds(scene, { uTime, uLevel }, paths, { low, high, rim, y0, y1, fog }) {
@@ -307,55 +211,52 @@ export function coil(map, w, h, rows, r) {               // Heizschlange in der 
   }
   return pipe(pts, r, pts.length * 4, false, 7);
 }
-export function ribbon(pts, width, turns, n = 90) {      // Satinband, das sich auf seinem Weg turns-mal dreht
-  const c = new THREE.CatmullRomCurve3(pts.map((p) => v3(...p))), pos = [], idx = [], side = v3(0, 0, 0), up = v3(0, 0, 0), T = v3(0, 0, 0);
-  for (let i = 0; i <= n; i++) {
-    const t = i / n, p = c.getPointAt(t); c.getTangentAt(t, T); side.crossVectors(T, v3(0.2, 0.1, 1)).normalize(); up.crossVectors(T, side);
-    const a = t * turns * Math.PI * 2, x = Math.cos(a) * width / 2, y = Math.sin(a) * width / 2;
-    [-1, 1].forEach((s) => pos.push(p.x + s * (side.x * x + up.x * y), p.y + s * (side.y * x + up.y * y), p.z + s * (side.z * x + up.z * y)));
-    if (i < n) { const o = i * 2; idx.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); }
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
-  return g;
-}
-export function chain(a, b, r = 0.07) {
-  const d = b.clone().sub(a), n = Math.max(2, Math.round(d.length() / (r * 2.5))), q = new THREE.Quaternion().setFromUnitVectors(v3(0, 1, 0), d.normalize()), L = a.distanceTo(b);
-  return mergeParts(Array.from({ length: n }, (_, i) => { const p = a.clone().addScaledVector(d, ((i + 0.5) / n) * L); return new THREE.TorusGeometry(r, r * 0.3, 6, 12).scale(0.75, 1.35, 1).rotateY(i % 2 ? Math.PI / 2 : 0).applyQuaternion(q).translate(p.x, p.y, p.z); }));
-}
-
-/* ---------- Schmuckstück: schwarze Kugel im Tonperlenring, umgeben von Flechtwerk ---------- */
-export function jewel(scale, { spikes = true } = {}) {
-  const g = new THREE.Group(), parts = [], clay = [new THREE.TorusGeometry(1.0, 0.09, 10, 64), new THREE.TorusGeometry(1.0, 0.075, 10, 64).translate(0, 0, -0.16)];
-  for (let i = 0; i < 30; i++) { const a = (i / 30) * Math.PI * 2; clay.push(new THREE.SphereGeometry(0.1, 10, 8).scale(1, 1, 0.8).translate(Math.cos(a) * 0.98, Math.sin(a) * 0.98, 0.1)); }
-  const knot = (R, A, lobes, ph, r) => { const pts = []; for (let i = 0; i < 190; i++) { const t = (i / 190) * Math.PI * 4, q = (lobes / 2) * t + ph; pts.push(v3(Math.cos(t) * (R + A * Math.cos(q)), Math.sin(t) * (R + A * Math.cos(q)), 0.1 * Math.sin(q * 2 + 0.6) - 0.1)); } parts.push(pipe(pts, r, 230, true, 5)); };
-  knot(1.48, 0.3, 11, 0, 0.085); knot(1.48, 0.3, 11, Math.PI, 0.06); knot(1.72, 0.24, 17, 0.6, 0.05);
-  if (spikes) for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + Math.PI / 2, big = i % 2 === 0, L = big ? 0.95 : 0.5, d = big ? 1.95 : 1.9;
-    parts.push(new THREE.ConeGeometry(big ? 0.13 : 0.09, L, 10).rotateZ(a - Math.PI / 2).translate(Math.cos(a) * (d + L / 2), Math.sin(a) * (d + L / 2), -0.08), new THREE.SphereGeometry(big ? 0.16 : 0.11, 12, 10).translate(Math.cos(a) * d, Math.sin(a) * d, -0.06));
-  }
-  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.92, 40, 28), shine('orb')), ring = new THREE.Mesh(mergeParts(clay), shine('clay')), lace = new THREE.Mesh(mergeParts(parts), shine('chrome'));
-  g.add(orb, ring, lace); g.scale.setScalar(scale); g.userData = { ring, lace };
-  return g;
-}
-
-/* ---------- Fader: grüne Bahn mit weißem Knopf, der langsam wandert ---------- */
-export function faders(scene, list) {                    // list: [Mitte, Richtung (Länge = Weg), Normale]
-  const tracks = [], rims = [], o = new THREE.Object3D(), q = new THREE.Quaternion();
-  list.forEach(([p, d, n]) => {
-    const L = d.length(); q.setFromUnitVectors(v3(0, 1, 0), d.clone().normalize());
-    tracks.push(new THREE.CapsuleGeometry(0.1, L, 5, 12).applyQuaternion(q).translate(p.x, p.y, p.z));
-    rims.push(new THREE.CapsuleGeometry(0.135, L, 5, 12).applyQuaternion(q).translate(p.x - n.x * 0.06, p.y - n.y * 0.06, p.z - n.z * 0.06));
+/* ---------- Auge: schaut umher, springt von Punkt zu Punkt und blinzelt ---------- */
+/** Auge, das sich umschaut und blinzelt. update(t, shut): shut = 0 bis 1 hält das Lid zu */
+export function eyeball() {
+  const dim = new THREE.Color(1, 1, 1), uDir = { value: v3(0, 0, 1) }, uLid = { value: 0 }, uWide = { value: 0 };
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uDir, uLid, uWide, uDim: { value: dim } },
+    vertexShader: 'varying vec3 vP, vN; void main(){ vP = position; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform vec3 uDir, uDim; uniform float uLid, uWide; varying vec3 vP, vN;
+      void main(){
+        vec3 n = normalize(vP), d = normalize(uDir), x = normalize(cross(vec3(0., 1., 0.), d)), y = cross(d, x);
+        float r = acos(clamp(dot(n, d), -1., 1.)), a = atan(dot(n, y), dot(n, x)), pupil = .2 + uWide * .07;
+        float vein = smoothstep(.07, 0., abs(sin(a * 6. + sin(r * 9. + a * 2.) * 1.2))) * smoothstep(.6, 1.3, r);
+        vec3 c = mix(vec3(.93, .92, .86), vec3(.8, .25, .35), vein * .6);
+        float streak = .5 + .5 * sin(a * 22. + sin(r * 30.) * 1.5);
+        vec3 iris = mix(vec3(.35, .75, .12), vec3(.95, 1., .45), streak) * (.55 + smoothstep(.2, .5, r) * .7);
+        c = mix(iris, c, smoothstep(.54, .57, r)); c *= 1. - .85 * smoothstep(.07, 0., abs(r - .55));
+        c = mix(vec3(.01, .01, .03), c, smoothstep(pupil, pupil + .03, r));
+        float light = .35 + .65 * clamp(dot(vN, normalize(vec3(-.35, .6, .8))), 0., 1.); c *= light;
+        c += smoothstep(.17, .1, length(vN.xy - vec2(-.28, .38))) * .9 + smoothstep(.08, .04, length(vN.xy - vec2(.25, -.2))) * .4;
+        float top = mix(.62 + uWide * .2, -.12, uLid) - n.x * n.x * .25, low = mix(-.66, -.14, uLid) + n.x * n.x * .2;
+        float lid = max(smoothstep(top - .015, top + .015, n.y), smoothstep(low + .015, low - .015, n.y));
+        float fold = .75 + .25 * sin((n.y - top) * 38.), edge = smoothstep(.09, 0., min(abs(n.y - top), abs(n.y - low)));
+        c = mix(c, (vec3(.2, .1, .3) * fold + vec3(.75, .6, .85) * pow(max(vN.z, 0.), 6.) * .25) * (light + .35) + edge * vec3(.3, .22, .34), lid);
+        gl_FragColor = vec4(c * uDim, 1.);
+        #include <colorspace_fragment>
+      }`,
   });
-  scene.add(new THREE.Mesh(mergeParts(tracks), new THREE.MeshBasicMaterial({ color: 0xa4cf2f })), new THREE.Mesh(mergeParts(rims), new THREE.MeshBasicMaterial({ color: 0x0c0c16 })));
-  const part = (g, c) => { const k = g.toNonIndexed(); k.setAttribute('color', new THREE.BufferAttribute(new Float32Array(k.attributes.position.count * 3).map((_, i) => c[i % 3]), 3)); return k; };
-  const knob = mergeGeometries([part(new THREE.CylinderGeometry(0.215, 0.215, 0.1, 22), [0.02, 0.02, 0.04]), part(new THREE.CylinderGeometry(0.195, 0.195, 0.12, 22), [0.25, 0.3, 0.36]), part(new THREE.CylinderGeometry(0.15, 0.15, 0.15, 22), [1, 1, 1])]);
-  const im = new THREE.InstancedMesh(knob, new THREE.MeshBasicMaterial({ vertexColors: true }), list.length);
-  im.frustumCulled = false; scene.add(im);
-  return (t) => {
-    list.forEach(([p, d, n], i) => { const s = Math.sin(t * (0.22 + 0.05 * (i % 5)) + i * 1.9) * 0.5; o.position.copy(p).addScaledVector(d, s).addScaledVector(n, 0.07); o.quaternion.setFromUnitVectors(v3(0, 1, 0), n); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
-    im.instanceMatrix.needsUpdate = true;
-  };
+  m.color = dim; shiny.push(m);                                         // wird mit dem übrigen Metall abgedunkelt
+  const from = v3(0, 0, 1), to = v3(0, 0, 1); let k = 1, next = 1, blink = 2 + Math.random() * 3, lidT = 9, last = 0;
+  return { material: m, update(t, shut = 0) {
+    const dt = Math.min(0.1, Math.max(0, t - last)); last = t; next -= dt; blink -= dt; k = Math.min(1, k + dt * 9); lidT += dt;
+    if (next < 0) { from.copy(uDir.value); const home = Math.random() < 0.35; to.set(home ? 0 : (Math.random() - 0.5) * 1.5, home ? -0.1 : (Math.random() - 0.55) * 0.9, 1).normalize(); k = 0; next = 0.5 + Math.random() * 2.2; if (Math.random() < 0.2) blink = 0; }
+    if (blink < 0) { lidT = 0; blink = Math.random() < 0.2 ? 0.35 : 2.2 + Math.random() * 4; }
+    uDir.value.lerpVectors(from, to, k * k * (3 - 2 * k)).normalize(); uWide.value = 0.5 + 0.5 * Math.sin(t * 0.7);
+    uLid.value = Math.max(shut, lidT < 0.09 ? lidT / 0.09 : Math.max(0, 1 - (lidT - 0.13) / 0.16));
+  } };
+}
+
+/* ---------- Auge im Perlenring, umgeben von zwei Blütenkränzen aus Spitzbögen ---------- */
+export function jewel(scale) {
+  const g = new THREE.Group(), pearls = Array.from({ length: 26 }, (_, i) => { const a = (i / 26) * Math.PI * 2; return new THREE.SphereGeometry(i % 2 ? 0.11 : 0.085, 10, 8).translate(Math.cos(a) * 1.0, Math.sin(a) * 1.0, 0.06); });
+  const petals = (n, r, w, h, t, off) => mergeParts(Array.from({ length: n }, (_, i) => pipe(lancetPath(w, h).getPoints().slice(0, -1).map((q) => v3(q.x, q.y + r, -0.1)), t, 24, true, 6).rotateZ(((i + off) / n) * Math.PI * 2)));
+  const eye = eyeball(), orb = new THREE.Mesh(new THREE.SphereGeometry(0.92, 60, 40), eye.material), ring = new THREE.Mesh(mergeParts(pearls), shine('pearl')), lace = new THREE.Group(), outer = new THREE.Mesh(petals(12, 1.5, 0.66, 1.15, 0.05, 0.5), shine('gold'));
+  lace.add(new THREE.Mesh(petals(12, 1.12, 0.5, 0.8, 0.055, 0), shine('chrome')), outer);
+  g.add(orb, ring, lace); g.scale.setScalar(scale); g.userData = { ring, lace, look: (t) => { eye.update(t); outer.rotation.z = -t * 0.12; } };
+  return g;
 }
 
 export function hairlines(scene, segs, color, opacity) { // haarfeine Rasterlinien, segs = [Vector3, Vector3, ...]

@@ -1,26 +1,49 @@
 // Große Schriftzüge. Jeder Ort und jede Seltenheit hat einen eigenen Stil, siehe STYLES.
 // art 'gravur': breite Versalien mit feinen Serifen auf einer dunklen Wulst (hier in dieser Datei).
 // art 'tube': gebogene Röhren, als Chrom, Streifen oder weiche Farbform (src/schrift/roehren.js).
+// art 'type': echte Schriften (Cinzel, IM Fell) mit Textur in den Buchstaben (src/schrift/typen.js).
 // Benutzung: setLetters(element, 'Text', 'stil', { max, maxH, tall })
 import { clamp01, distance, mix, rgb, smooth, soften } from '../grafik/feld.js';
 import { drawTubes } from './roehren.js';
+import { drawType } from './typen.js';
 
 /* ============ HIER STELLST DU DIE SCHRIFTEN EIN ============
    wide: Breite (1 = normal)
    gravur: from/to = Verlauf je Buchstabe, line = Kontur, lit/base/dark = Wulst oben links / innen / unten rechts, halo = Breite der Wulst
    tube: look = 'chrome' | 'stripes' | 'soft', weight = Strichstärke, rings = Konturen von innen nach außen [Dicke, Farbe | 'dots'] */
 const STYLES = {
-  logo: { art: 'gravur', wide: 1.3, from: '#3f8fdc', to: '#4a2a3c', line: '#9aa3ab', lit: '#7a1c20', base: '#2a0c10', dark: '#0f0f12', halo: 0.36 },
+  logo: { art: 'type', font: '900 % Cinzel, serif', texture: 'stained', colors: [[0, '#5ad8ff'], [0.25, '#4a7aff'], [0.5, '#a05aff'], [0.75, '#ff6ab0'], [1, '#ffd06a']], line: '#0c0818', lit: '#8a2430', base: '#2e0c16', dark: '#0f0a12', halo: 0.34, wide: 1.06 },
+  logoSub: { art: 'type', font: '400 % "IM Fell English SC", serif', texture: 'bone', colors: [[0, '#f8ffd8'], [0.55, '#d6ee7a'], [1, '#8fb82a']], line: '#16220a', lit: '#4a6a8a', base: '#141c34', dark: '#0a0c16', halo: 0.34, rim: 0.07, wide: 1.16 },
   // Überschriften
-  fund: { art: 'tube', wide: 1.75, look: 'chrome', weight: 25, gap: 7, round: 0.95, cap: 'square', dots: ['#1c0a05', '#7a2f12'], rings: [[1.3, '#140805'], [8, 'dots'], [2, '#ffb03a']] },
+  fund: { art: 'type', font: '800 % Cinzel, serif', texture: 'foil', colors: [[0, '#ffffff'], [1, '#ffb0dc']], line: '#1c0a05', lit: '#b0602a', base: '#3a1408', dark: '#140603', halo: 0.34 },
   keller: { art: 'tube', wide: 1.9, look: 'stripes', stripes: ['#e9ffc0', '#14301c'], weight: 31, gap: 5, round: 1.25, cap: 'round', rings: [[3, '#0c1c12'], [2, '#b4dc3a'], [3, '#0c1c12']] },
+  // Räume: abwechselnd Cinzel und IM Fell, jeder mit eigener Textur. texture: siehe TEXTURES in typen.js
+  room0: { art: 'type', font: '800 % Cinzel, serif', texture: 'marble', colors: [[0, '#f4fbff'], [0.5, '#8fc4ee'], [1, '#3a5ab0']], line: '#10142e', lit: '#7a1c30', base: '#2a0c1a', dark: '#0d0a14', halo: 0.34 },
+  room1: { art: 'type', font: '400 % "IM Fell English SC", serif', texture: 'waves', colors: [[0, '#e6fff6'], [0.5, '#7ae8d4'], [1, '#2a9a9a']], line: '#06202a', lit: '#3a4a9a', base: '#12183a', dark: '#080a18', halo: 0.32, rim: 0.06, wide: 1.12 },
+  room2: { art: 'type', font: '400 % "IM Fell English SC", serif', texture: 'bone', colors: [[0, '#fffbe8'], [0.55, '#e6d2ae'], [1, '#a88a78']], line: '#241018', lit: '#2f7a86', base: '#0f2c36', dark: '#07121a', halo: 0.32, rim: 0.06, wide: 1.12 },
+  room3: { art: 'type', font: '900 % Cinzel, serif', texture: 'leds', colors: [[0, '#d8f4ff'], [0.5, '#6f9cff'], [1, '#7fe8d0']], line: '#060820', lit: '#4a3ab0', base: '#141040', dark: '#07061c', halo: 0.34 },
+  room4: { art: 'type', font: '800 % Cinzel, serif', texture: 'pipes', colors: [[0, '#fff3b8'], [0.5, '#ffcf5a'], [1, '#c8742a']], line: '#2a0c08', lit: '#a83a4a', base: '#3c0f24', dark: '#16060e', halo: 0.34 },
+  room5: { art: 'type', font: 'italic 400 % "IM Fell DW Pica", serif', texture: 'iris', colors: [[0, '#ffffff'], [1, '#b49cf0']], line: '#0a0a20', lit: '#1f7a7a', base: '#0c2a38', dark: '#060f18', halo: 0.32, rim: 0.07, wide: 1.1 },
+  room6: { art: 'type', font: '900 % Cinzel, serif', texture: 'ember', colors: [[0, '#fff2a8'], [0.45, '#ff9a3a'], [1, '#d8281a']], line: '#160406', lit: '#5a6a80', base: '#1c222e', dark: '#0a0c12', halo: 0.34 },
+  room7: { art: 'type', font: '400 % "IM Fell DW Pica SC", serif', texture: 'foil', colors: [[0, '#ffffff'], [1, '#ff8ad6']], line: '#1e0a36', lit: '#c84aa0', base: '#3a1260', dark: '#140624', halo: 0.32, rim: 0.06, wide: 1.12 },
+  room8: { art: 'type', font: '800 % Cinzel, serif', texture: 'leaf', colors: [[0, '#f4ffc8'], [0.5, '#b6f05a'], [1, '#4a9a2a']], line: '#0c1a08', lit: '#b03a6a', base: '#3a0e24', dark: '#12060c', halo: 0.34 },
+  room9: { art: 'type', font: '400 % "IM Fell English SC", serif', texture: 'stars', colors: [[0, '#8fa8ff'], [0.5, '#4a54c8'], [1, '#c88aff']], line: '#080a20', lit: '#c8a24a', base: '#3a2a10', dark: '#120c06', halo: 0.33, rim: 0.07, wide: 1.12 },
+  room10: { art: 'type', font: '900 % Cinzel, serif', texture: 'ember', colors: [[0, '#fff0c8'], [0.45, '#ffb070'], [1, '#c8582a']], line: '#1a0604', lit: '#3a6a7a', base: '#10242e', dark: '#060c12', halo: 0.34 },
+  room11: { art: 'type', font: 'italic 400 % "IM Fell DW Pica", serif', texture: 'waves', colors: [[0, '#f0fff8'], [0.5, '#6af0d8'], [1, '#1a8aa0']], line: '#02141a', lit: '#2a3aa0', base: '#0a1040', dark: '#04061a', halo: 0.33, rim: 0.07, wide: 1.1 },
+  // Überschriften in Fenstern, am Altar und am Tor. headHot = in Glut
+  head: { art: 'type', font: '800 % Cinzel, serif', texture: 'marble', colors: [[0, '#fffdf2'], [0.5, '#d8c8f4'], [1, '#7a68c8']], line: '#120c26', lit: '#8a2a4a', base: '#2a0c1e', dark: '#0d0810', halo: 0.32 },
+  headHot: { art: 'type', font: '900 % Cinzel, serif', texture: 'ember', colors: [[0, '#fff2a8'], [0.45, '#ff9a3a'], [1, '#d8281a']], line: '#160406', lit: '#5a6a80', base: '#1c222e', dark: '#0a0c12', halo: 0.32 },
+  sealed: { art: 'type', font: '400 % "IM Fell English SC", serif', texture: 'stone', colors: [[0, '#a8adc0'], [1, '#5a5f74']], line: '#0c0c16', lit: '#3a3f54', base: '#181a28', dark: '#0a0a12', halo: 0.3, rim: 0.05 },
   // Objektnamen je Seltenheit
-  common: { art: 'gravur', wide: 1.35, from: '#f1f5fa', to: '#59677c', line: '#1a2130', lit: '#5d7488', base: '#1b2634', dark: '#0c1016', halo: 0.3 },
-  rare: { art: 'tube', wide: 1.8, look: 'soft', color: '#4aa8ff', weight: 31, gap: 4, round: 1.1, cap: 'square', rings: [[1.8, '#0b0b16'], [4, '#d8efff'], [1.8, '#0f3f8a']] },
-  epic: { art: 'tube', wide: 1.85, look: 'stripes', stripes: ['#ffd9f1', '#8a1f78'], weight: 31, gap: 5, round: 1.25, cap: 'round', rings: [[3, '#3a1058'], [1.8, '#ff8ad6'], [2.6, '#1c0830']] },
-  legendary: { art: 'tube', wide: 1.8, look: 'chrome', metal: 'gold', weight: 27, gap: 7, round: 0.95, cap: 'square', dots: ['#1a0606', '#6e1a1c'], rings: [[1.4, '#140606'], [7, 'dots'], [2, '#ffcf24']] },
+  common: { art: 'type', font: '800 % Cinzel, serif', texture: 'stone', colors: [[0, '#f6f9ff'], [0.5, '#c2cede'], [1, '#7a8aa4']], line: '#141a28', lit: '#5d7488', base: '#1b2634', dark: '#0c1016', halo: 0.32 },
+  rare: { art: 'type', font: '400 % "IM Fell English SC", serif', texture: 'waves', colors: [[0, '#e8f6ff'], [0.5, '#6abaff'], [1, '#2a6ae0']], line: '#06142e', lit: '#2f6ab0', base: '#0e2048', dark: '#060c20', halo: 0.33, rim: 0.06, wide: 1.12 },
+  epic: { art: 'type', font: 'italic 400 % "IM Fell DW Pica", serif', texture: 'foil', colors: [[0, '#ffffff'], [1, '#ff8ad6']], line: '#1e0a36', lit: '#b04ac0', base: '#3a1260', dark: '#140624', halo: 0.33, rim: 0.07, wide: 1.1 },
+  legendary: { art: 'type', font: '900 % Cinzel, serif', texture: 'pipes', colors: [[0, '#fff8d0'], [0.45, '#ffd24a'], [1, '#d8661a']], line: '#1a0606', lit: '#a83030', base: '#3c0c10', dark: '#140406', halo: 0.34 },
 };
 /* ========================================================= */
+
+// Menüs unten und ihre Überschriften: Schrift und Textur des Raums, in dem man steht, mit schmalerer Wulst
+for (let r = 0; r < 12; r++) STYLES['menu' + r] = { ...STYLES['room' + r], halo: 0.2 };
 
 /* ---------- Alphabet ----------
    Feld: Höhe 100. [Breite, Mittellinien, Serifen oben/unten: "x:o" / "x:u", Serifen an Armen: "x:von-bis"] */
@@ -141,9 +164,9 @@ function paint(el, job) {
   let c = cache.get(key);
   if (!c) {
     const st = STYLES[job.style];
-    c = st.art === 'gravur' ? drawGravur(job.lines, st, { width, height }) : drawTubes(job.lines, st, { width, height, color: st.color, stretch: st.wide });
+    c = st.art === 'type' ? drawType(job.lines, st, { width, height }) : st.art === 'gravur' ? drawGravur(job.lines, st, { width, height }) : drawTubes(job.lines, st, { width, height, color: st.color, stretch: st.wide });
     if (!c) { el.textContent = job.text; return; }                           // Schriftzeichen, die es hier nicht gibt: normaler Text
-    if (cache.size > 40) cache.delete(cache.keys().next().value);
+    if (cache.size > 70) cache.delete(cache.keys().next().value);
     cache.set(key, c);
   }
   c.setAttribute('aria-hidden', 'true');
@@ -153,7 +176,13 @@ function paint(el, job) {
 /** text darf "\n" enthalten; style = Name aus STYLES; opts: max (Breite), maxH (Höhe), tall (Anteil der Fensterhöhe), label */
 export function setLetters(el, text, style, opts = {}) {
   const job = { ...opts, style, lines: text.split('\n'), text: opts.label || text.replace(/\n/g, ' ') };
+  if (active.size > 150) active.forEach((j, e) => { if (!e.isConnected) active.delete(e); });      // ersetzte Überschriften vergessen
   active.set(el, job); paint(el, job);
 }
+// Sobald die Webschriften da sind, die Raumnamen noch einmal richtig zeichnen
+if (document.fonts) Promise.all(Object.values(STYLES).filter((s) => s.art === 'type').map((s) => document.fonts.load(s.font.replace('%', '40px'), 'ABCabc?').catch(() => {}))).then(() => {
+  [...cache.keys()].forEach((k) => { if (STYLES[k.split('~')[1]].art === 'type') cache.delete(k); });
+  active.forEach((job, el) => { if (STYLES[job.style].art === 'type') paint(el, job); });
+});
 let timer = null;
 addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => active.forEach((job, el) => paint(el, job)), 150); });

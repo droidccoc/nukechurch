@@ -7,11 +7,27 @@ import { buildCrypt } from './raum/krypta.js';
 import { setLetters } from './schrift/schrift.js';
 import { stretchFrame } from './grafik/rahmen.js';
 import { downgrade, makeScreen, screenSize } from './grafik/ps2.js';
+import { TOUCH, pace, quality } from './grafik/tempo.js';
 import { COOLDOWN_MS, ITEMS, RARITIES } from './objekte.js';
 import { draw, tapPlan } from './zufall.js';
+import { buildStage } from './klicker/buehne.js';
+import { bonusText, startGame } from './klicker/ui.js';
+import * as G from './klicker/spiel.js';
+import { snd } from './klicker/ton.js';
+import { buildDoors } from './klicker/tueren.js';
+import { buildLoader } from './klicker/laden.js';
+import { buildAltar } from './klicker/altar.js';
+import { buildAutopilot } from './klicker/autopilot.js';
+import { BYE, OBJECTS, OUTSIDE, ROOMS } from './klicker/daten.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 const $ = (id) => document.getElementById(id);
+/** Startbildschirm (index.html): p = Prozent, danach kurz Luft, damit der Browser ihn zeichnet */
+// Zwischen zwei Ladeschritten eine kurze Pause, damit der Balken auf dem Startbild weiterläuft
+let booting = true, warm = 0, churchShot = null;      // churchShot = Bild der Kirche, das man hinter offenen Türen sieht
+async function bootStep(p, text) { window.__boot?.(p, text); await new Promise((f) => setTimeout(f, 60)); }
+let tagFloor = 0;                           // Schilder der Sammlung bleiben oberhalb der Buttons
+await bootStep(34, 'Lighting the candles');
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -23,12 +39,14 @@ let pendingFile = store.get('pending', null);   // angefangenes, noch nicht geö
 
 // Logo: liegt wort.png in public/, ersetzt es den Schriftzug
 const logoImg = new Image();
-logoImg.alt = 'Daily Package';
+logoImg.alt = 'Nukechurch, Daily Package';
 logoImg.style.cssText = 'display:block;height:64px;max-width:80vw;object-fit:contain';
 logoImg.onload = () => $('logo').replaceChildren(logoImg);
-setLetters($('logoText'), 'Daily\nPackage', 'logo', { max: 600, maxH: 150, tall: 0.16 });
+{ const big = innerWidth > 900;             // Logo: groß Nukechurch, darunter klein Daily Package
+  setLetters($('logoText'), 'Nukechurch', 'logo', big ? { max: 430, maxH: 64, tall: 0.1 } : { max: 290, maxH: 40, tall: 0.1 });
+  setLetters($('logoSub'), 'Daily Package', 'logoSub', big ? { max: 250, maxH: 32, tall: 0.1 } : { max: 170, maxH: 22, tall: 0.1 }); }
 setLetters($('title'), 'New in your\ncollection', 'fund', { max: 560, maxH: 124, tall: 0.14 });
-setLetters($('collTitle'), 'Collection', 'keller', { max: 510, maxH: 80, tall: 0.09 });
+setLetters($('collTitle'), 'Collection', 'head', { max: 510, maxH: 80, tall: 0.09 });
 const setName = (id, text, rarity) => {
   const i = text.length > 12 ? text.lastIndexOf(' ') : -1;                                  // lange Namen in zwei Zeilen
   setLetters($(id), i > 0 ? text.slice(0, i) + '\n' + text.slice(i + 1) : text, rarity, { max: 540, maxH: i > 0 ? 112 : 80, tall: i > 0 ? 0.13 : 0.09 });
@@ -43,7 +61,7 @@ function setButton(html, look = '', p = 0) {
   if (changed) stretchFrame();
 }
 // Farben des Membranrahmens [oben, unten]
-const SKIN = { church: ['#b4e2f7', '#86c6ec'], crypt: ['#c3e648', '#93c222'] };
+const SKIN = { church: ['#b4e2f7', '#86c6ec'], crypt: ['#9ae8dc', '#5fb8b0'] };
 const skinOf = (r) => { const c = new THREE.Color(r.color); return ['#' + c.clone().lerp(new THREE.Color(0xffffff), 0.35).getHexString(), '#' + c.getHexString()]; };
 logoImg.src = import.meta.env.BASE_URL + 'wort.png';
 
@@ -94,21 +112,44 @@ controls.minPolarAngle = 0.45;
 
 function resize() {
   const w = innerWidth, h = innerHeight;
-  renderer.setSize(...screenSize(w, h), false);
+  renderer.setSize(...screenSize(w, h, quality()), false);
   camera.aspect = w / h;
+  shiftView();
+}
+// rechts liegt am Rechner die Maschinenliste: Bildmitte um die halbe Breite nach links schieben
+let side = 0;
+function shiftView() {
+  const w = innerWidth, h = innerHeight;
+  if (side > 0.5) camera.setViewOffset(w, h, side / 2, 0, w, h); else camera.clearViewOffset();
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', () => { resize(); tagFloor = 0; });
 resize();
 
+/* ---------- Startbildschirm: ein einziges festes Bild (public/start/), siehe index.html ---------- */
+const loader3d = buildLoader();
+stretchFrame(SKIN.church);
+/** Fertig geladen: Startbild weg, Kirche an */
+function bootEnd() {
+  booting = false; $('blende').classList.add('flash', 'on'); $('boot')?.remove(); document.body.classList.remove('booting');
+  setTimeout(() => { $('blende').classList.remove('on'); setTimeout(() => $('blende').classList.remove('flash'), 300); }, 60);
+}
+
+// Handys nehmen der Seite im Hintergrund manchmal die Grafik weg: Spielstand ist gespeichert, also einfach neu laden
+canvas.addEventListener('webglcontextlost', () => { const again = () => { if (!document.hidden && performance.now() > 10000) location.reload(); }; again(); document.addEventListener('visibilitychange', again); });
+canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());   // langes Drücken öffnet kein Menü
+
 /* ---------- Kirche (3D-Raum) ---------- */
 // Das Modell selbst steht in src/raum/kirche.js (dort oben lassen sich Farbe, Helligkeit usw. einstellen).
 // Es hat eine eigene Szene mit eigenem Licht und wird vor dem Päckchen gezeichnet.
 const USE_CHURCH = true;      // false = kein 3D-Raum, dann sieht man nur die Hintergrundbilder
+await bootStep(42, 'Raising the church');
 const church = buildChurch();
+await bootStep(58, 'Digging the crypt');
 // Die Sammlung ist ein eigener Raum unter der Kirche (src/raum/krypta.js). Beide Räume teilen sich Texturen.
 const crypt = buildCrypt(church.shared, ITEMS, RARITIES, scene.environment);
 renderer.autoClear = false;   // erst Räume, dann Päckchen ins selbe Bild
+await bootStep(68, 'Fetching the package');
 
 /* ---------- Päckchen ---------- */
 const pack = new THREE.Group();
@@ -119,7 +160,8 @@ const r1 = new THREE.Mesh(new THREE.BoxGeometry(1.64, 1.64, 0.28), goldMat);
 const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.64, 1.64), goldMat);
 const r3 = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.28, 1.64), goldMat);
 pack.add(r1, r2, r3);
-scene.add(pack);
+const holder = new THREE.Group();            // macht das Päckchen im Hauptraum kleiner, damit die Türen Platz haben
+holder.add(pack); scene.add(holder);
 
 /* ---------- Objekte laden ---------- */
 const draco = new DRACOLoader();
@@ -131,7 +173,7 @@ const cache = new Map();
 /* ---------- Päckchen-Modell (eigene Datei) ---------- */
 const PACK_FILE = 'paeckchen.glb';   // Datei in public/models/
 const PACK_SIZE = 2.2;               // Größe im Bild, bei Bedarf anpassen
-let flashMats = [boxMat];
+let flashMats = [boxMat], packDone; const packReady = new Promise((f) => { packDone = f; });
 loader.load(`${import.meta.env.BASE_URL}models/${PACK_FILE}`, (gltf) => {
   const obj = downgrade(gltf.scene);
   const box = new THREE.Box3().setFromObject(obj);
@@ -147,7 +189,8 @@ loader.load(`${import.meta.env.BASE_URL}models/${PACK_FILE}`, (gltf) => {
     if (!o.isMesh) return;
     (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { if (m.emissive) flashMats.push(m); });
   });
-}, undefined, () => console.warn('Päckchen-Modell nicht gefunden, nutze den Würfel.'));
+  packDone();
+}, (e) => { if (e.total) window.__boot?.(68 + 18 * Math.min(1, e.loaded / e.total)); }, () => { console.warn('Päckchen-Modell nicht gefunden, nutze den Würfel.'); packDone(); });
 
 function placeholder(item) {
   const m = new THREE.Mesh(
@@ -179,6 +222,22 @@ function loadModel(item) {
   return p;
 }
 
+await Promise.race([packReady, new Promise((f) => setTimeout(f, 9000))]);             // nie länger als neun Sekunden auf das Modell warten
+await bootStep(88, 'Waking the keepers');
+/* ---------- Spiel: Bühne in 3D (src/klicker/) ---------- */
+const buehne = buildStage({ church: church.scene, crypt: crypt.scene, front: scene, shared: church.shared, small: loadModel({ file: PACK_FILE, rarity: 'legendary' }) });
+const target = new THREE.Mesh(new THREE.SphereGeometry(1.3, 12, 8)); target.visible = false; holder.add(target);   // Trefferfläche des Päckchens
+const doors = buildDoors(church.scene, (r) => ({ open: r < G.openRooms(), known: r <= G.S.rooms || G.peek, ready: r === G.S.rooms && G.S.signals >= ROOMS[r].cost }), church.shared);   // Türen in alle Räume
+const altar = buildAltar(church.scene);     // Hand mit Auge ganz hinten
+let nave = 0, naveTo = 0;                   // Station im Gang der Kirche: -1 = großes Tor nach draußen, 0 = Päckchen, 1 bis 4 = Türpaare, 5 = Altar
+let atHome = null;                          // was passieren soll, sobald man wieder beim Päckchen steht
+const naveStep = (d) => { naveTo = THREE.MathUtils.clamp(Math.round(naveTo) + d, -1, doors.LAST); };
+/** Läuft erst zum Päckchen zurück, wenn man weiter hinten steht. true = wird gleich nachgeholt */
+function walkHome(then) { if (Math.abs(nave) < 0.06) return false; naveTo = 0; atHome = then; return true; }
+let dive = null;                            // Kamera fliegt beim Anklicken auf eine Tür zu: { r, k }
+const homeQuat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(buehne.HOME.pos, buehne.HOME.look, new THREE.Vector3(0, 1, 0)));
+const PLAY = ['idle', 'crypt', 'room'];     // in diesen Zuständen sieht man die Spiel-Oberfläche
+
 /* ---------- Partikel ---------- */
 const bursts = [];
 function startBurst(color, n = 90, size = 0.09, speed = 1, life = 1.4) {
@@ -198,7 +257,7 @@ function startBurst(color, n = 90, size = 0.09, speed = 1, life = 1.4) {
 }
 
 /* ---------- Zustände ---------- */
-let mode = 'idle';      // idle | tapping | opening | reveal | travel | crypt | closeup
+let mode = 'idle';      // idle (Kirche, hier wird geklickt) | tapping | opening | reveal | travel | crypt | closeup | room (Räume hinter der Krypta)
 let t0 = 0;
 let current = null;     // { item, obj }
 let shown = null;       // aktuell angezeigtes 3D-Objekt
@@ -248,6 +307,7 @@ let raysT = 0;
 
 // alles, was beim Aufgehen des Päckchens gleichzeitig passiert
 function triggerReveal(item) {
+  snd('reveal', Object.keys(RARITIES).indexOf(item.rarity));
   const col = new THREE.Color(RARITIES[item.rarity].color);
   ring.material.color.copy(col);
   ring.visible = true; ringT = clock.elapsedTime;
@@ -255,7 +315,6 @@ function triggerReveal(item) {
   rays.visible = true; raysT = clock.elapsedTime;
   flashLevel = 1.4;   // über 1 = kurz voll weiß halten
   setLightLevel(0.12);   // Objekt startet im Halbdunkel
-  church.setNearMonks(false);
 }
 
 function showObject(obj, item) {
@@ -280,7 +339,6 @@ function clearObject() {
   if (shown) { scene.remove(shown); shown = null; }
   glow.intensity = 0;
   controls.enabled = false;
-  church.setNearMonks(true);
   camera.fov = 45; camera.updateProjectionMatrix();
   camera.position.set(0, 0.3, 5.2);
   camera.lookAt(0, 0, 0);
@@ -301,13 +359,14 @@ function showStage(jump = false) {          // zeigt die erreichte Stufe, aber n
   stretchFrame(skinOf(r));
   if (!jump) return;
   ring.material.color.set(r.color); ring.visible = true; ringT = clock.elapsedTime;
-  flashLevel = 0.3 + 0.12 * stage;
+  flashLevel = 0.3 + 0.12 * stage; snd('stage', stage);
   startBurst(r.color, 220 + 160 * stage, 0.035, 1.1 + 0.25 * stage, 1.3);
   if (navigator.vibrate) navigator.vibrate([30, 40, 60]);
 }
 
 async function startTapping() {
-  if (mode !== 'idle') return;
+  if (mode !== 'idle' || moving || walkHome(startTapping)) return;
+  nave = naveTo = 0; buehne.reset(); game.closeMenu();
   let item = pendingFile && ITEMS.find((i) => i.file === pendingFile);
   if (!item) {                              // neues Päckchen auswürfeln
     ({ item, luck } = draw(ITEMS, RARITIES, owned, luck));
@@ -330,7 +389,9 @@ async function startTapping() {
   loadModel(item).then((obj) => { current = { item, obj }; });
 }
 
+let gift = null;                            // was das tägliche Päckchen im Spiel bewirkt
 function beginOpening() {                   // letzter Tipp: jetzt geht es auf
+  gift = G.foundObject(pendingItem.file);
   owned.add(pendingItem.file);
   store.set('owned', [...owned]);
   pendingFile = null;
@@ -338,25 +399,25 @@ function beginOpening() {                   // letzter Tipp: jetzt geht es auf
   camera.position.x = 0; camera.position.y = 0.3;
   mode = 'opening';
   t0 = clock.elapsedTime;
-  setButton('Opening …', 'tipp', 1);
+  setButton('Opening …', 'tipp', 1); snd('rise');
 }
 
 canvas.addEventListener('pointerdown', () => {
   if (mode !== 'tapping') return;
   if (performance.now() < holdUntil) return;   // neue Stufe kurz wirken lassen, auch wenn jemand sehr schnell tippt
   tapCount++; stageTaps++;
-  punch = 1;
+  punch = 1; snd('tap', Math.min(1, tapCount / 24), { stage, n: stageTaps });
   tapTilt = (Math.random() < 0.5 ? -1 : 1) * (0.15 + Math.random() * 0.15);
   if (navigator.vibrate) navigator.vibrate(25);
   if (stageTaps >= plan[stage].taps) {      // Stufe geschafft: hochspringen oder öffnen
     if (stage === plan.length - 1) { beginOpening(); return; }
-    stage++; stageTaps = 0; punch = 1.5; holdUntil = performance.now() + 550;
+    stage++; stageTaps = 0; punch = 1.5; holdUntil = performance.now() + 380;
     showStage(true);
     setButton(RARITIES[stageRarity()].label + '!', 'tipp', 0);
     return;
   }
-  setButton('Tap the package!', 'tipp', 1 - Math.pow(0.62, stageTaps));   // verrät nicht, wie viele Tipps noch fehlen
-  startBurst(RARITIES[stageRarity()].color, 60 + tapCount * 15, 0.03, 0.8, 0.9);
+  setButton('Tap the package!', 'tipp', 1 - Math.pow(0.8, stageTaps));   // verrät nicht, wie viele Tipps noch fehlen
+  startBurst(RARITIES[stageRarity()].color, 40 + tapCount * 7, 0.03, 0.8, 0.9);
 });
 
 function afterReveal() {
@@ -369,7 +430,7 @@ function afterReveal() {
   $('collBtn').classList.remove('hidden');
   $('logo').classList.add('hidden');
   $('title').classList.remove('hidden');
-  $('subtitle').textContent = 'Drag to rotate';
+  $('subtitle').textContent = gift?.isNew === false ? 'You already own it. Continue to decide what happens.' : 'Bonus: ' + bonusText(OBJECTS.find((o) => o.file === item.file));
   $('subtitle').classList.remove('hidden');
   stretchFrame(skinOf(RARITIES[item.rarity]));
 }
@@ -383,6 +444,8 @@ function backToIdle() {
   $('subtitle').textContent = 'A new object every 24 hours';
   $('subtitle').classList.remove('hidden');
   mode = 'idle';
+  target.visible = false;
+  game.renderAll();
   updateButton();
   stretchFrame(SKIN.church);
 }
@@ -401,7 +464,7 @@ function updateButton() {
 setInterval(updateButton, 1000);
 
 $('openBtn').addEventListener('click', () => {
-  if (mode === 'reveal') backToIdle();
+  if (mode === 'reveal') { backToIdle(); game.askDouble(); }
   else if (mode === 'idle') startTapping();
 });
 
@@ -457,14 +520,16 @@ function refreshCrypt() {
 }
 
 // Modelle erst laden, wenn man in ihre Nähe kommt
+let line = Promise.resolve();
 const asked = new Map();                    // Podest -> Zustand (gefunden?), für den schon geladen wird
 function loadNear() {
   const at = Math.round(aisleTo);
   crypt.slots.forEach((slot) => {
     const has = owned.has(slot.item.file), d = slot.pair - at;
-    if (d < -2 || d > 4 || asked.get(slot) === has) return;
+    if (d < -2 || d > (TOUCH ? 2 : 4) || asked.get(slot) === has) return;
     asked.set(slot, has);
-    loadModel(slot.item).then((model) => { if (asked.get(slot) === has) crypt.fill(slot, has, model); });
+    const go = () => loadModel(slot.item).then((model) => { if (asked.get(slot) === has) crypt.fill(slot, has, model); });
+    if (TOUCH) line = line.then(go); else go();          // am Handy eins nach dem anderen, sonst stockt die Fahrt
   });
 }
 
@@ -474,13 +539,15 @@ function startTravel(dir) {
   mode = 'travel';
 }
 function goCrypt() {
-  if (mode !== 'idle' && mode !== 'reveal') return;
+  if ((mode !== 'idle' && mode !== 'reveal') || moving || (mode === 'idle' && walkHome(goCrypt))) return;
+  nave = naveTo = 0;
   // nach einem Fund geht es direkt zu dessen Podest
   const fresh = mode === 'reveal' && current ? crypt.slots.find((o) => o.item === current.item) : null;
-  aisle = aisleTo = fresh ? fresh.pair : 0;
+  aisle = aisleTo = fresh ? fresh.pair : 0; if (mode === 'reveal') after = () => game.askDouble();
   controls.enabled = false;
   flashLevel = 0;
   hatchTo = 1;
+  G.enterRoom(1); buehne.reset(); game.renderAll();
   refreshCrypt();
   show('top', false); show('bottom', false);
   stretchFrame(SKIN.church);
@@ -488,15 +555,18 @@ function goCrypt() {
 }
 function enterCrypt() {                     // unten angekommen
   travel = null; mode = 'crypt';
+  buehne.enter(1);
   if (shown) { scene.remove(shown); shown = null; }
   glow.intensity = 0;
   pack.visible = false;
   show('crypt', true); show('tags', true);
   stretchFrame(SKIN.crypt);
   animateProgress(progressPct());
+  arrived();
 }
 function leaveCrypt() {
   if (mode !== 'crypt') return;
+  G.enterRoom(0); game.renderAll();
   show('crypt', false); show('tags', false);
   stretchFrame();
   startTravel(-1);
@@ -508,7 +578,100 @@ function arriveAbove() {
   backToIdle();
   packT = clock.elapsedTime;                // Päckchen wächst wieder auf volle Größe
   pack.scale.setScalar(0.001);
+  buehne.enter(0);
+  arrived();
 }
+
+/* ---------- Raumwechsel ---------- */
+let moving = false, after = null;           // after = was nach der Ankunft passieren soll
+function arrived() { const f = after; after = null; f?.(); }
+/** Zwischen Kirche und Krypta fährt die Kamera über die Treppe, zu allen anderen Räumen wird übergeblendet */
+function goRoom(r, then) {
+  if (booting || moving || !PLAY.includes(mode) || r >= G.openRooms()) return;
+  const from = G.room;
+  if (r === from) { then?.(); return; }
+  after = then;
+  if (from + r === 1) { if (r) goCrypt(); else leaveCrypt(); return; }
+  moving = true; game.door(); G.enterRoom(r); if (mode === 'idle') dive = { r, k: 0 };
+  if (r > 1) { loadRoom(r); return; }
+  if (r === 0 && from > 1) { loadHome(from); return; }
+  setLetters($('blendeText'), ROOMS[r].n.replace(' ', '\n'), 'room' + ROOMS[r].look, { max: Math.min(620, innerWidth * 0.82), maxH: ROOMS[r].n.includes(' ') ? 210 : 110, tall: 0.24 });
+  $('blende').classList.add('on');
+  setTimeout(() => {
+    ['top', 'bottom', 'crypt', 'tags'].forEach((id) => show(id, false));
+    travel = null; dive = null; pack.visible = false;
+    hatch = hatchTo = r === 1 ? 1 : 0;
+    if (r === 1) {
+      aisle = aisleTo = 0; refreshCrypt(); enterCrypt();
+      const p = crypt.pose(0, camera.aspect); camera.position.copy(p.pos); camera.quaternion.copy(p.quat); setFov(p.fov);
+    }
+    game.renderAll();
+    setTimeout(() => { $('blende').classList.remove('on'); moving = false; }, 420);
+  }, 270);
+}
+
+/** Ladebildschirm mit dem Wächter (src/klicker/laden.js): baut den Raum in Schritten, die Prozentzahl folgt ihnen */
+let entered = null;
+async function loadRoom(r) {
+  const breathe = () => new Promise((f) => setTimeout(f, 45)), R = ROOMS[r];
+  setLetters($('ladeName'), R.n, 'room' + ROOMS[r].look, innerWidth > 900 ? { max: 520, maxH: 92, tall: 0.12 } : { max: 330, maxH: 58, tall: 0.1 }); $('ladeText').textContent = R.ask ? `“${R.ask}”` : '“Come in. The first room is free.”'; $('ladeRegel').textContent = R.rule || '';
+  $('laden').style.setProperty('--r', R.color); $('blende').classList.add('on'); $('blendeText').replaceChildren(); await new Promise((f) => setTimeout(f, 250));
+  ['top', 'bottom', 'crypt', 'tags'].forEach((id) => show(id, false)); travel = null; dive = null; pack.visible = false; hatch = hatchTo = 0; glow.intensity = 0;
+  loader3d.start(r); mode = 'loading'; $('laden').classList.add('on'); $('blende').classList.remove('on'); stretchFrame(skinOf(R));
+  const arrive = new Promise((f) => { entered = f; });
+  loader3d.goal = 0.16; await breathe(); buehne.prepare(r);                                  // Raum und Maschinen bauen
+  loader3d.goal = 0.55; await breathe(); loader3d.photo(buehne.photo(renderer, r));           // einmal zeichnen: danach ruckelt nichts mehr
+  loader3d.goal = 0.88; await breathe(); game.renderAll(true); loader3d.goal = 1;
+  await arrive; $('laden').classList.remove('on'); $('blende').classList.add('flash', 'on');
+  buehne.enter(r); mode = 'room'; arrived(); game.renderAll(); setTimeout(() => { $('blende').classList.remove('on'); moving = false; setTimeout(() => $('blende').classList.remove('flash'), 300); }, 60);
+}
+
+/** Rückweg: derselbe Bildschirm von innen. Der Wächter winkt, die Tür geht auf, dahinter liegt die Kirche */
+async function loadHome(from) {
+  const wait = (ms) => new Promise((f) => setTimeout(f, ms)), R = ROOMS[from];
+  setLetters($('ladeName'), 'Church', 'room0', innerWidth > 900 ? { max: 520, maxH: 92, tall: 0.12 } : { max: 330, maxH: 58, tall: 0.1 }); $('ladeText').textContent = `“${BYE[from]}”`;
+  $('ladeRegel').textContent = G.roomSps(from) > 0 ? `The machines in here keep sending ${G.fmt(G.roomSps(from), 1)} signals per second.` : ''; $('laden').style.setProperty('--r', R.color);
+  $('blende').classList.add('on'); $('blendeText').replaceChildren(); await wait(250);
+  travel = null; dive = null; pack.visible = false; hatch = hatchTo = 0; glow.intensity = 0; loader3d.start(from, true); loader3d.photo(churchShot); mode = 'loading'; loader3d.goal = 1;
+  $('laden').classList.add('on'); $('blende').classList.remove('on'); stretchFrame(skinOf(R));
+  await new Promise((f) => { entered = f; });
+  $('laden').classList.remove('on'); $('blende').classList.add('flash', 'on'); nave = naveTo = doors.pairOf(from) + 1; show('top', true); show('bottom', true); backToIdle(); packT = clock.elapsedTime; buehne.enter(0); arrived(); game.renderAll();
+  setTimeout(() => { $('blende').classList.remove('on'); moving = false; setTimeout(() => $('blende').classList.remove('flash'), 300); }, 60);
+}
+
+/* ---------- Neustart-Ritus und das Ende, gespielt auf dem Ladebildschirm (performRite in laden.js) ---------- */
+const pauseFor = (ms) => new Promise((f) => setTimeout(f, ms));
+/** Blendet aus der laufenden Ansicht in den Ladebildschirm über */
+async function stageRite(kind, n, title, style) {
+  moving = true; buehne.reset(); $('blende').classList.add('on'); $('blendeText').replaceChildren(); await pauseFor(260);
+  if (closeup) { closeup = null; game.view(null); show('viewer', false); }
+  ['top', 'bottom', 'crypt', 'tags'].forEach((id) => show(id, false)); travel = null; dive = null; pack.visible = false; hatch = hatchTo = 0; glow.intensity = 0; G.enterRoom(0);
+  setLetters($('ladeName'), title, style, innerWidth > 900 ? { max: 520, maxH: 92, tall: 0.12 } : { max: 330, maxH: 58, tall: 0.1 }); $('ladeRegel').textContent = ''; $('ladeText').textContent = '';
+  loader3d.perform(kind, n); loader3d.photo(churchShot); mode = 'loading'; document.body.classList.toggle('outside', kind === 'leave'); $('laden').style.setProperty('--r', { seal: '#7ab8ff', ignite: '#ff8a4a', leave: '#ffb38a' }[kind]); $('laden').style.setProperty('--p', '0%'); $('ladeZahl').textContent = ''; $('laden').classList.add('on'); $('blende').classList.remove('on'); stretchFrame(SKIN.church);
+}
+/** Zurück in die Kirche, vor das Päckchen */
+function endRite(then) {
+  $('laden').classList.remove('on'); document.body.classList.remove('outside'); $('blende').classList.add('flash', 'on'); nave = naveTo = 0; show('top', true); show('bottom', true); backToIdle(); packT = clock.elapsedTime; buehne.enter(0); game.renderAll(true);
+  setTimeout(() => { $('blende').classList.remove('on'); moving = false; then?.(); setTimeout(() => $('blende').classList.remove('flash'), 300); }, 60);
+}
+const RITE = { seal: ['The lights go out, one letter at a time.', 'The church sinks into its own floor.', 'What was holy stays.', 'It grows back, quieter than before.'], ignite: ['The lights go out, one letter at a time.', 'The church burns down to its foundation.', 'What was holy does not burn.', 'It grows back, brighter than before.'] };
+/** Läuft zur Hand auf dem Altar, auch aus einem Raum oder der Krypta */
+function toHand() { goRoom(0, () => { naveTo = doors.LAST; }); }
+async function rebootRite(path, g, then) {
+  // In der Kirche sieht man erst, wie die Hand zugreift. Wer gerade im Raum ist (Autopilot), kommt gleich zum Ritus
+  if (mode === 'idle' && !moving) { moving = true; naveTo = doors.LAST; for (let i = 0; i < 70 && Math.abs(naveTo - nave) > 0.03; i++) await pauseFor(50); const shut = altar.grip(); snd('rise'); setTimeout(() => { snd('drop'); flashLevel = calm.matches ? 0 : 0.8; }, 1080); await shut; }
+  snd('door'); await stageRite(path, g, path === 'seal' ? 'Sealed' : 'Ignited', path === 'seal' ? 'head' : 'headHot');
+  const cue = [[0, 0, 'drop'], [1.6, 1, 'reboot'], [2.6, 2, 'rise'], [4.8, 3, 'stage'], [6.9, -1, 'reveal']]; let n = 0;
+  const watch = setInterval(() => { const T = loader3d.rite?.t ?? 99; $('ladeRegel').textContent = T > 2.4 ? `${g} ${g === 1 ? 'relic' : 'relics'} for you` : 'Tap to hurry'; while (n < cue.length && T >= cue[n][0]) { const [, line, sound] = cue[n++]; if (line >= 0) $('ladeText').textContent = RITE[path][line]; snd(sound, 2); if (sound === 'stage') buehne.shake(1); } }, 60);
+  await new Promise((f) => { entered = f; }); clearInterval(watch); endRite(then);
+}
+/** Das große Tor geht auf: hinaus ins Freie, dann die letzte Seite */
+async function leaveRite() {
+  snd('unlock'); await stageRite('leave', 0, 'Outside', 'head'); snd('reveal', 3);
+  for (const line of OUTSIDE) { $('ladeText').textContent = line; $('ladeText').style.animation = 'none'; void $('ladeText').offsetWidth; $('ladeText').style.animation = ''; await pauseFor(calm.matches ? 2200 : 3600); snd('touch', 0, { high: Math.random(), side: 0 }); }
+  game.theEnd(() => { snd('door'); loader3d.finish(); }); await new Promise((f) => { entered = f; }); endRite();
+}
+addEventListener('pointerdown', () => { if (mode === 'loading') loader3d.hurry(); });
 
 function pickSlot(slot, byKey = false) {
   if (mode !== 'crypt') return;
@@ -522,6 +685,7 @@ function pickSlot(slot, byKey = false) {
   mode = 'closeup';
   setRarity('vRarity', RARITIES[slot.item.rarity]);
   setName('vName', slot.item.name, slot.item.rarity);
+  game.view(slot.item);
   show('crypt', false); show('tags', false); show('viewer', true);
   stretchFrame(skinOf(RARITIES[slot.item.rarity]));
   if (byKey) $('vBack').focus({ preventScroll: true });
@@ -529,7 +693,7 @@ function pickSlot(slot, byKey = false) {
 function leaveCloseup(byKey = false) {
   if (mode !== 'closeup') return;
   const el = tags[closeup.index];
-  closeup = null;
+  closeup = null; game.view(null);
   mode = 'crypt';
   show('viewer', false); show('crypt', true); show('tags', true);
   stretchFrame(SKIN.crypt);
@@ -542,13 +706,18 @@ $('closeColl').addEventListener('click', leaveCrypt);
 $('vBack').addEventListener('click', (ev) => leaveCloseup(ev.detail === 0));
 $('deeper').addEventListener('click', () => step(1));
 $('nearer').addEventListener('click', () => step(-1));
+$('naveOn').addEventListener('click', () => naveStep(1));
+$('naveBack').addEventListener('click', () => naveStep(-1));
+$('naveHome').addEventListener('click', () => { naveTo = 0; });
 $('resetTimer').addEventListener('click', () => {
   lastOpen = 0; store.set('lastOpen', 0);
-  pendingFile = null; store.set('pending', null);
-  leaveCrypt();
+  pendingFile = null; store.set('pending', null); updateButton();
 });
 addEventListener('keydown', (ev) => {
-  if (mode === 'crypt') {
+  if (mode === 'idle' && !moving && !game.modalOpen() && !/TEXTAREA/.test(ev.target.tagName)) {
+    if (ev.key === 'ArrowUp' || ev.key === 'ArrowRight') naveStep(1);
+    else if (ev.key === 'ArrowDown' || ev.key === 'ArrowLeft') naveStep(-1);
+  } else if (mode === 'crypt') {
     if (ev.key === 'ArrowUp' || ev.key === 'ArrowRight') step(1);
     else if (ev.key === 'ArrowDown' || ev.key === 'ArrowLeft') step(-1);
     else if (ev.key === 'Escape') leaveCrypt();
@@ -558,16 +727,20 @@ addEventListener('keydown', (ev) => {
 // Wischen und Scrollen bewegen durch den Gang, in der Nahaufnahme dreht Ziehen das Objekt
 let drag = null, wheelTimer = null;
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+function aimAt(ev) { mouse.set((ev.clientX / innerWidth) * 2 - 1, 1 - (ev.clientY / innerHeight) * 2); ray.setFromCamera(mouse, camera); return ray; }
 canvas.addEventListener('pointerdown', (ev) => {
-  if (mode !== 'crypt' && mode !== 'closeup') return;
+  if ((mode !== 'crypt' && mode !== 'closeup' && mode !== 'idle') || moving) return;
   drag = { x: ev.clientX, y: ev.clientY, moved: 0 };
   canvas.setPointerCapture(ev.pointerId);
 });
+// Berührung irgendwo im Bild klingt, außer beim Wischen und beim Öffnen des Päckchens, die haben eigene Klänge
+canvas.addEventListener('pointerup', (ev) => { if (!moving && ['idle', 'crypt', 'closeup', 'reveal'].includes(mode) && !(drag?.moved > 12)) snd('touch', 0, { high: 1 - ev.clientY / innerHeight, side: (ev.clientX / innerWidth) * 2 - 1 }); });
 canvas.addEventListener('pointermove', (ev) => {
   if (!drag) return;
   const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
   drag.x = ev.clientX; drag.y = ev.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
   if (mode === 'crypt') aisleTo = THREE.MathUtils.clamp(aisleTo + dy * 0.008, -0.25, LAST + 0.25);   // nach unten ziehen = weiter hinein
+  else if (mode === 'idle') naveTo = THREE.MathUtils.clamp(naveTo + dy * 0.008, -1.1, doors.LAST + 0.15);
   else if (closeup) {
     closeup.pivot.rotation.y += dx * 0.011;
     closeup.pivot.rotation.x = THREE.MathUtils.clamp(closeup.pivot.rotation.x + dy * 0.008, -0.7, 0.7);
@@ -577,17 +750,27 @@ const endDrag = (ev) => {
   if (!drag) return;
   const tap = drag.moved < 8 && ev.type === 'pointerup';
   drag = null;
+  if (mode === 'idle') {
+    naveStep(0); if (!tap || moving) return;
+    aimAt(ev);
+    if (nave > doors.LAST - 0.4) { if (ray.intersectObject(altar.hit).length) game.askHand(); return; }
+    if (nave < -0.6) { game.askLeave(); return; }                         // vor dem großen Tor
+    if (nave < 0.3) { if (!$('openBtn').disabled && ray.intersectObject(target).length) startTapping(); return; }      // Päckchen antippen öffnet es, wenn es bereit ist
+    const hit = ray.intersectObjects(doors.hits)[0]; if (!hit) return;
+    const r = doors.roomOf(hit.object), pair = doors.pairOf(r) + 1;
+    if (Math.round(naveTo) !== pair) naveTo = pair; else document.querySelector(`.door[data-room="${r}"]`).click();   // weiter hinten: erst hingehen
+    return;
+  }
   if (mode !== 'crypt') return;
   step(0);
   if (!tap) return;
-  mouse.set((ev.clientX / innerWidth) * 2 - 1, 1 - (ev.clientY / innerHeight) * 2);
-  ray.setFromCamera(mouse, camera);
-  const hit = ray.intersectObjects(crypt.slots.map((o) => o.hit))[0];
+  const hit = aimAt(ev).intersectObjects(crypt.slots.map((o) => o.hit))[0];
   if (hit) pickSlot(crypt.slots[hit.object.userData.index]);
 };
 canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
 canvas.addEventListener('wheel', (ev) => {
+  if (mode === 'idle' && !moving) { ev.preventDefault(); naveTo = THREE.MathUtils.clamp(naveTo - ev.deltaY * 0.003, -1.1, doors.LAST + 0.15); clearTimeout(wheelTimer); wheelTimer = setTimeout(() => naveStep(0), 160); return; }
   if (mode !== 'crypt') return;
   ev.preventDefault();
   aisleTo = THREE.MathUtils.clamp(aisleTo - ev.deltaY * 0.003, -0.25, LAST + 0.25);     // nach oben scrollen = weiter hinein
@@ -596,7 +779,6 @@ canvas.addEventListener('wheel', (ev) => {
 }, { passive: false });
 
 const tagPos = new THREE.Vector3(), look = new THREE.Quaternion(), tilt = new THREE.Euler();
-let tagFloor = 0;                           // Schilder bleiben oberhalb der Buttons
 function placeTags() {
   if (!tagFloor) tagFloor = $('closeColl').getBoundingClientRect().top - Math.max(...tags.map((e) => e.offsetHeight)) - 14;
   crypt.slots.forEach((slot, i) => {
@@ -606,7 +788,7 @@ function placeTags() {
     if (a <= 0.05) return;
     tagPos.copy(slot.tag).project(camera);
     const w = el.offsetWidth / 2 + 24;
-    const x = THREE.MathUtils.clamp((tagPos.x + 1) / 2 * innerWidth, w, innerWidth - w);
+    const x = THREE.MathUtils.clamp((tagPos.x + 1) / 2 * innerWidth, w, innerWidth - side - w);
     el.style.transform = `translate(-50%,0) translate(${x.toFixed(1)}px,${Math.min((1 - tagPos.y) / 2 * innerHeight, tagFloor).toFixed(1)}px)`;
   });
 }
@@ -641,34 +823,106 @@ function updateTravel(t, dt) {
   }
 }
 
+/* ---------- Spiel: Klicken auf das Päckchen und die Ziele der Räume ---------- */
+let blitz = false;                          // Strahlen beim Reboot
+const spotOf = new THREE.Vector3(), shakeOff = new THREE.Vector3();
+owned = new Set(owned);
+const game = startGame({
+  stage: buehne, goRoom, rite: rebootRite, toHand, leave: leaveRite,
+  unlock(r, then) { moving = true; $('openBtn').style.pointerEvents = $('collBtn').style.pointerEvents = 'none'; doors.unlock(r, () => { moving = false; $('openBtn').style.pointerEvents = $('collBtn').style.pointerEvents = ''; then(); }); },
+  playing: () => mode === 'room' && !moving,
+  screen(p) { spotOf.copy(p).project(camera); return { x: (spotOf.x + 1) / 2 * innerWidth, y: (1 - spotOf.y) / 2 * innerHeight }; },
+  altar: (files) => buehne.setAltar(files, (file) => loadModel(ITEMS.find((i) => i.file === file))),
+  center() { if (mode === 'room') spotOf.set(0, -6.75, -11); else spotOf.set(0, 0, 0); spotOf.project(camera); return { x: (spotOf.x + 1) / 2 * innerWidth, y: (1 - spotOf.y) / 2 * innerHeight }; },
+  knock(k) {                                 // Päckchen bekommt einen Stoß
+    if (mode !== 'idle') return;
+    punch = Math.max(punch, [0.3, 1, 1.5, 2.2][k]); tapTilt = (Math.random() < 0.5 ? -1 : 1) * (0.1 + Math.random() * 0.15);
+    if (k === 3) { ring.material.color.set(0xffcf24); ring.visible = true; ringT = clock.elapsedTime; }
+  },
+  flash(k, color, big) { flashLevel = Math.max(flashLevel, calm.matches ? 0 : k); if (big && mode === 'idle') { rayMat.color.set(color); rays.visible = true; raysT = clock.elapsedTime; } },
+  openObject(file) { const slot = crypt.slots.find((o) => o.item.file === file); goRoom(1, () => { aisleTo = slot.pair; refreshCrypt(); setTimeout(() => pickSlot(slot), 900); }); },
+  collection: shareCollection,
+  reset() { if (G.S.rooms <= buehne.room) location.reload(); else G.enterRoom(buehne.room); },
+});
+// Sammlung und Spiel teilen sich die gefundenen Objekte
+function shareCollection() { owned = new Set(G.mergeCollection([...owned])); store.set('owned', [...owned]); }
+// Objekte von einem anderen Gerät übernehmen: Adresse mit ?objects=kimboe,tyson öffnen. Es kommt nur dazu, was hier noch fehlt, alles andere bleibt
+{ const list = (new URLSearchParams(location.search).get('objects') || '').split(',').map((f) => f + '.glb').filter((f) => ITEMS.some((i) => i.file === f));
+  if (list.length) { list.forEach((f) => owned.add(f)); history.replaceState(null, '', location.pathname); } }
+shareCollection(); G.save(); game.renderAll(true);
+/* ---------- Autopilot: siehe src/klicker/autopilot.js, an und aus unter „Options“ ---------- */
+const pilot = buildAutopilot({
+  ready: () => mode === 'room' && !moving, idle: () => !booting && !moving && ['idle', 'crypt'].includes(mode), goRoom: (r) => goRoom(r),
+  points: () => buehne.wherePoints(camera, innerWidth, innerHeight),
+  tap: (x, y) => game.tapped(buehne.tap(x, y, false, camera, innerWidth, innerHeight), x, y),
+  drop: () => buehne.dropOut, hand: () => buehne.handOut, take: () => { const x = innerWidth / 2, y = innerHeight * 0.45; if (buehne.handOut) game.takeHand(x, y); else game.openDrop(x, y); },
+  trial: () => $('trialBtn').click(), render: () => game.renderAll(), closeMenu: () => game.closeMenu(), say: (text) => game.say(text),
+});
+game.pilot = pilot;
+G.on('object', (r) => { owned.add(r.file); store.set('owned', [...owned]); if (mode === 'crypt') refreshCrypt(); });
+canvas.addEventListener('pointerdown', (ev) => {
+  pilot.touched();
+  if (mode !== 'room' || moving || game.modalOpen()) return;
+  const hit = whatIs(ev);
+  if (hit === 'hand') game.takeHand(ev.clientX, ev.clientY);
+  else if (hit === 'drop') game.openDrop(ev.clientX, ev.clientY);
+  else game.tapped(buehne.tap(ev.clientX, ev.clientY, ev.pointerType === 'mouse', camera, innerWidth, innerHeight), ev.clientX, ev.clientY);      // Punkte antippen, nur das bringt Signale. Auch mit mehreren Fingern
+});
+const whatIs = (ev) => buehne.pick(aimAt(ev));
+canvas.addEventListener('pointermove', (ev) => { if (ev.pointerType === 'mouse') canvas.style.cursor = mode === 'room' || (mode === 'idle' && (nave < -0.6 || (nave < 0.3 ? !$('openBtn').disabled && aimAt(ev).intersectObject(target).length : aimAt(ev).intersectObjects(doors.hits).length))) ? 'pointer' : ''; });
+
 /* ---------- Animationsschleife ---------- */
-let warmUp = 1, nearPair = -1;
+// Bilder für alle offenen Türen gleich beim Laden, damit hinter keiner Tür erst noch etwas auftaucht
+while (doors.reveal(0, (r) => buehne.photo(renderer, r))) await bootStep(92, 'Opening the doors');
+await bootStep(95, 'Tuning the room');
+let mirrorAt = -9, cryptSeen = false;      // wo die Spiegel zuletzt gezeichnet wurden: nach einem Sprung kommen alle auf einmal dran
+let lastNow = 0; const frameMs = (now) => { const d = lastNow ? now - lastNow : 16; lastNow = now; return d; };
+let mirrorTurn = false;                     // am Handy Spiegel nur in jedem zweiten Bild
+let topY = 0, topFor = '';
+const naveTop = () => { const key = innerWidth + 'x' + innerHeight + document.body.dataset.nave; if (topFor !== key) { topFor = key; topY = $('naveRow').getBoundingClientRect().top; } return topY; };
+let warmUp = 1, nearPair = -1, shownMode = '';
 const TINTS = [0x7fc6f0, 0xa4cf2f, 0xff7a2a, 0xe571c4, 0x6a5ae0].map((c) => new THREE.Color(c));
 const ease = (x) => 1 - Math.pow(1 - x, 3);
 const back = (x) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };  // schwingt kurz über
-renderer.setAnimationLoop(() => {
+renderer.setAnimationLoop((now) => {
+  if (!pace(now, resize)) return;
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
+  if (mode !== shownMode) { shownMode = mode; document.body.dataset.mode = mode; document.body.classList.toggle('play', PLAY.includes(mode)); }
+  { const want = mode === 'room' && innerWidth > 900 ? 356 : 0; if (side !== want) { side += (want - side) * (calm.matches ? 1 : Math.min(1, dt * 7)); if (Math.abs(side - want) < 0.5) side = want; shiftView(); } }
+  game.frame(dt, mode === 'room' && !moving);
+  buehne.showAltar(mode === 'room');
+  { const gone = mode === 'idle' ? THREE.MathUtils.smoothstep(Math.abs(nave), 0.05, 0.6) : 0; holder.scale.setScalar(Math.max(0.001, 1 - gone)); holder.position.y = gone * 2.4; }   // geht man los, steigt das Päckchen auf und macht Platz
+  pilot.update(dt, frameMs(now));
+  buehne.update(t, dt, camera.aspect);
+  game.tapped(buehne.showPoints(mode === 'room' && !moving ? game.pointRules() : null, t, dt));
   hatch = THREE.MathUtils.clamp(hatch + Math.sign(hatchTo - hatch) * Math.min(dt / 1.2, Math.abs(hatchTo - hatch)), 0, 1);
   church.setHatch(hatch * hatch * (3 - 2 * hatch));
 
   if (mode === 'idle') {
     const pk = Math.min((t - packT) / 0.8, 1);
+    punch = Math.max(0, punch - dt * 4.5);
+    const sq = Math.sin(Math.min(punch, 1) * Math.PI) * 0.12 * Math.max(1, punch);             // beim Klicken kurz zusammendrücken und zurückfedern
     pack.scale.setScalar(pk < 1 ? Math.max(0.001, back(pk)) : 1);
-    pack.rotation.y += dt * 0.6;
-    pack.position.y = Math.sin(t * 1.6) * 0.12;
-    camera.position.x = Math.sin(t * 0.25) * 0.15;
-    camera.position.y = 0.3 + Math.sin(t * 0.2) * 0.06;
+    if (pk >= 1) pack.scale.set(1 + sq, 1 - sq * 0.7, 1 + sq);
+    pack.rotation.y += dt * (0.6 + punch * 6);
+    pack.rotation.z = tapTilt * Math.min(punch, 1);
+    pack.position.set(0, Math.sin(t * 1.6) * 0.12, 0);
+    const go = calm.matches ? 1 : 1 - Math.exp(-dt * 3.6); nave += (naveTo - nave) * go; if (Math.abs(naveTo - nave) < 0.002) nave = naveTo;
+    const at = doors.pose(nave, camera.aspect); camera.position.copy(at.pos); camera.position.x += Math.sin(t * 0.25) * 0.1; camera.position.y += Math.sin(t * 0.2) * 0.05; camera.quaternion.copy(at.quat); setFov(at.fov);
+    if (dive) { dive.k = Math.min(1, dive.k + dt * 3.6); const d = doors.place(dive.r); if (d && !calm.matches) { const k = dive.k * dive.k; camera.position.lerp(d.pos, k); camera.quaternion.slerp(d.quat, k); } }
+    { const n = String(Math.round(naveTo)); if (document.body.dataset.nave !== n) { document.body.dataset.nave = n; $('naveBack').disabled = n === '-1'; $('naveOn').disabled = +n >= doors.LAST; } }
+    if (atHome && Math.abs(nave) < 0.06) { const f = atHome; atHome = null; if (naveTo === 0) f(); }
     { const k = (t * 0.16) % TINTS.length, i = Math.floor(k); glow.color.lerpColors(TINTS[i], TINTS[(i + 1) % TINTS.length], k - i); }   // Päckchen schimmert durch die Plakatfarben
-    glow.intensity += (16 - glow.intensity) * Math.min(1, dt * 2);
-    flashMats.forEach((m) => { m.emissive.copy(glow.color); m.emissiveIntensity = 0.36 + 0.1 * Math.sin(t * 2.4); });
+    glow.intensity += (16 + punch * 45 - glow.intensity) * Math.min(1, dt * (punch > 0 ? 14 : 3));
+    flashMats.forEach((m) => { m.emissive.copy(glow.color); m.emissiveIntensity = 0.36 + 0.1 * Math.sin(t * 2.4) + punch * 0.7; });
   } else if (mode === 'tapping') {
     const prog = Math.min(1, tapCount / 12);
     tapCol.set(RARITIES[stageRarity()].color);
     punch = Math.max(0, punch - dt * 3);
     pack.rotation.y += dt * (0.6 + punch * 8);
     pack.rotation.z = Math.sin(t * 30) * 0.06 * punch + tapTilt * punch;
-    pack.scale.setScalar(1 + 0.012 * tapCount + 0.05 * stage + 0.22 * punch);
+    pack.scale.setScalar(1 + 0.006 * tapCount + 0.05 * stage + 0.22 * punch);
     pack.position.y = Math.sin(t * 1.6) * 0.12 + 0.1 * punch;
     glow.color.copy(tapCol);
     glow.intensity = 4 + 10 * prog + 25 * punch;
@@ -724,6 +978,11 @@ renderer.setAnimationLoop(() => {
     setLightLevel(0.12 + 0.88 * kl * kl * (3 - 2 * kl));
     controls.update();
   } else if (mode === 'travel') updateTravel(t, dt);
+  else if (mode === 'room') {
+    camera.position.copy(buehne.HOME.pos); camera.position.x += Math.sin(t * 0.3) * 0.12; camera.position.y += Math.sin(t * 0.43) * 0.05;
+    camera.quaternion.copy(homeQuat);
+    setFov(buehne.HOME.fov + (camera.aspect < 1 ? (1 - camera.aspect) * 30 : 0));
+  }
   if (mode === 'crypt' || mode === 'closeup') {
     const f = calm.matches ? 1 : 1 - Math.exp(-dt * 4.2);
     aisle += (aisleTo - aisle) * f;
@@ -776,20 +1035,41 @@ renderer.setAnimationLoop(() => {
       bursts.splice(b, 1);
     }
   }
+  if (booting && warm >= 2) { if ((window.__boot?.value() ?? 1) > 0.995) bootEnd(); return; }
+  doors.update(t, dt, mode === 'idle' && !dive, camera, nave, mode === 'idle' ? naveTop() : 0);
+  if (mode === 'loading') {
+    const done = loader3d.update(t, dt, camera.aspect), rite = loader3d.rite, n = rite ? Math.round(rite.p * 100) + '%' : loader3d.percent + '%'; if ($('ladeZahl').textContent !== n) { $('ladeZahl').textContent = n; $('laden').style.setProperty('--p', n); }
+    renderer.setClearColor(0x020405, 1); renderer.clear(); renderer.render(loader3d.scene, loader3d.camera); ps2Screen(); if (done && entered) { const f = entered; entered = null; f(); }
+    return;
+  }
+  buehne.shakeBy(shakeOff, dt); camera.position.add(shakeOff);            // Wackeln nur fürs Zeichnen, danach wieder abziehen
+  if (mode === 'room') {
+    renderer.setClearColor(0x020405, 1);
+    if (!TOUCH || (mirrorTurn = !mirrorTurn)) buehne.reflect(renderer, camera);
+    renderer.clear(); renderer.render(buehne.scene, camera); ps2Screen();
+    camera.position.sub(shakeOff);
+    return;
+  }
+  if (mode === 'idle' && !dive) doors.reveal(nave, (r) => buehne.photo(renderer, r));   // Portale zeigen den Raum dahinter
   // Räume zeichnen: unten nur die Krypta, auf der Treppe beide, oben nur die Kirche
   const below = mode === 'crypt' || mode === 'closeup' || (mode === 'travel' && camera.position.y < -2.1);
   const climbing = mode === 'travel' && travel.dir < 0 && camera.position.z > -12;       // durch die Luke sieht man die Kirche von unten
   const drawChurch = USE_CHURCH && (!below || climbing), drawCrypt = below || hatch > 0 || warmUp > 0;
-  if (drawChurch) church.update(t, dt, glow);
+  if (drawChurch) { if (nave < -0.3) church.setGoals(G.goals().map(([, a, b]) => a / b)); church.update(t, dt, glow); if (altar.update(t, dt, G.progress(), G.S.rooms - 2, Math.max(0, nave - doors.LAST + 1), G.relicGain() > 0) && mode === 'idle' && nave > doors.LAST - 0.3) snd('ghost'); }
   if (drawCrypt) crypt.update(t, dt, aisle, closeup);
   renderer.setClearColor(0x020405, drawChurch || below || mode === 'travel' ? 1 : 0);
-  if (drawCrypt && (warmUp > 0 || mode !== 'idle')) crypt.reflect(renderer, camera, closeup, warmUp > 0);
+  { const inCrypt = drawCrypt && mode !== 'idle', first = inCrypt && !cryptSeen; cryptSeen = inCrypt; if (drawCrypt && (warmUp > 0 || first || (inCrypt && (!TOUCH || (mirrorTurn = !mirrorTurn))))) crypt.reflect(renderer, camera, closeup, warmUp > 0 || first); }
+  if (drawChurch && ['idle', 'reveal'].includes(mode)) { const jump = Math.abs(nave - mirrorAt) > 0.5; mirrorAt = nave; if (jump || !TOUCH || (mirrorTurn = !mirrorTurn)) church.reflect(renderer, camera, nave, jump); } else mirrorAt = -9;      // Spiegel in den Bögen der Kirche
   renderer.clear();
   if (drawCrypt) renderer.render(crypt.scene, camera);
   if (warmUp > 0) { warmUp--; renderer.clear(); }             // Krypta einmal vorab zeichnen, damit die erste Fahrt nicht ruckelt
   if (drawChurch) renderer.render(church.scene, camera);
   if (!below) { renderer.clearDepth(); renderer.render(scene, camera); }
-  ps2Screen();
+  if (booting) {                                              // die ersten Bilder der Kirche nur vorbereiten, gezeigt wird noch der Startbildschirm
+    if (++warm === 2) { const shot = new THREE.WebGLRenderTarget(256, 384), eye = new THREE.PerspectiveCamera(64, 256 / 384, 0.1, 80); eye.position.set(0, 1.2, 6); eye.lookAt(0, 3, -20); renderer.setRenderTarget(shot); renderer.clear(); renderer.render(church.scene, eye); renderer.setRenderTarget(null); churchShot = shot.texture; doors.shine360(renderer); window.__boot?.(100, 'Come in'); }
+  } else ps2Screen();
+  camera.position.sub(shakeOff);
 });
 
 updateButton();
+if (import.meta.env.DEV) window.__test = { buehne, camera, loader3d, renderer, church, doors, altar };   // nur beim Entwickeln: damit sich das Wischen automatisch prüfen lässt

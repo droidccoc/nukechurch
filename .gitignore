@@ -28,3 +28,6 @@ backup
 
 # Protokoll mit fremden Inspirationsbildern, nicht veröffentlichen
 protokoll
+
+# Protokolle des Autopiloten
+tester/protokolle

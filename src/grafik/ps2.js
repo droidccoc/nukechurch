@@ -76,8 +76,9 @@ export function downgrade(obj) {
 }
 
 /* ---------- Bildausgabe: 448 Zeilen, 16 Bit mit Punktraster, Überstrahlen, Nachziehen ---------- */
-export function screenSize(w, h) {
-  const L = LOOK2.lines, k = w >= h ? L / h : Math.max(L / h, (L * 0.75) / w);     // im Hochformat zählt die Breite
+/** q = Anteil der Bildzeilen, siehe tempo.js */
+export function screenSize(w, h, q = 1) {
+  const L = LOOK2.lines * q, k = w >= h ? L / h : Math.max(L / h, (L * 0.75) / w);     // im Hochformat zählt die Breite
   return [Math.round(w * k), Math.round(h * k)];
 }
 export function makeScreen(renderer) {

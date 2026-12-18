@@ -31,7 +31,7 @@ export function draw(items, rarities, owned, luck = {}, random = secure) {
 }
 
 /** Plan fürs Antippen: beginnt immer bei Common und springt Stufe für Stufe bis zur echten Seltenheit.
-    Die Zahl der Tipps je Stufe schwankt, damit man das Ende nicht abzählen kann. */
+    Gedacht fürs schnelle Tippen: 5 bis 8 je Stufe. Die Zahl schwankt, damit man das Ende nicht abzählen kann. */
 export function tapPlan(rarity, random = secure) {
-  return LADDER.slice(0, LADDER.indexOf(rarity) + 1).map((r) => ({ rarity: r, taps: 2 + Math.floor(random() * 3) }));
+  return LADDER.slice(0, LADDER.indexOf(rarity) + 1).map((r) => ({ rarity: r, taps: 5 + Math.floor(random() * 4) }));
 }
