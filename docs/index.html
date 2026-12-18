@@ -3,16 +3,43 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Daily Package</title>
+<meta name="theme-color" content="#0c0c16" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>Nukechurch</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@800&family=Doto:wght@900&family=Michroma&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=IM+Fell+DW+Pica+SC&family=IM+Fell+DW+Pica:ital@1&family=IM+Fell+English&family=IM+Fell+English+SC&display=swap" rel="stylesheet" />
 <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <script type="module" crossorigin src="./assets/index-D2mcEpjn.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-B0WZtzly.css">
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <script type="module" crossorigin src="./assets/index-Drxb9SNJ.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CtUVHlVp.css">
 </head>
 <body>
-<canvas id="scene"></canvas>
+<!-- Startbildschirm, gleich aufgebaut wie die Ladebildschirme der Räume: Bild der Kirche mit dem Schriftzug zwischen den Türmen, darunter Prozentzahl und Balken.
+     Das Bild steht sofort da. Sobald das Spiel zeichnen kann, übernimmt dieselbe Kirche in 3D (src/klicker/laden.js). main.js meldet die Schritte über window.__boot(Prozent, Text) -->
+<div id="boot" class="ladeBild" role="progressbar" aria-label="Nukechurch is loading" aria-valuemin="0" aria-valuemax="100">
+  <picture><source media="(max-aspect-ratio: 1/1)" srcset="start/hoch.webp" /><img class="bild" src="./start/quer.webp" alt="" /></picture>
+  <div class="ladeUnten"><p class="spruch">“The light is still on inside.”</p><div class="ladeZeile"><b id="bootZahl">0%</b><i></i></div><p id="bootText">Opening the doors</p></div>
+  <script>
+    (function () {
+      document.body.classList.add('booting');
+      var box = document.getElementById('boot'), zahl = document.getElementById('bootZahl'), text = document.getElementById('bootText'), ziel = 6, jetzt = 0, start = Date.now(), fertig = false;
+      window.__boot = function (p, t) { ziel = Math.max(ziel, p); if (t) text.textContent = t; if (p >= 100) fertig = true; };
+      window.__boot.value = function () { return jetzt / 100; };
+      var uhr = setInterval(function () {
+        if (!fertig && ziel < 33) ziel = Math.min(32, 6 + 26 * (1 - Math.exp(-(Date.now() - start) / 2500)));       // solange der Code lädt, kennt der Browser keinen genauen Stand
+        jetzt = Math.min(ziel, jetzt + Math.min(2.4, Math.max(0.15, (ziel - jetzt) * 0.14)));
+        var n = Math.floor(jetzt + 0.001); zahl.textContent = n + '%'; box.style.setProperty('--p', n + '%'); box.setAttribute('aria-valuenow', n);
+        if (jetzt >= 100) clearInterval(uhr);
+      }, 30);
+      function panne() { if (fertig) return; text.textContent = 'Something went wrong. Please reload the page.'; }
+      window.addEventListener('error', function (e) { if (e.message || (e.target && e.target.tagName === 'SCRIPT')) panne(); }, true); window.addEventListener('unhandledrejection', panne);
+    })();
+  </script>
+</div>
+<canvas id="scene" aria-label="The church with the floating package and a door to every room. In the rooms, tap the points that appear to send signals."></canvas>
 <div id="flash"></div>
 
 <!-- Rahmen: reine Verzierung -->
@@ -21,7 +48,7 @@
 
 <div class="ui top" id="top">
   <!-- Eigenes Logo: wort.png in public/ ablegen. Fehlt die Datei, erscheint der Schriftzug. -->
-  <div id="logo"><h1 id="logoText">Daily Package</h1></div>
+  <div id="logo"><h1 id="logoText">Nukechurch</h1><div id="logoSub">Daily Package</div></div>
   <h1 id="title" class="hidden">New in your collection</h1>
 </div>
 
@@ -29,7 +56,13 @@
   <div id="result"><div class="rar" id="rRarity"></div><div class="name" id="rName"></div></div>
   <div class="sub" id="subtitle">A new object every 24 hours</div>
   <button class="fader" id="openBtn"><span class="txt">Open package</span><i class="knob"></i></button>
-  <button class="strip" id="collBtn">Collection</button>
+  <!-- Gang durch die Kirche: zurück, Sammlung oder Päckchen, weiter hinein -->
+  <div class="row" id="naveRow">
+    <button class="round" id="naveBack" aria-label="Back towards the package"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9 10 9-10"/></svg></button>
+    <button class="strip" id="collBtn">Collection</button>
+    <button class="fader small" id="naveHome"><span class="txt">Package</span><i class="knob"></i></button>
+    <button class="round" id="naveOn" aria-label="Further in, to the keepers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l9-10 9 10"/></svg></button>
+  </div>
 </div>
 
 <!-- Sammlung: Bedienung über der 3D-Krypta -->
@@ -46,7 +79,6 @@
       <button class="fader small" id="closeColl"><span class="txt">Back up</span><i class="knob"></i></button>
       <button class="round" id="deeper" aria-label="Further in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l9-10 9 10"/></svg></button>
     </div>
-    <button class="quiet" id="resetTimer">Test: reset timer</button>
   </div>
 </div>
 
@@ -54,9 +86,53 @@
 <div class="ui bottom hidden" id="viewer">
   <div class="rar" id="vRarity"></div>
   <div class="name" id="vName"></div>
-  <div class="sub">Drag to rotate</div>
+  <div id="vBonus" class="box3"></div>
   <button class="fader small" id="vBack"><span class="txt">Back</span><i class="knob"></i></button>
 </div>
+
+<!-- Spiel: Zähler, Räume, Maschinen, Menüs. Inhalt kommt aus src/klicker/ui.js -->
+<nav id="doors" aria-label="Rooms"></nav>
+<button id="handSign" class="sign"><b id="handName"></b><span id="handState"></span></button>
+<button id="gateSign" class="sign"><b id="gateName"></b><span id="gateState"></span></button>
+<div id="roomTitle" aria-hidden="true"></div>
+<div id="fx"></div>
+<div id="floats" aria-hidden="true"></div>
+<div id="hud">
+  <div id="counter">
+    <div id="dial" aria-label="Frequency"><b id="freq">0</b><small>Freq</small></div>
+    <div id="purse"><b id="sig">0</b><p><span id="sps">0</span> signals / s</p></div>
+    <div id="minor"></div>
+  </div>
+  <button class="pill" id="homeBtn" data-room="0">‹ Back to church</button>
+  <button class="pill hidden" id="trialBtn">Trial</button>
+  <button class="pill hidden" id="bossBtn">Bosses</button>
+  <button class="pill gold" id="pilotStop">Autopilot · stop</button>
+  <!-- TEST: alle Räume ansehen. Zum Entfernen diese Zeile löschen -->
+  <button class="pill" id="peekBtn">Test: view all rooms</button>
+  <button class="pill testOnly" id="testBoss">Test: boss fight</button>
+  <button class="pill testOnly" id="testPrestige">Test: prestige</button>
+  <button class="pill testOnly" id="resetTimer">Test: new daily package</button>
+</div>
+<aside id="shopPanel" class="box3"><h2 id="shopTitle">Church</h2><div id="shop"></div></aside>
+<div id="side"><div id="buffs"></div><div id="abilities"></div></div>
+<div id="meter" class="box3"><span id="meterText"></span><i></i></div>
+<!-- Prüfung: Kraft des Wächters und Restzeit -->
+<div id="trialBar" class="hidden" role="status" aria-live="off"><b id="trialText"></b><i></i><b id="trialTime"></b><span id="trialMiss" aria-label="Mistakes"></span></div>
+<div id="combo" aria-hidden="true"><span id="comboText"></span><i></i></div>
+<div id="drawer">
+  <div id="tabs">
+    <button data-t="shop" class="mobile"><b>Machines</b></button><button data-t="up"><b>Upgrades</b><i id="upBadge"></i></button><button data-t="relics"><b>Relics</b><i id="relBadge"></i></button>
+    <button data-t="obj"><b>Objects</b><i id="objBadge"></i></button><button data-t="vows"><b>Vows</b><i id="vowBadge"></i></button><button data-t="ach"><b>Trophies</b></button><button data-t="opt"><b>Options</b></button>
+  </div>
+  <div id="tabbody" class="box3 hidden"></div>
+</div>
+<!-- Ladebildschirm beim Betreten eines Raums: der Wächter dahinter ist 3D (src/klicker/laden.js) -->
+<div id="laden" class="ladeBild" role="status" aria-live="off"><div id="ladeName"></div><div class="ladeUnten"><p id="ladeText"></p><div class="ladeZeile"><b id="ladeZahl">0%</b><i></i></div><p id="ladeRegel"></p></div></div>
+<div id="blende" aria-hidden="true"><div id="blendeText"></div></div>
+<div id="toast" role="status"></div>
+<!-- neue Trophäe: goldene Plakette oben rechts -->
+<div id="cup" role="status" aria-hidden="true"><i></i><div><small>Trophy unlocked</small><b></b><span></span></div></div>
+<div id="modal" class="hidden" role="dialog" aria-modal="true"><div class="box box3" id="modalBox"></div></div>
 
 </body>
 </html>
