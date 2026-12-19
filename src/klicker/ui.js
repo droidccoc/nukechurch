@@ -4,6 +4,8 @@ import { ACH, ART, ARTIFACTS, CANDLE, CHAPTERS, CRYPT, ENERGY, EVOLVE, FORMS, FR
 import { LITE } from '../grafik/tempo.js';
 import { setLetters } from '../schrift/schrift.js';
 import { bossThumb, mountEmblem } from './emblem.js';
+import { startTutorial } from './tutorial.js';
+import { buildBook } from './buch.js';
 import { refresh as refreshSound, setEnergy, setRoom, snd } from './ton.js';
 
 const $ = (id) => document.getElementById(id);
@@ -111,6 +113,7 @@ export function startGame(H) {
   G.on('resonate', (r, v) => { const p = document.hidden ? null : stage.flare(r.file); if (!p || !H.playing()) return; const q = H.screen(p); snd('resonate'); float(r.name + ' +' + G.fmt(v, 1), Math.min(innerWidth - 110, Math.max(110, q.x)), q.y - 20, 'holy'); });
   G.on('hand', (v) => { if (document.hidden || !H.playing() || G.room === CRYPT) return; stage.hit(0); H.knock(0); const p = H.center(); if (!LITE || Math.random() < 0.3) float('+' + G.fmt(v, 1), p.x + (Math.random() - 0.5) * 120, p.y, 'ghosty'); });
   G.on('freq', (f, incense) => { if (!incense || document.hidden) return; snd('trophy'); toast(`Frequency ${f}: +${incense} incense`); });
+  G.on('door', (r) => { if (document.hidden) return; snd('unlock'); toast(`The keeper of the ${ROOMS[r].n} is awake.`); renderRooms(); });
   G.on('keeper', (l, jump) => { if (!jump) return; snd('evolve', 4); toast(`Keeper level ${l}: taps x${KEEPER.mult}`); });
 
   /* ---------- Ereignisse ---------- */
@@ -180,7 +183,7 @@ export function startGame(H) {
     const f = G.fight; document.body.classList.toggle('fight', !!f); if (!f?.angry) document.body.classList.remove('rage'); if (!f) { show('trialBar', false); return; }
     const e = $('trialBar'); e.style.setProperty('--hp', Math.max(0, f.hp / f.max).toFixed(3)); e.style.setProperty('--t', (f.left / TRIAL.sec).toFixed(3)); e.style.setProperty('--r', ROOMS[trialRoom(f.n)].color); $('trialText').textContent = G.fmt(Math.max(0, f.hp)); $('trialTime').textContent = Math.ceil(f.left); { const k = f.slips || 0, h = TRIAL.fall.map((q, i) => `<i class="${i < k ? 'hit' : ''}" title="${Math.round(q * 100)} %"></i>`).join(''); if ($('trialMiss').dataset.k !== String(k)) { $('trialMiss').dataset.k = k; $('trialMiss').innerHTML = h; } }
   }
-  const renderTrial = () => { const n = G.S.seals, on = !G.fight && H.playing() && !G.visiting() && (n > 0 || G.S.best >= TRIAL.from), w = Math.ceil(G.trialWait()); show('trialBtn', on); show('bossBtn', !G.fight && ['idle', 'room'].includes(document.body.dataset.mode) && G.room !== CRYPT && (n > 0 || G.S.best >= TRIAL.from)); const total = (ROOMS.length - 2) * 3, label = `Bosses ${Math.min(n, total)} / ${total}`; if ($('bossBtn').textContent !== label) $('bossBtn').textContent = label; if (!on) return; const b = $('trialBtn'); b.disabled = w > 0; b.textContent = w > 0 ? `Trial ${n + 1} · ${w > 90 ? Math.ceil(w / 60) + " min" : w + " s"}` : `Trial ${n + 1}`; b.classList.toggle('gold', !w && G.trialOdds() >= 1.35); };
+  const renderTrial = () => { const n = G.S.seals, on = !G.fight && H.playing() && !G.visiting() && (n > 0 || G.S.best >= TRIAL.from), w = Math.ceil(G.trialWait()); show('trialBtn', on); if (!on) return; const b = $('trialBtn'); b.disabled = w > 0; b.textContent = w > 0 ? `Trial ${n + 1} · ${w > 90 ? Math.ceil(w / 60) + " min" : w + " s"}` : `Trial ${n + 1}`; b.classList.toggle('gold', !w && G.trialOdds() >= 1.35); };
   /* Galerie aller Bosse: besiegte in Farbe, der nächste markiert, alle anderen nur als Umriss. Antippen zeigt ihn groß */
   const FORM = ['Keeper', 'Second form', 'Third form'], perRound = ROOMS.length - 2, bossAll = perRound * 3;
   const bossWins = (n) => Math.floor((G.S.seals - 1 - n) / bossAll) + 1;                 // wie oft Boss n (0 bis 29) schon besiegt ist
@@ -193,7 +196,7 @@ export function startGame(H) {
     list.forEach((b) => { b.onclick = () => { snd('ui', 1); pick(+b.dataset.boss); }; }); pick(G.S.seals ? (G.S.seals - 1) % bossAll : next);
     let i = 0; const draw = () => { const b = list[i++]; if (!b?.isConnected) return; const n = +b.dataset.boss, B = trialBoss(n); const c = bossThumb(B.r, B.v, bossWins(n) > 0); if (c) b.querySelector('i').append(c); requestAnimationFrame(draw); }; draw();
   }
-  bind('bossBtn', askBosses); bind('trialBtn', askTrial); bind('gateSign', askLeave); bind('handSign', askHand); setLetters($('handName'), 'Baba', 'head', { max: 260, maxH: 50, tall: 0.1 }); setLetters($('gateName'), 'The Gate', 'head', { max: 260, maxH: 50, tall: 0.1 });
+  bind('trialBtn', askTrial); bind('gateSign', askLeave); bind('handSign', askHand); setLetters($('handName'), 'Baba', 'head', { max: 260, maxH: 50, tall: 0.1 }); setLetters($('gateName'), 'The Gate', 'head', { max: 260, maxH: 50, tall: 0.1 });
   G.on('rage', (f) => { snd('siren'); setTimeout(() => snd('evolve', 3), 200); H.flash(0.6, '#ff3a2a'); stage.shake(2.4); const p = H.center(); float('ANGRY', p.x, p.y - 70, 'crit'); document.body.classList.add('rage'); });
   G.on('strike', (f) => { stage.foeHit(1 - f.hp / f.max); });
   G.on('trial', (won, n, g, fell) => {
@@ -203,28 +206,26 @@ export function startGame(H) {
   });
 
   /* ---------- Räume ---------- */
+  const playTime = (s) => { const m = Math.max(1, Math.ceil(s / 60)), h = Math.floor(m / 60); return h >= 10 ? `${h} h` : h ? `${h} h ${m % 60} min` : `${m} min`; };
   function askRoom(r) {
-    const R = ROOMS[r], left = R.cost - G.S.signals;
-    modal(`<h3>The keeper</h3><div id="askName"></div><p class="speech">“${R.ask}”</p><p>${R.d}</p><p><b>${R.target}:</b> ${R.rule}</p><p>${MACHINES.filter((m) => m.room === r).length} new machines and 3 room upgrades.</p><p class="big">Wants ${G.fmt(R.cost)} signals</p>${left > 0 ? `<p>${G.fmt(left)} missing.</p>` : ''}`,
-      left > 0 ? [['Later']] : [[`Give ${G.fmt(R.cost)} signals`, () => { if (!G.buyRoom()) return; snd('unlock'); renderTop(); float('-' + G.fmt(R.cost), innerWidth / 2, innerHeight * 0.3, 'gold'); H.unlock(r, () => { toast(`The keeper unlocked the ${R.n}. Go in!`); renderAll(); }); }, 'gold'], ['Later']]);
+    const R = ROOMS[r], price = G.doorPrice(), sleeps = price === Infinity, left = price - G.S.signals;
+    modal(`<h3>The keeper</h3><div id="askName"></div><p class="speech">“${R.ask}”</p><p>${R.d}</p><p><b>${R.target}:</b> ${R.rule}</p><p>${MACHINES.filter((m) => m.room === r).length} new machines and 3 room upgrades.</p>${sleeps ? `<p class="big">Wakes in ${playTime(G.doorLeft())}</p><p>The keeper is still asleep. Only time you spend playing counts.</p>` : `<p class="big">Wants ${G.fmt(price)} signals</p>${left > 0 ? `<p>${G.fmt(left)} missing.</p>` : ''}`}`,
+      left > 0 ? [['Later']] : [[`Give ${G.fmt(price)} signals`, () => { if (!G.buyRoom()) return; snd('unlock'); renderTop(); float('-' + G.fmt(price), innerWidth / 2, innerHeight * 0.3, 'gold'); H.unlock(r, () => { toast(`The keeper unlocked the ${R.n}. Go in!`); renderAll(); }); }, 'gold'], ['Later']]);
     if ($('askName')) setLetters($('askName'), R.n, 'room' + ROOMS[r].look, { max: 290, maxH: 52, tall: 0.1, margin: 110 });
   }
-  /** Wachssiegel für eine Tür, die man noch nicht kennt: Raumfarbe, gedämpft, mit Schlüsselloch und Nummer des Raums */
-  const sealSvg = (r) => { const R = ROOMS[r], n = ['', '', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][r], blob = Array.from({ length: 18 }, (_, i) => { const a = (i / 18) * Math.PI * 2, q = 40 + (i % 2 ? 3.5 : -1) + Math.sin(i * 2.7) * 2; return `${(50 + Math.cos(a) * q).toFixed(1)},${(50 + Math.sin(a) * q).toFixed(1)}`; }).join(' ');
-    return `<svg class="seal" viewBox="0 0 100 100" aria-label="Sealed room ${n}"><defs><radialGradient id="wax${r}" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="color-mix(in srgb, ${R.color} 55%, #fff)"/><stop offset=".45" stop-color="color-mix(in srgb, ${R.color} 60%, #2a0c1a)"/><stop offset="1" stop-color="#14060e"/></radialGradient></defs><polygon points="${blob}" fill="url(#wax${r})" stroke="#0a0410" stroke-width="2"/><circle cx="50" cy="50" r="27" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="2.500" stroke-dasharray="3 4"/><circle cx="50" cy="50" r="21" fill="rgba(10,4,16,.45)"/><path d="M50 37a7 7 0 00-4 12.700L43 63h14l-3-13.300A7 7 0 0050 37z" fill="#0a0410" stroke="rgba(255,255,255,.55)" stroke-width="1.500"/><text x="50" y="86" text-anchor="middle" font-family="Cinzel, serif" font-weight="900" font-size="13" fill="rgba(255,255,255,.75)">${n}</text></svg>`; };
   // Türen in der Kirche: die Buttons bleiben bestehen, nur Text und Zustand ändern sich. Plätze: tueren.js
   $('doors').innerHTML = ROOMS.map((R, r) => (r < 2 ? '' : `<button class="door" data-room="${r}" style="--r:${R.color}"><b></b><span></span></button>`)).join('');
   function renderRooms() {
     $('doors').querySelectorAll('.door').forEach((b) => {
-      const r = +b.dataset.room, R = ROOMS[r], open = r < G.openRooms(), known = open || r <= G.S.rooms, ready = !open && known && G.S.signals >= R.cost;
+      const r = +b.dataset.room, R = ROOMS[r], open = r < G.openRooms(), known = open || r <= G.S.rooms, ready = !open && known && G.S.signals >= G.doorPrice();
       b.className = 'door ' + (open ? '' : ready ? 'ready' : 'locked'); b.disabled = !known;
-      const name = known ? R.n : '???', sub = open ? (r >= G.S.rooms ? 'preview' : G.fmt(G.roomSps(r), 1) + ' / s') : known ? 'Wants ' + G.fmt(R.cost) : `Opens after the ${ROOMS[r - 1].n}`;
-      b.classList.toggle('unknown', !known); const look = known ? 'room' + ROOMS[r].look : 'sealed'; if (b.dataset.look !== look && !known) { b.dataset.look = look; b.firstChild.innerHTML = sealSvg(r); } else if (b.dataset.look !== look) { b.dataset.look = look; setLetters(b.firstChild, name.replace(' ', '\n'), look, { max: innerWidth < 600 ? 158 : 300, maxH: (name.includes(' ') ? 66 : 38) * (innerWidth > 900 ? 1.7 : 1), tall: 0.15, label: name }); }
+      const name = R.n, sub = open ? (r >= G.S.rooms ? 'preview' : G.fmt(G.roomSps(r), 1) + ' / s') : known ? (G.doorPrice() === Infinity ? 'Wakes in ' + playTime(G.doorLeft()) : 'Wants ' + G.fmt(G.doorPrice())) : `Opens after the ${ROOMS[r - 1].n}`;
+      b.classList.toggle('unknown', !known); const look = 'room' + ROOMS[r].look; if (b.dataset.look !== look) { b.dataset.look = look; setLetters(b.firstChild, name.replace(' ', '\n'), look, { max: innerWidth < 600 ? 158 : 300, maxH: (name.includes(' ') ? 66 : 38) * (innerWidth > 900 ? 1.7 : 1), tall: 0.15, label: name }); }
       const pointed = !known ? sub : r % 2 ? sub + ' ›' : '‹ ' + sub; if (b.lastChild.textContent !== pointed) b.lastChild.textContent = pointed;
     });
   }
   /** Schild am großen Tor: wie viele Bedingungen erfüllt sind */
-  function renderGate() { const l = G.goals(), n = l.filter(([, a, b]) => a >= b).length, text = G.canLeave() ? 'open' : `${n} of ${l.length} done`; if ($('gateState').textContent !== text) $('gateState').textContent = text; $('gateSign').classList.toggle('ready', G.canLeave()); const g = G.relicGain(), seen = g > 0 ? `Reboot: +${plural(g, 'relic')}` : `${Math.floor(G.progress() * 100)} % awake`; $('handSign').classList.toggle('ready', g > 0); if (g > 0 && !G.S.called && H.playing() && !G.fight) { G.S.called = true; snd('hand'); toast('The hand at the end of the church has opened. It can reboot now.'); } if ($('handState').textContent !== seen) $('handState').textContent = seen; }
+  function renderGate() { const l = G.goals(), n = l.filter(([, a, b]) => a >= b).length, text = G.canLeave() ? 'open' : `${n} of ${l.length} done`; if ($('gateState').textContent !== text) $('gateState').textContent = text; $('gateSign').classList.toggle('ready', G.canLeave()); const g = G.relicGain(), seen = g > 0 ? `Reboot: +${plural(g, 'relic')}` : `${Math.floor(G.progress() * 100)} % awake`; $('handSign').classList.toggle('ready', g > 0); if (g > 0 && !G.S.called && H.playing() && !G.fight) { G.S.called = true; snd('hand'); toast('Baba, at the end of the church, has relics for you.'); } if ($('handState').textContent !== seen) $('handState').textContent = seen; }
   function renderMeter() { const m = G.meter(); show('meter', !!m); stage.setPower(m ? m.p : 0); if (m) { $('meterText').textContent = m.text; $('meter').style.setProperty('--p', m.p.toFixed(3)); } }
 
   /* ---------- Maschinen ---------- */
@@ -233,7 +234,7 @@ export function startGame(H) {
     const m = MACHINES[i];
     const n = buyN || G.buyMost(i), c = G.cost(i, n), own = G.S.owned[i];
     if (!G.unlocked(i)) return `<div class="item locked"><b class="n">???</b><span class="c">${G.fmt(c)}</span></div>`;
-    const per = m.p * G.machineMult(i) * G.globalMult(), form = formOf(own), next = own ? nextMile(own) : 1, last = own < 10 ? 0 : own < 25 ? 10 : own < 50 ? 25 : own < 100 ? 50 : own < 200 ? Math.floor(own / 50) * 50 : Math.floor(own / 100) * 100, [gk, gv] = giftOf(i), gs = giftSteps(own);
+    const per = G.baseSps(i) * G.machineMult(i) * G.globalMult(), form = formOf(own), next = own ? nextMile(own) : 1, last = own < 10 ? 0 : own < 25 ? 10 : own < 50 ? 25 : own < 100 ? 50 : own < 200 ? Math.floor(own / 50) * 50 : Math.floor(own / 100) * 100, [gk, gv] = giftOf(i), gs = giftSteps(own);
     return `<button class="item ${G.S.signals < c ? 'no' : ''}" data-buy="${i}"><b class="n">${m.n}</b><span class="cnt">${own}</span><span class="c">${G.fmt(c)}${n > 1 ? ` <small>+${n}</small>` : ''}</span><span class="d">${own ? `${G.fmt(per * own, 1)}/s · ${FORMS[form - 1]}` : m.d + '<br>' + G.fmt(per, 1) + '/s each'}</span>${own ? `<span class="mile" style="--p:${((own - last) / (next - last)).toFixed(2)}"><i></i><em>x2 at ${next}</em></span><span class="gift ${gs ? 'on' : ''}">${gs ? STAT[gk](pct(gv * gs)) : `From 25: ${STAT[gk](gv)}`}</span>` : ''}</button>`;
   }).join('');
   function renderShop() { setHtml($('shop'), amounts() + shopHtml()); if (tab === 'shop') renderTab(); }
@@ -245,21 +246,27 @@ export function startGame(H) {
     return `<button class="card keeper ${S.signals < c ? 'no' : ''}" data-keeper="1"><b>Keeper · level ${S.keeper}</b>One tap: ${G.fmt(G.clickValue(), 1)} signals<span class="mile" style="--p:${((S.keeper % KEEPER.jump) / KEEPER.jump).toFixed(2)}"><i></i><em>x${KEEPER.mult} at ${next}</em></span><span class="c">${G.fmt(c)} <small>+${n}</small></span></button>`; };
   const skillsHtml = () => '<div class="grid">' + SKILLS.map((k) => { const l = G.skillLevel(k), c = G.skillCost(k), shut = G.S.keeper < k.at;
     return `<button class="card skill ${shut ? 'none' : G.S.signals < c ? 'no' : ''}" style="--r:${k.color}" data-skill="${k.id}" ${shut ? 'disabled' : ''}><b>${ico(k)}${k.n}${l ? ' · ' + l : ''}</b>${k.d(num1(G.skillPower(k)))}<span class="c">${shut ? `Keeper level ${k.at}` : `${G.fmt(c)} <small>${l ? 'next: ' + num1(G.skillPower(k, l + 1)) : 'unlock'}</small>`}</span></button>`; }).join('') + '</div>';
-  const setsHtml = () => '<div class="sets">' + SETS.map((q) => { const n = G.setCount(q), [k, v] = n >= 4 || n < 2 ? q[n >= 4 ? 'four' : 'two'] : q.four; return `<span class="${n === 4 ? 'done' : n > 1 ? 'half' : ''}"><b>${q.n} ${n}/4</b>${n === 4 ? STAT[k](v) : n > 1 ? `${STAT[q.two[0]](q.two[1])}, with 4: +${v} %` : `with 2: ${STAT[k](v)}`}</span>`; }).join('') + '</div>';
+  const setsHtml = (some = SETS) => '<div class="sets">' + some.map((q) => { const n = G.setCount(q), [k, v] = n >= 4 || n < 2 ? q[n >= 4 ? 'four' : 'two'] : q.four; return `<span class="${n === 4 ? 'done' : n > 1 ? 'half' : ''}"><b>${q.n} ${n}/4</b>${n === 4 ? STAT[k](v) : n > 1 ? `${STAT[q.two[0]](q.two[1])}, with 4: +${v} %` : `with 2: ${STAT[k](v)}`}</span>`; }).join('') + '</div>';
+  /* Seiten im Buch der Krypta: vorn der Überblick, dann die Objekte, hinten die Sets. rows = Objekte je Seite */
+  const objCard = (r) => { const S = G.S; const l = G.level(r), col = RARITY[r.r].color; if (!l) return `<div class="card none" style="--r:${col}"><b>???</b>${RARITY[r.r].label} · ${bonusText(r)}</div>`; const lv = G.objLevel(r), top = lv >= G.objCap(r), c = G.levelCost(r);
+        return `<div class="card obj" style="--r:${col}"><button data-obj="${r.file}"><b>${esc(r.name)}</b><span class="stars">${stars(l)}</span>${G.onAltar(r.file) ? '<span class="onAltar">on the altar</span>' : ''}<span>${shownBonus(r)}</span></button><button class="pill ${!top && S.bytes >= c ? 'gold' : ''}" data-olv="${r.file}" ${top || S.bytes < c ? 'disabled' : ''}>Lv ${lv}${top ? (l < MAX_LEVEL ? ' · needs a star' : ' · max') : ` → ${lv + 1} · ${c} incense`}</button></div>`; };
+  function bookPages(rows) {
+    const S = G.S, out = [`<h5>Objects</h5><p>Found <b>${OBJECTS.filter((r) => G.level(r)).length} / ${OBJECTS.length}</b><br>Incense <b>${S.bytes}</b><br>Altar <b>${S.altar.length} / ${G.altarSlots()}</b>${G.nextSlotAt() ? ` (next place at ${G.nextSlotAt()} objects)` : ''}</p><p class="dim">Incense raises the level. A double gives a star: stronger, and ${OBJ.perStar} more levels. On the altar a bonus counts ${num1(G.altarBoost())} times.</p><h5>Twins</h5>${twinsHtml()}`];
+    const list = [...OBJECTS].sort((a, b) => (G.level(b) > 0) - (G.level(a) > 0)); for (let i = 0; i < list.length; i += rows) out.push(list.slice(i, i + rows).map(objCard).join(''));
+    for (let i = 0; i < SETS.length; i += rows + 1) out.push('<h5>Sets</h5>' + setsHtml(SETS.slice(i, i + rows + 1))); return out;
+  }
+  const book = buildBook({ pages: bookPages, onClose: () => H.closeBook(), sound: () => snd('ui', 1) });
   function tabHtml() {
     const S = G.S;
     if (tab === 'shop') return amounts() + '<div class="shoplist">' + shopHtml() + '</div>';
     if (tab === 'up') {
-      const av = UPGRADES.filter(offered).sort((a, b) => a.cost - b.cost);
-      return amounts() + keeperHtml() + '<h4>Abilities</h4>' + skillsHtml() + `<h4>${G.room < 2 ? 'Anywhere' : ROOMS[G.room].n}</h4>` + (av.length ? '<div class="grid">' + av.map((u) => `<button class="card up ${S.signals < u.cost ? 'no' : ''}" data-up="${u.id}"><b>${u.n}</b>${u.d}<span class="c">${G.fmt(u.cost)}</span></button>`).join('') + '</div>' : '<p class="dim">Nothing right now. Every room has its own.</p>');
+      const av = UPGRADES.filter(offered).sort((a, b) => G.upCost(a) - G.upCost(b));
+      return amounts() + keeperHtml() + '<h4>Abilities</h4>' + skillsHtml() + `<h4>${G.room < 2 ? 'Anywhere' : ROOMS[G.room].n}</h4>` + (av.length ? '<div class="grid">' + av.map((u) => `<button class="card up ${S.signals < G.upCost(u) ? 'no' : ''}" data-up="${u.id}"><b>${u.n}</b>${u.d}<span class="c">${G.fmt(G.upCost(u))}</span></button>`).join('') + '</div>' : '<p class="dim">Nothing right now. Every room has its own.</p>');
     }
-    if (tab === 'obj') return `<p>Found <b>${OBJECTS.filter((r) => G.level(r)).length} / ${OBJECTS.length}</b> · Incense <b>${S.bytes}</b> · Altar <b>${S.altar.length} / ${G.altarSlots()}</b>${G.nextSlotAt() ? ` (next place at ${G.nextSlotAt()} objects)` : ''}</p><p class="dim">Incense raises the level. A double gives a star: stronger, and ${OBJ.perStar} more levels. On the altar a bonus counts ${num1(G.altarBoost())} times.</p>${twinsHtml()}<h4>Sets</h4>${setsHtml()}<h4>Collection</h4><div class="grid">` +
-      OBJECTS.map((r) => { const l = G.level(r), col = RARITY[r.r].color; if (!l) return `<div class="card none" style="--r:${col}"><b>???</b>${RARITY[r.r].label} · ${bonusText(r)}</div>`; const lv = G.objLevel(r), top = lv >= G.objCap(r), c = G.levelCost(r);
-        return `<div class="card obj" style="--r:${col}"><button data-obj="${r.file}"><b>${esc(r.name)}</b><span class="stars">${stars(l)}</span>${G.onAltar(r.file) ? '<span class="onAltar">on the altar</span>' : ''}<span>${shownBonus(r)}</span></button><button class="pill ${!top && S.bytes >= c ? 'gold' : ''}" data-olv="${r.file}" ${top || S.bytes < c ? 'disabled' : ''}>Lv ${lv}${top ? (l < MAX_LEVEL ? ' · needs a star' : ' · max') : ` → ${lv + 1} · ${c} incense`}</button></div>`; }).join('') + '</div>';
     if (tab === 'relics') {
       const g = G.relicGain(), dc = G.discoverCost(), free = G.relicsFree(), mine = ARTIFACTS.filter((a) => G.art(a.id));
       return `<p class="lead">Relics: <b>${G.fmt(free)}</b></p>
-        <div class="reboot"><div><b>Baba: +${G.fmt(g)} relics</b><br>Baba on the altar, at the far end of the church, reboots everything. The higher the frequency, the more relics. You are at <b>${G.freq()}</b>, your best is ${S.best}.<br>Signals, keeper level, machines and upgrades start again. Rooms, objects and artifacts stay.<br>Next relic at ${G.fmt(G.nextRelicAt())} signals.</div><button class="pill ${g < 1 ? '' : 'gold'}" id="toHandBtn">Go to Baba</button></div>
+        <div class="reboot"><div><b>Baba: +${G.fmt(g)} relics</b><br>Baba reboots everything. The higher the frequency, the more relics. You are at <b>${G.freq()}</b>, your best is ${S.best}.<br>Signals, keeper level, machines and upgrades start again. Rooms, objects and artifacts stay.<br>Next relic at ${G.fmt(G.nextRelicAt())} signals.</div><button class="pill ${g < 1 ? '' : 'gold'}" id="toHandBtn">Talk to Baba</button></div>
         <div class="reboot find"><div><b>Artifacts ${mine.length} / ${ARTIFACTS.length}</b><br>${dc === undefined ? 'You found them all.' : 'Relics bring you a random new one.'} Trials against the keepers bring relics too. Every level of any artifact also gives +${Math.round(ART.all * 100)} % on everything, now +${Math.round(ART.all * 100 * G.artLevels())} %.</div>${dc === undefined ? '' : `<button class="pill ${free >= dc ? 'gold' : ''}" id="discoverBtn" ${free < dc ? 'disabled' : ''}>Discover · ${dc} ${dc === 1 ? 'relic' : 'relics'}</button>`}</div>
         <div class="grid">` + mine.map((a) => { const l = G.art(a.id), full = G.artFull(a), c = G.artCost(a); return `<button class="card perk ${full ? 'full' : free < c ? 'no' : ''}" data-art="${a.id}" ${full ? 'disabled' : ''}><b>${a.n} · ${l}${a.max ? '/' + a.max : ''}</b>${a.d(G.artFx(a.id))}${full ? '' : `<em>next: ${a.d(G.artFx(a.id, l + 1))}</em>`}<span class="c">${full ? 'complete' : G.fmt(c) + (c === 1 ? ' relic' : ' relics')}</span></button>`; }).join('') + '</div>';
     }
@@ -269,10 +276,11 @@ export function startGame(H) {
     }
     if (tab === 'ach') return `<p>${S.ach.length} / ${ACH.length} trophies, each gives +1 % on everything.</p><div class="grid">` + [...ACH].sort((a, b) => S.ach.includes(b.id) - S.ach.includes(a.id)).map((a) => `<div class="card cup ${S.ach.includes(a.id) ? '' : 'none'}"><i>${a.e}</i><b>${a.n}</b>${a.d}</div>`).join('') + '</div>';
     const P = api.pilot;
-    return `<h4>Autopilot</h4><p>Plays for you while the game is open: taps, buys, uses abilities and opens doors. It only spends signals. Touch the room and it waits.</p><div class="row left"><button class="pill ${P?.on ? 'gold' : ''}" id="oPilot">Autopilot: ${P?.on ? 'on' : 'off'}</button><button class="pill ${P?.reboots ? 'gold' : ''}" id="oPilotR">Reboots and relics too: ${P?.reboots ? 'on' : 'off'}</button></div><h4>Sound and saves</h4><div class="row left"><button class="pill" id="oSound">Sound: ${S.sound ? 'on' : 'off'}</button><button class="pill" id="oMusic">Ambient: ${S.music ? 'on' : 'off'}</button><button class="pill" id="oSave">Save now</button><button class="pill warn" id="oWipe">Reset game</button></div><p>Back up your game as text or load it:</p><textarea id="saveTxt" spellcheck="false" aria-label="Save game as text"></textarea><div class="row left"><button class="pill" id="oExp">Export</button><button class="pill" id="oImp">Import</button></div><p class="dim">Big points: ${S.clicks} · Gifts from the hand: ${S.ghosts} · Small packages: ${S.packages} · Reboots: ${S.reboots} · Trials won: ${S.seals}</p>`;
+    return `<h4>Autopilot</h4><p>Plays for you while the game is open: taps, buys, uses abilities and opens doors. It only spends signals. Touch the room and it waits.</p><div class="row left"><button class="pill ${P?.on ? 'gold' : ''}" id="oPilot">Autopilot: ${P?.on ? 'on' : 'off'}</button><button class="pill ${P?.reboots ? 'gold' : ''}" id="oPilotR">Reboots and relics too: ${P?.reboots ? 'on' : 'off'}</button></div><h4>Sound and saves</h4><div class="row left"><button class="pill" id="oSound">Sound: ${S.sound ? 'on' : 'off'}</button><button class="pill" id="oMusic">Ambient: ${S.music ? 'on' : 'off'}</button><button class="pill" id="oTut">Show tutorial</button><button class="pill" id="oSave">Save now</button><button class="pill warn" id="oWipe">Reset game</button></div><p>Back up your game as text or load it:</p><textarea id="saveTxt" spellcheck="false" aria-label="Save game as text"></textarea><div class="row left"><button class="pill" id="oExp">Export</button><button class="pill" id="oImp">Import</button></div><p class="dim">Big points: ${S.clicks} · Gifts from the hand: ${S.ghosts} · Small packages: ${S.packages} · Reboots: ${S.reboots} · Trials won: ${S.seals}</p>`;
   }
-  const TITLE = { shop: 'Machines', up: 'Upgrades', relics: 'Relics', obj: 'Objects', vows: 'Vows', ach: 'Trophies', opt: 'Options' };
-  const menuHtml = () => `<h4>${TITLE[tab]}</h4>` + tabHtml();
+  const TITLE = { shop: 'Machines', up: 'Upgrades', relics: 'Relics', vows: 'Vows', ach: 'Trophies', opt: 'Options' };
+  // Relics (bei Baba) hat keinen Reiter, deshalb ein eigener Knopf zum Schließen
+  const menuHtml = () => (tab === 'relics' ? '<button class="pill" id="tabClose">Close</button>' : '') + `<h4>${TITLE[tab]}</h4>` + tabHtml();
   function renderTab() {
     document.querySelectorAll('#tabs button').forEach((b) => { const look = 'menu' + ROOMS[G.room].look, small = innerWidth <= 900 ? 27 : G.room > 1 && innerWidth < 1560 ? 25 : 31; if (b.dataset.look !== look) { b.dataset.look = look; b.dataset.name ||= b.firstChild.textContent; setLetters(b.firstChild, b.dataset.name, look, { max: small < 26 ? 112 : 150, maxH: small, tall: 0.2, margin: 0 }); }
       b.classList.toggle('sel', b.dataset.t === tab); b.setAttribute('aria-expanded', b.dataset.t === tab); });
@@ -281,13 +289,14 @@ export function startGame(H) {
     const body = $('tabbody'), y = body.scrollTop; body.dataset.t = tab; if (!setHtml(body, menuHtml())) return;
     body.querySelectorAll('h4').forEach((h, i) => setLetters(h, h.textContent, 'menu' + ROOMS[G.room].look, { max: 290, maxH: i ? 32 : 42, tall: 0.2, margin: 90 }));
     body.scrollTop = y;                          // erst jetzt, die Überschriften sind als Bild höher als als Text. Sonst springt die Liste nach oben
-    bind('toHandBtn', () => { setTab(null); H.toHand(); }); bind('discoverBtn', () => { const a = G.discover(); if (!a) return; snd('reveal', 1); renderAll(); modal(`<h3>New artifact!</h3><p class="big">${a.n}</p><p>${a.d(G.artFx(a.id))}</p><p>It stays with you through every reboot. Relics make it stronger.</p>`, [['Great', null, 'gold']]); });
+    bind('toHandBtn', () => { setTab(null); askHand(); }); bind('tabClose', () => setTab(null)); bind('discoverBtn', () => { const a = G.discover(); if (!a) return; snd('reveal', 1); renderAll(); modal(`<h3>New artifact!</h3><p class="big">${a.n}</p><p>${a.d(G.artFx(a.id))}</p><p>It stays with you through every reboot. Relics make it stronger.</p>`, [['Great', null, 'gold']]); });
     bind('oPilot', () => { api.pilot.set(!api.pilot.on); if (api.pilot.on) setTab(null); else renderTab(); });
     bind('oPilotR', () => { api.pilot.setReboots(!api.pilot.reboots); renderTab(); });
     bind('oSound', () => { G.S.sound = !G.S.sound; G.save(); renderTab(); refreshSound(); snd('buy'); });
     bind('oMusic', () => { G.S.music = !G.S.music; G.save(); renderTab(); refreshSound(); });
+    bind('oTut', () => { coach.restart(); setTab(null); if (document.body.dataset.mode === 'room') H.goRoom(0); });
     bind('oSave', () => { G.save(); toast('Saved'); });
-    bind('oWipe', () => modal('<h3>Reset the game?</h3><p>Signals, machines, rooms and relics are gone afterwards. Your 24 objects stay.</p>', [['Cancel'], ['Reset', () => { G.wipe(); H.goRoom(0); tab = null; renderAll(true); }, 'warn']]));
+    bind('oWipe', () => modal('<h3>Reset the game?</h3><p>Signals, machines, rooms and relics are gone afterwards. Your objects stay.</p>', [['Cancel'], ['Reset', () => { G.wipe(); H.goRoom(0); tab = null; renderAll(true); }, 'warn']]));
     bind('oExp', () => { $('saveTxt').value = G.exportSave(); $('saveTxt').select(); });
     bind('oImp', () => { if (G.importSave($('saveTxt').value)) { H.collection(); H.reset(); tab = null; renderAll(true); toast('Game loaded'); } else toast('This does not look like a saved game.'); });
   }
@@ -297,26 +306,27 @@ export function startGame(H) {
   });
   /* ---------- Das große Tor: Ziel des Spiels ---------- */
   function askLeave() {
-    const ok = G.canLeave(), S = G.S; snd('door');
-    modal(`<div class="frame3d" data-emblem="gate" data-v="${JSON.stringify(G.goals().map(([, a, b]) => a / b))}">${gateSvg(ok ? 1 : G.progress() * 0.75)}</div><h3>The gate</h3><p class="speech">${ok ? '“You may go. Nobody ever asked.”' : '“Not yet. The church still needs its keeper.”'}</p><p>${S.left ? `You have been outside ${S.left === 1 ? 'once' : S.left + ' times'}. Everything counts x${G.fmt(G.pilgrimGift())} since then.` : ok ? 'Everything is done. The way out is open.' : 'The way out. Three things still hold it shut:'}</p>${medals()}`,
-      ok ? [['Leave the church', () => { if (G.leaveChurch()) H.leave(); }, 'gold'], ['Stay']] : [['Back to work', null, 'gold']], 'gatebox');
+    const ok = G.canLeave(); snd('door');
+    modal(`<div class="frame3d" data-emblem="gate" data-v="${JSON.stringify(G.goals().map(([, a, b]) => a / b))}">${gateSvg(ok ? 1 : G.progress() * 0.75)}</div><h3>The gate</h3><p class="speech">${ok ? '“You are completely through. You may go.”' : '“I only open when you are completely through.”'}</p>`,
+      ok ? [['Leave the church', () => { if (G.leaveChurch()) H.leave(); }, 'gold'], ['Stay']] : [['Back', null, 'gold']], 'gatebox');
   }
   /** Die Hand auf dem Altar: sagt, wie weit man ist */
   const HAND = [[0.05, 'Baba sleeps', 'Eleven faces, all eyes closed. One of them is smiling.'], [0.25, 'Baba dreams', '“I felt a door open. Was that you?”'], [0.5, 'Baba listens', '“You are late. Everybody is. Sit down.”'], [0.75, 'Baba wakes', '“I can see your face now. You look like the last one.”'], [0.999, 'Baba watches', '“Almost. Do not look away from me.”'], [2, 'Baba is open', '“The gate behind you is not locked. It never was.”']];
   function askHand() {
     const p = G.progress(), [, name, line] = HAND.find(([x]) => p < x), g = G.relicGain(); snd('hand');
-    if (g < 1) { modal(`<div class="frame3d" data-emblem="hand" data-v="${p.toFixed(2)}">${handSvg(p)}</div><h3>${name}</h3><p class="speech">${line}</p><p>It is <b>${Math.floor(p * 100)} %</b> awake. Gather <b>${G.fmt(G.nextRelicAt())} signals</b> in one run, then it can reboot the church and give you the first relic.</p>${medals()}`, [['Close', null, 'gold']], 'handbox'); return; }
+    if (g < 1) { modal(`<div class="frame3d" data-emblem="hand" data-v="${p.toFixed(2)}">${handSvg(p)}</div><h3>${name}</h3><p class="speech">${line}</p><p>It is <b>${Math.floor(p * 100)} %</b> awake. Gather <b>${G.fmt(G.nextRelicAt())} signals</b> in one run, then Baba can reboot the church and give you the first relic.</p>${medals()}`, [['Relics', () => setTab('relics')], ['Close', null, 'gold']], 'handbox'); return; }
     modal(`<div class="frame3d" data-emblem="hand" data-v="1">${handSvg(1)}</div><h3>Reboot</h3><p class="speech">“Give me everything. I will give it back, only stronger.”</p><p class="gabe"><b>+${plural(g, 'relic')}</b></p><div class="tausch"><p style="--q:#ff9a8a"><b>It takes</b>Signals, keeper level, machines, upgrades</p><p style="--q:#b8f08a"><b>You keep</b>Rooms, objects, artifacts, seals</p></div>`,
-      [['<svg viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V7a4 4 0 018 0v4M12 15v3"/></svg>Seal<small>+5 % on everything, more while away</small>', () => G.reboot('seal'), 'wahl seal'], ['<svg viewBox="0 0 24 24"><path d="M12 2c1 5 7 7 7 13a7 7 0 01-14 0c0-3 2-4 3-7 1 2 2 2 2 4 2-3 1-6 2-10z"/></svg>Ignite<small>+10 % tap strength, more gifts</small>', () => G.reboot('ignite'), 'wahl ignite'], ['Not yet']], 'handbox');
+      [['<svg viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V7a4 4 0 018 0v4M12 15v3"/></svg>Seal<small>+5 % on everything, more while away</small>', () => G.reboot('seal'), 'wahl seal'], ['<svg viewBox="0 0 24 24"><path d="M12 2c1 5 7 7 7 13a7 7 0 01-14 0c0-3 2-4 3-7 1 2 2 2 2 4 2-3 1-6 2-10z"/></svg>Ignite<small>+10 % tap strength, more gifts</small>', () => G.reboot('ignite'), 'wahl ignite'], ['Relics', () => setTab('relics')], ['Not yet']], 'handbox');
   }
   /** Draußen: letzte Seite mit dem, was man geschafft hat. done = zurück in die Kirche */
   function theEnd(done) {
-    const S = G.S; modal(`<h3>Outside</h3><p class="big">You left the church</p><p>${S.clicks.toLocaleString('en')} big points, ${S.seals} trials, ${plural(S.reboots, 'reboot')}, ${G.fmt(S.allTime)} signals. All 24 objects stay in the crypt, where they belong.</p><p>${S.left > 1 ? `Pilgrimage ${S.left} is done.` : 'The story ends here. The game does not.'} From now on everything counts x${G.fmt(G.pilgrimGift())}. The gate closes behind you and waits for the next pilgrimage: ${GOAL.trials + GOAL.more * S.left} trials and ${GOAL.clean * S.left} clean wins, each one counting double again.</p>`, [['Go back inside', done, 'gold']]);
+    const S = G.S; modal(`<h3>Outside</h3><p class="big">You left the church</p><p>${S.clicks.toLocaleString('en')} big points, ${S.seals} trials, ${plural(S.reboots, 'reboot')}, ${G.fmt(S.allTime)} signals. All ${OBJECTS.length} objects stay in the crypt, where they belong.</p><p>${S.left > 1 ? `Pilgrimage ${S.left} is done.` : 'The story ends here. The game does not.'} From now on everything counts x${G.fmt(G.pilgrimGift())}. The gate closes behind you and waits for the next pilgrimage: ${GOAL.trials + GOAL.more * S.left} trials and ${GOAL.clean * S.left} clean wins, each one counting double again.</p>`, [['Go back inside', done, 'gold']]);
   }
   G.on('bought', (i, form) => { stage.fed(i, form); if (form > 1) { snd('evolve', form); toast(`${MACHINES[i].n} evolves: ${FORMS[form - 1]}`); } });
   // Trophäen erscheinen nacheinander als goldene Plakette oben rechts. Kommen viele auf einmal, geht es schneller
   const cups = []; let cupOn = false;
   function nextCup() {
+    if (cups.length && document.body.classList.contains('rite')) { cupOn = true; setTimeout(nextCup, 300); return; }      // nicht über den Neustart bei Baba legen
     const a = cups.shift(), e = $('cup'); if (!a) { cupOn = false; return; }
     cupOn = true; e.querySelector('i').textContent = a.e; e.querySelector('b').textContent = a.n; e.querySelector('span').textContent = a.d + ' · +1 % on everything';
     e.setAttribute('aria-hidden', 'false'); e.classList.add('on'); snd('trophy'); setTimeout(() => { e.classList.remove('on'); e.setAttribute('aria-hidden', 'true'); setTimeout(nextCup, 420); }, cups.length > 1 ? 1700 : 4200);
@@ -334,11 +344,11 @@ export function startGame(H) {
     if (d.skill) { if (G.skillUp(d.skill)) { snd('bless'); renderTab(); renderTop(); renderAbilities(); } else snd('no'); }
     if (d.art) { if (G.artUp(d.art)) { snd('bless'); renderTab(); renderShop(); renderTop(); } else snd('no'); }
     if (d.vow) { const r = G.keepVow(d.vow); if (r) { snd(r.all ? 'reveal' : 'bless', 1); toast(r.all ? `All vows kept. Everything +${VOWS.perDay} % forever.` : 'Vow kept.'); renderAll(); } }
-    if (d.olv) { if (G.levelUp(OBJECTS.find((r) => r.file === d.olv))) { snd('buy'); renderTab(); renderTop(); } else snd('no'); }
+    if (d.olv) { if (G.levelUp(OBJECTS.find((r) => r.file === d.olv))) { snd('buy'); renderTab(); renderTop(); book.refresh(); } else snd('no'); }
     if (d.n) { buyN = +d.n; renderShop(); renderTab(); }
     if (d.room) { const r = +d.room; if (r < G.openRooms()) { if (tab) setTab(null); H.goRoom(r); } else if (r <= G.S.rooms) askRoom(r); }
     if (d.tw) twinAction(...d.tw.split(':'));
-    if (d.t) setTab(tab === d.t ? null : d.t);
+    if (d.t === 'boss') { setTab(null); askBosses(); } else if (d.t) setTab(tab === d.t ? null : d.t);
     if (d.obj) { setTab(null); H.openObject(d.obj); }
     if (d.cast) { const r = G.cast(d.cast); if (r) { snd(r.v ? 'special' : 'bless'); H.flash(0.35, r.k.color); stage.hit(3); H.knock(2); if (r.v) { const p = H.center(); float('THUNDER! ' + G.fmt(r.v), p.x, p.y - 60, 'gold'); } else { const p = H.center(); float(r.k.n.toUpperCase(), p.x, p.y - 60, 'gold'); } renderAbilities(); renderTop(); } else snd('no'); }
   });
@@ -376,38 +386,38 @@ export function startGame(H) {
       if (chapter >= 0 && ch > chapter) modal(`<h3>Chapter ${CHAPTERS[ch].n}</h3><p class="big">${CHAPTERS[ch].s}</p><p>The signal changes its colour.</p>`, [['Continue']]);
       chapter = ch; stage.setChapter(ch); document.body.style.setProperty('--glow', CHAPTERS[ch].color);
     }
-    const n = UPGRADES.filter((u) => offered(u) && G.S.signals >= u.cost).length + SKILLS.filter((k) => !G.skillLevel(k) && G.S.keeper >= k.at && G.S.signals >= G.skillCost(k)).length; $('upBadge').textContent = n || ''; $('objBadge').textContent = G.S.doubles.length || Object.keys(TWINS.need).some((k) => G.S.twins[k] >= TWINS.need[k] && G.missing(k).length) ? '!' : '';
+    const n = UPGRADES.filter((u) => offered(u) && G.S.signals >= G.upCost(u)).length + SKILLS.filter((k) => !G.skillLevel(k) && G.S.keeper >= k.at && G.S.signals >= G.skillCost(k)).length; $('upBadge').textContent = n || ''; $('objBadge').textContent = G.S.doubles.length || Object.keys(TWINS.need).some((k) => G.S.twins[k] >= TWINS.need[k] && G.missing(k).length) ? '!' : '';
     $('vowBadge').textContent = G.vows().filter((v) => !v.done && v.have >= v.vow.n).length || '';
     $('relBadge').textContent = G.relicGain() >= Math.max(3, G.S.firmware * 0.3) || G.relicsFree() >= (G.discoverCost() ?? Infinity) ? '!' : '';
   }
   // Raumname als Schriftzug: über der Maschinenliste und oben in der Mitte
   let named = -1;
   function renderName() { if (named === G.room) return; named = G.room; document.body.dataset.ort = ROOMS[named].look; const n = ROOMS[named].n; setLetters($('shopTitle'), n, 'room' + named, { max: 270, maxH: 46, tall: 0.1 }); setLetters($('roomTitle'), n, 'room' + named, innerWidth > 900 ? { max: 430, maxH: 70, tall: 0.1 } : { max: 310, maxH: 50, tall: 0.1 }); }
-  function renderAll(quiet) { renderName(); sync(quiet); setRoom(G.room); H.altar(G.S.altar || []); document.body.style.setProperty('--room', ROOMS[G.room].color); renderTop(); renderRooms(); renderMeter(); renderShop(); renderTab(); renderAbilities(); renderViewer(); }
+  function renderAll(quiet) { renderName(); sync(quiet); setRoom(G.room); H.altar(G.S.altar || []); document.body.style.setProperty('--room', ROOMS[G.room].color); renderTop(); renderRooms(); renderMeter(); renderShop(); renderTab(); renderAbilities(); renderViewer(); book.refresh(); }
   // Nahaufnahme in der Krypta: Bonus und Aufwerten
   function renderViewer() {
     if (!viewing) return;
     const r = OBJECTS.find((o) => o.file === viewing.file), l = G.level(r), c = G.levelCost(r), lv = G.objLevel(r);
     const on = G.onAltar(r.file), q = SETS.find((s) => s.files.includes(r.file));
-    if (setHtml($('vBonus'), `<b>${stars(l)} · Level ${lv} / ${G.objCap(r)}</b><br>${shownBonus(r)}<br><small>Set: ${q.n} ${G.setCount(q)}/4</small><br><button class="pill ${on ? '' : 'gold'}" id="vAltar">${on ? 'Take off the altar' : 'Put on the altar'}</button>${lv < G.objCap(r) ? ` <button class="pill" id="vUp" ${G.S.bytes < c ? 'disabled' : ''}>Level up · ${c} incense</button>` : ''}`)) { bind('vAltar', () => { G.toggleAltar(r.file); snd(G.onAltar(r.file) ? 'bless' : 'drop'); renderAll(); }); bind('vUp', () => { if (G.levelUp(r)) { snd('buy'); renderAll(); } }); }
+    if (setHtml($('vBonus'), `<b>${stars(l)} · Level ${lv} / ${G.objCap(r)}</b><br>${shownBonus(r)}<br>${q ? `<small>Set: ${q.n} ${G.setCount(q)}/4</small><br>` : ""}<button class="pill ${on ? '' : 'gold'}" id="vAltar">${on ? 'Take off the altar' : 'Put on the altar'}</button>${lv < G.objCap(r) ? ` <button class="pill" id="vUp" ${G.S.bytes < c ? 'disabled' : ''}>Level up · ${c} incense</button>` : ''}`)) { bind('vAltar', () => { G.toggleAltar(r.file); snd(G.onAltar(r.file) ? 'bless' : 'drop'); renderAll(); }); bind('vUp', () => { if (G.levelUp(r)) { snd('buy'); renderAll(); } }); }
   }
 
   /* ---------- Start ---------- */
   const away = G.load(); G.checkProgress(); H.collection(); renderAll(true);
-  if (G.S.clicks === 0) modal('<h3>The package hums</h3><p>Twelve years after the accident at Morningstar-4 you return to the old church as its last keeper. Behind its doors something still sends signals.</p><p>The first keeper lets you into the Ossuary for free. Go in and tap the points that appear before their ring runs out, only that sends signals. Every fifth point is a big one. Hits in a row build a combo, tapping beside a point breaks it down, and golden points count 5 times. Spend them on machines and on yourself, the keeper, and unlock abilities. Bring enough signals to the keepers in the church and they unlock the other doors. And once a day the package in the church opens and gives you an object with a permanent bonus.</p>', [['Start', null, 'gold']]);
+  if (G.S.clicks === 0) modal('<h3>The package hums</h3><p>Twelve years after the accident at Morningstar-4 you return to the old church as its last keeper. Behind its doors something still sends signals.</p><p>Tap them awake, build machines and open every door. I will show you how.</p>', [['Start', null, 'gold']]);
   else if (away) modal(`<h3>While you were away</h3><p>The machines kept sending for ${Math.floor(away.away / 60)} minutes.</p><p class="big">+${G.fmt(away.g)} signals</p>`, [['Continue']]);
   if (G.converted && G.S.clicks) modal(`<h3>New rules</h3><p>The values work differently now. Your rooms, machines and objects are still here, objects kept their strength.</p><p>All your <b>${G.fmt(G.converted.relics)} relics</b> are back in your hands. Use them to discover artifacts, they stay through every reboot.</p><p>New under Upgrades: your own keeper level and four abilities.</p>`, [['Continue', null, 'gold']]);
   if (G.S.clicks) askDouble();
   addEventListener('pagehide', G.save); document.addEventListener('visibilitychange', () => { if (document.hidden) G.save(); }); setInterval(G.save, 15e3);
 
-  let uiT = 0, slow = 0, last = Date.now();
+  const coach = startTutorial({ busy: () => queue.length > 0 }); let uiT = 0, slow = 0, last = Date.now();
   return Object.assign(api, {
     askLeave, askHand, theEnd,
     say: (text) => { const p = H.center(); float(text, p.x, p.y - 60, 'gold'); },
     tapped, pointRules: () => (queue.length || tab ? null : G.pointRules()), askDouble, openDrop, takeHand, renderAll, modalOpen: () => queue.length > 0,
     door: () => snd('door'),
     view(item) { viewing = item; if (item) { drawn.delete($('vBonus')); renderViewer(); } },
-    closeMenu() { if (tab) setTab(null); },
+    book, closeMenu() { if (tab) setTab(null); }, openMenu: (t) => { snd('ui', 1); setTab(t); },
     /** läuft in jedem Bild; playing = man kann gerade klicken */
     frame(dt, playing) {
       const now = Date.now(), real = Math.max(0, (now - last) / 1000); last = now;                     // echte Zeit, denn im Hintergrund stehen die Bilder still
@@ -418,7 +428,8 @@ export function startGame(H) {
         if ((nextEvt -= dt) < 0) { chaos(); nextEvt = 110 + Math.random() * 90; }
       }
       if ((uiT += dt) < 0.1) return;
-      uiT = 0; renderTop(); renderMeter(); renderCombo(); renderAbilities(); renderFight(); renderTrial();
+      { const b = document.body, away = b.dataset.mode === 'idle' && ['doors', 'aisle'].includes(b.dataset.place) ? tab : tab === 'relics' ? !(b.dataset.mode === 'idle' && b.dataset.place === 'baba') : false; if (away) setTab(null); }      // Menüs, die zu einem Ort gehören, schließen beim Weggehen
+      uiT = 0; renderTop(); renderMeter(); renderCombo(); renderAbilities(); renderFight(); renderTrial(); coach.update();
       if (++slow % 5 === 0) { G.checkProgress(); renderRooms(); renderGate(); renderShop(); if (tab === 'up' || tab === 'relics' || tab === 'vows') renderTab(); }
     },
   });

@@ -31,13 +31,13 @@ function backdrop(scene, color) {
 function handScene(open) {
   const scene = new THREE.Scene(), b = backdrop(scene, '#ffcf5a'), uT = { value: 0 }, hand = makeEyeHand(irisMaterial(uT, { value: 0.003 }, { value: 0.3 }, 7)), root = new THREE.Group(); root.add(hand.arm); scene.add(root);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.05, 6, 40), shine('gold')); ring.position.set(0, 0.05, -0.6); scene.add(ring);
-  hand.arm.scale.setScalar(1.6); hand.arm.position.y = 0.15;
+  hand.arm.scale.setScalar(1.75); hand.arm.position.y = 0.22;
   return { scene, cam: [0, 0.2, 4.2], update(t) { uT.value = t; b.sky.material.uniforms.uT.value = t; b.rays.rotation.z = t * 0.12; b.kal.rotation.z = -t * 0.1; b.petals.rotation.z = t * 0.15; root.rotation.y = Math.sin(t * LOOK.speed) * LOOK.sway; root.position.y = Math.sin(t * 1.3) * 0.04; const o = open < 0.25 ? 0.1 + 0.12 * Math.max(0, Math.sin(t * 0.9)) : open; hand.curl(1 - o, (i) => Math.sin(t * 1.6 + i) * 0.05 * o); hand.look(t, 1 - smoothstep(o, 0.2, 0.5)); ring.rotation.z = t * 0.3; } };
 }
 /** Tor mit drei Siegeln. goals = Anteile 0 bis 1 der drei Bedingungen */
 function gateScene(goals) {
-  const scene = new THREE.Scene(), b = backdrop(scene, '#ff8ac8'), gate = buildOrchid({ frame: false }); scene.add(gate.group); gate.setGoals(goals);
-  gate.group.scale.setScalar(0.4); gate.group.position.y = -1.25;
+  const scene = new THREE.Scene(), b = backdrop(scene, '#ff8ac8'), gate = buildOrchid(); scene.add(gate.group); gate.setGoals(goals);
+  gate.group.scale.setScalar(0.4); gate.group.position.y = -1.12;
   return { scene, cam: [0, 0.15, 3.9], update(t) { b.sky.material.uniforms.uT.value = t; b.rays.rotation.z = -t * 0.1; b.kal.rotation.z = t * 0.1; b.petals.rotation.z = -t * 0.15; gate.group.rotation.y = Math.sin(t * LOOK.speed) * LOOK.sway * 0.6; gate.update(t); } };
 }
 /** Ein Boss: Raum r, Gestalt v. known = schon besiegt, sonst nur ein schwarzer Umriss */

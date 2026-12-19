@@ -30,8 +30,7 @@ body:not(.play) :is(#hud,#shopPanel,#drawer,#side,#meter){opacity:0;visibility:h
 #shopPanel h2{padding:10px 12px 6px}#shopPanel h2 canvas{margin:0}#askName{margin-bottom:8px}
 #blende canvas{margin-inline:auto}
 /* Gang durch die Kirche */
-body:not([data-mode=idle]) :is(#naveBack,#naveOn,#naveHome){display:none}body[data-nave="0"] #naveHome,body[data-mode=idle]:not([data-nave="0"]) :is(#openBtn,#collBtn){display:none}
-body[data-nave="0"] #naveOn{animation:nudge 1.6s infinite}@keyframes nudge{0%,60%,100%{translate:0 0}75%{translate:0 -6px}}
+body[data-mode=idle]:not([data-nave="0"]) :is(#openBtn,#collBtn){display:none}
 body[data-mode=idle]:not([data-nave="0"]) #logo{opacity:.0;transition:opacity .3s}
 #peekBtn,#homeBtn{align-self:flex-start;pointer-events:auto}body:not(.play) #peekBtn{visibility:hidden}
 #side{position:fixed;left:var(--in);bottom:calc(max(var(--in),env(safe-area-inset-bottom)) + 50px);z-index:4;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
@@ -209,7 +208,7 @@ body[data-mode=loading] #toast{opacity:0!important}
 body:is([data-mode=room],[data-mode=crypt]) #side{bottom:calc(max(var(--in),env(safe-area-inset-bottom)) + 56px)}
 body.rage::before{content:'';position:fixed;inset:0;z-index:2;pointer-events:none;box-shadow:inset 0 0 120px rgba(255,30,20,.6);animation:sir 1.1s infinite}body.rage #trialBar i{box-shadow:0 0 18px #ff2a1a;border-color:#ffb0a0}
 /* Handy quer: Altar-Schild neben die Hand. Schmaler Rechner-Bildschirm im Raum: Knöpfe enger, sonst passen nicht alle */
-@media (max-height:560px) and (min-width:561px){#handSign{left:78%;bottom:calc(var(--in) + 74px)}#handSign #handName{zoom:.8}}
+@media (max-height:560px) and (min-width:561px){#gateSign{left:82%;bottom:calc(var(--in) + 74px)}#gateSign #gateName{zoom:.75}}
 /* ==== Menüs: Tafeln wie aus einem Reliquiar. Eingezogene Ecken, feine Doppellinie, Stein mit Schimmer. --l = Linie, --f = Grund, --c = Größe der Ecken ==== */
 #tabbody,#modal .box,#shopPanel,#counter,#toast,.item,.card,.reboot,.vow,.sets span{--c:9px;--l:#8d86c0;--f:linear-gradient(160deg,rgba(58,44,104,.95),rgba(22,16,48,.96) 60%);border:0;border-radius:0;box-shadow:none;
   background:radial-gradient(circle at 0 0,transparent calc(var(--c) - .5px),var(--l) var(--c) calc(var(--c) + 1.2px),transparent calc(var(--c) + 1.8px)) 0 0/calc(var(--c) + 3px) calc(var(--c) + 3px) no-repeat,radial-gradient(circle at 100% 0,transparent calc(var(--c) - .5px),var(--l) var(--c) calc(var(--c) + 1.2px),transparent calc(var(--c) + 1.8px)) 100% 0/calc(var(--c) + 3px) calc(var(--c) + 3px) no-repeat,radial-gradient(circle at 0 100%,transparent calc(var(--c) - .5px),var(--l) var(--c) calc(var(--c) + 1.2px),transparent calc(var(--c) + 1.8px)) 0 100%/calc(var(--c) + 3px) calc(var(--c) + 3px) no-repeat,radial-gradient(circle at 100% 100%,transparent calc(var(--c) - .5px),var(--l) var(--c) calc(var(--c) + 1.2px),transparent calc(var(--c) + 1.8px)) 100% 100%/calc(var(--c) + 3px) calc(var(--c) + 3px) no-repeat,linear-gradient(var(--l),var(--l)) 50% 0/calc(100% - 2*var(--c)) 1.4px no-repeat,linear-gradient(var(--l),var(--l)) 50% 100%/calc(100% - 2*var(--c)) 1.4px no-repeat,linear-gradient(var(--l),var(--l)) 0 50%/1.4px calc(100% - 2*var(--c)) no-repeat,linear-gradient(var(--l),var(--l)) 100% 50%/1.4px calc(100% - 2*var(--c)) no-repeat,var(--f);
@@ -317,10 +316,8 @@ body:is([data-ort="3"],[data-ort="6"]) .buyAmt button{border:0;clip-path:polygon
 #modal .box{scrollbar-width:thin;scrollbar-color:#5c6c7a transparent}
 @media (max-height:560px){#modal .box:is(.handbox,.gatebox){max-height:92vh;line-height:1.4}#modal .box:is(.handbox,.gatebox) .speech{display:none}#modal .box:is(.handbox,.gatebox) h3{margin-bottom:3px}#modal .box:is(.handbox,.gatebox) h3 canvas{zoom:.78}#modal .box:is(.handbox,.gatebox) p{margin-bottom:4px}.gabe{margin:0 0 3px!important}.gabe b{font-size:1.5rem}.tausch{margin:3px 0 0;font-size:.8rem;line-height:1.3}.tausch p{padding:5px 8px}#modal .box:is(.handbox,.gatebox) .row{margin-top:8px;gap:7px}#modal .pill.wahl{padding:28px 8px 6px;font-size:1rem}#modal .pill.wahl svg{top:5px;width:21px;height:21px;margin-left:-11px}#modal .box:is(.handbox,.gatebox) .pill:not(.wahl){min-height:34px;padding:5px 16px}.medals{margin:5px 0 0}.medal{font-size:.78rem;gap:2px}.medal i{width:46px;height:46px}}
 @media (max-height:560px) and (max-width:560px){.emblem{width:104px;margin-bottom:2px}#modal .box:is(.handbox,.gatebox){padding:14px 18px}}
-/* Versiegelte Tür: Wachssiegel statt Namen, darunter, wann sie aufgeht */
-.door.unknown b{width:74px;height:74px}.door.unknown .seal{display:block;width:100%;height:100%;filter:drop-shadow(0 4px 6px rgba(0,0,0,.7));animation:siegel 5s ease-in-out infinite}.door.unknown span{font-style:italic;color:#c9cfe6;border-top-color:color-mix(in srgb,var(--r) 45%,#2a2440)}
-@keyframes siegel{0%,100%{transform:rotate(-4deg) scale(1)}50%{transform:rotate(4deg) scale(1.04)}}
-@media (min-width:901px){.door.unknown b{width:104px;height:104px}}
+/* Tür, die noch nicht dran ist: Name wie sonst, darunter, wann sie aufgeht */
+.door.unknown span{font-style:italic;color:#c9cfe6;border-top-color:color-mix(in srgb,var(--r) 45%,#2a2440)}
 #trialMiss{display:flex;gap:4px}#trialMiss i{width:14px;height:14px;border-radius:50%;border:2px solid #fff;background:radial-gradient(circle,#2a0c14 40%,#12060c);box-shadow:0 0 6px rgba(0,0,0,.6)}#trialMiss i.hit{border-color:#ffb0a0;background:radial-gradient(circle,#ffd0c0 0 20%,#ff2a1a 45%,#7a0a0a);box-shadow:0 0 10px #ff2a1a}
 /* Bell Foundry: Kupfer mit Hammerschlag. Drowned Baptistry: Wellen */
 body[data-ort="10"] #tabs button{--form:50% 50% 0 0/20px 20px 0 0;--zeichen:0 0 50% 50%;--muster:radial-gradient(circle at 30% 40%,rgba(255,200,140,.22) 0 2px,transparent 3px) 0 0/11px 9px,linear-gradient(180deg,rgba(255,140,60,.25),transparent 60%)}
@@ -346,7 +343,6 @@ body[data-ort="11"]{--rc:16px;--rf:16px;--rm:repeating-radial-gradient(120% 60% 
 #cup div{min-width:0}#cup small,#cup b,#cup span{display:block}#cup small{font:700 .64rem Cinzel,serif;letter-spacing:.13em;text-transform:uppercase;color:#6a3800}#cup b{font:800 1.05rem/1.2 Cinzel,serif}#cup span{font-size:.82rem;line-height:1.25}
 @media (prefers-reduced-motion:reduce){#cup,#cup.on{transition:none}#cup.on::after{animation:none}}
 /* ==== Galerie der Bosse ==== */
-#bossBtn{align-self:flex-start;pointer-events:auto}body.fight #bossBtn{visibility:hidden}
 #modal .box.bossbox{--t:#ffcf6a;text-align:center}#modal .bossbox>h3{display:flex;justify-content:center;margin-inline:auto}#modal .bossbox .frame3d{width:min(136px,34vw)}#modal .bossbox .speech{min-height:2.7em;margin:4px 0 8px}
 .bosses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;max-height:38vh;overflow-y:auto;padding:3px;margin-bottom:10px;overscroll-behavior:contain}
 .bosses h5{grid-column:1/-1;margin:5px 0 0;font:700 .8rem Cinzel,serif;letter-spacing:.06em;text-align:left;color:var(--r)}
@@ -354,3 +350,67 @@ body[data-ort="11"]{--rc:16px;--rf:16px;--rm:repeating-radial-gradient(120% 60% 
 .boss i{display:block;width:min(54px,100%);aspect-ratio:1;border-radius:7px;overflow:hidden;background:#0a0818}.boss canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
 .boss b{font-size:.78rem;line-height:1.15;font-weight:400;overflow-wrap:anywhere}.boss small{font-size:.74rem;color:#b8b2d8}.boss.won{border-color:var(--r)}.boss.won small{color:#ffd970}.boss.next{border-style:dashed;border-color:#ffd970}.boss.next small{color:#ffd970}.boss.on{box-shadow:0 0 0 2px #fff}
 @media (max-height:560px) and (min-width:561px){#modal .box.bossbox{position:relative;padding-left:190px}#modal .bossbox .frame3d{position:absolute;left:24px;top:44px;width:140px;margin:0}.bosses{max-height:none}#modal .bossbox .speech{min-height:0}}
+/* ==== Tutorial: Sprechblase und Markierung ==== */
+#coach{--l:#ffd970;position:fixed;left:0;top:0;z-index:11;width:min(320px,calc(100vw - 28px));padding:12px 14px 10px;color:#fff;font-family:var(--info);background:repeating-linear-gradient(0deg,rgba(255,255,255,.04) 0 1px,transparent 1px 3px),linear-gradient(165deg,#2a3a8af7,#0d1240f7);border:2px solid var(--l);border-radius:12px;box-shadow:0 0 0 2px #060818,0 6px 24px rgba(0,0,10,.6);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s}
+#coach.on{opacity:1;visibility:visible}#coach p{margin:0 0 8px;font-size:1rem;line-height:1.35}#coach div{display:flex;align-items:center;gap:8px}#coachNum{flex:1;font-size:.85rem;color:#c8d0ff}
+#coach button{min-height:36px;padding:5px 13px;font:400 .95rem var(--info);border-radius:8px;border:1.5px solid #6a78c8;background:none;color:#dfe4ff;cursor:pointer;touch-action:manipulation}#coach.on button{pointer-events:auto}#coach button[hidden]{display:none}#coach #coachNext{color:#2a1400;border-color:#5a3000;background:linear-gradient(#fff4c0,#f0bc4a)}
+#coach[data-side=up]::after,#coach[data-side=down]::after{content:'';position:absolute;left:var(--x);width:14px;height:14px;margin-left:-7px;rotate:45deg;background:#141a52;border:2px solid var(--l)}#coach[data-side=up]::after{bottom:-9px;border-width:0 2px 2px 0}#coach[data-side=down]::after{top:-9px;border-width:2px 0 0 2px}
+[data-coach]{outline:3px solid #ffd970!important;outline-offset:4px;animation:coachHere 1.1s infinite alternate}@keyframes coachHere{to{outline-color:#fff;outline-offset:8px}}
+@media (prefers-reduced-motion:reduce){[data-coach]{animation:none}}
+/* ==== Aufgeräumte Kirche: was wo zu sehen ist ==== */
+/* Neustart bei Baba und der Flug in einen Raum: alles weg */
+#top,#bottom,#hud,#drawer,#side,#doors,.sign,#coach{transition:opacity .3s,visibility .3s}
+body:is(.rite,.entering) :is(#top,#bottom,#hud,#drawer,#side,#doors,.sign,#coach,#shopPanel,#meter,#combo,#toast){opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+/* Bei den Türen: nur Namen und Wächter, dazu die Pfeile und der Zähler */
+body[data-mode=idle]:is([data-place=doors],[data-place=aisle]) :is(#drawer,#hud .pill,#side){display:none!important}
+/* Knöpfe je Ort: Play und Päckchen vorn, Relics bei Baba, Objects am Pult im Keller */
+#playBtn{--a:#dcf58a;--b:#8fbf1c;--c:#33560a}body:not([data-mode=idle].play[data-place=package]) #playBtn,body:not([data-mode=idle].play[data-place=baba]) #relicBtn,body:not(.atDesk) #objBtn{display:none}
+body.play #playBtn{height:60px;width:min(300px,74vw)}body.play #playBtn .txt{font-size:1.4rem}
+body[data-mode=idle].play #openBtn:not(.wait){--a:#ffd9a0;--b:#f0701e;--c:#7a1c10;height:50px;width:min(250px,64vw)}body[data-mode=idle].play #openBtn:not(.wait) .knob{width:36px;height:36px}body[data-mode=idle].play #openBtn:not(.wait) .txt{font-size:1.02rem;padding-left:48px}
+body[data-mode=idle].play #openBtn.wait{height:50px;width:min(250px,64vw)}
+.strip{position:relative}.strip i{position:absolute;right:-7px;top:-9px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;font:700 14px/22px var(--info);text-align:center;color:#3a1400;background:linear-gradient(#fff4b0,#f0a020);text-shadow:none}.strip i:empty{display:none}
+#relicBtn,#objBtn{font-size:1.2rem;padding:8px 20px 9px}
+#tabClose{float:right;position:sticky;top:0;z-index:2}
+/* Zähler oben links, klein */
+#hud{width:auto!important;right:auto!important}
+#hud #counter,body[data-mode=room] #hud #counter{align-self:flex-start;width:max-content;max-width:calc(100vw - 2*var(--in));grid-template-columns:auto auto;grid-template-rows:auto auto;column-gap:9px;padding:5px 12px 6px 6px}
+#hud #dial,body[data-mode=room] #hud #dial{grid-row:1/3;width:44px;height:44px}#hud #dial b,body[data-mode=room] #hud #dial b{font-size:.95rem}#hud #dial small,body[data-mode=room] #hud #dial small{font-size:.58rem}
+#hud #purse{display:flex;align-items:baseline;gap:9px}#hud #sig,body[data-mode=room] #hud #sig{font-size:1.3rem}#hud #counter p,body[data-mode=room] #hud #counter p{font-size:.78rem;margin:0}#hud #sps{font-size:.84rem}
+#hud #minor,body[data-mode=room] #hud #minor{flex-direction:row;justify-content:flex-start;gap:12px;margin:2px 0 0;padding-top:2px;border-top:1px solid color-mix(in srgb,var(--glow) 35%,transparent);font-size:.75rem}#hud #minor b{font-size:.8rem}#hud #minor svg{width:12px;height:12px}
+/* Text zum Neustart */
+#ritus{position:fixed;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(max(34px,env(safe-area-inset-top)) + 10px) 20px calc(max(34px,env(safe-area-inset-bottom)) + 26px);opacity:0;pointer-events:none;transition:opacity .5s}#ritus.on{opacity:1}
+#riteText{margin:0;padding:8px 20px 10px;font-family:var(--info);font-size:1.25rem;text-align:center;color:#fff4d0;background:radial-gradient(closest-side,rgba(6,4,20,.88),rgba(6,4,20,.6) 70%,transparent)}#riteText.big{font:800 2rem Cinzel,serif;color:#ffd970}
+@media (max-height:560px) and (min-width:561px){body[data-mode=idle].play #playBtn{width:150px;height:48px}body[data-mode=idle].play #playBtn .txt{font-size:1.1rem}body[data-mode=idle].play :is(#openBtn:not(.wait),#openBtn.wait){width:158px;height:48px}body[data-mode=idle][data-place=package] #drawer{right:calc(66% + 8px)}#riteName canvas{zoom:.7}}
+.door.unknown span{max-width:min(138px,38vw);text-align:center;text-wrap:balance;line-height:1.2}
+/* Handy quer: Play und Päckchen nebeneinander über der Reihe mit den Pfeilen */
+@media (max-height:560px) and (min-width:561px){body[data-mode=idle].play[data-place=package] #bottom{flex-wrap:wrap;justify-content:flex-end;width:392px;gap:8px}body[data-mode=idle].play[data-place=package] #drawer{right:calc(var(--in) + 404px)}
+body[data-mode=idle].play[data-place=package] #playBtn{width:170px}body[data-mode=idle].play[data-place=package] :is(#openBtn:not(.wait),#openBtn.wait){width:196px}body[data-mode=idle].play #openBtn:not(.wait) .knob{display:none}body[data-mode=idle].play #openBtn:not(.wait) .txt{padding:0}}
+@media (min-width:901px) and (min-height:561px){#hud #counter{zoom:1.2}}
+/* ==== Gehen mit Wischen: kurzer Hinweis statt Pfeilen ==== */
+#walkHint{position:fixed;left:50%;bottom:calc(max(var(--in),env(safe-area-inset-bottom)) + 66px);z-index:3;width:max-content;max-width:86vw;padding:6px 15px 7px;transform:translateX(-50%);font-family:var(--info);font-size:.95rem;line-height:1.3;text-align:center;text-wrap:balance;color:#f4f0ff;background:rgba(8,6,24,.82);border-radius:16px;opacity:0;pointer-events:none;transition:opacity .5s}#walkHint.on{opacity:1}
+body[data-mode=idle]:is([data-place=doors],[data-place=aisle]) #walkHint{bottom:calc(max(var(--in),env(safe-area-inset-bottom)) + 16px)}body[data-mode=idle][data-place=baba] #walkHint,body.atDesk #walkHint{bottom:calc(max(var(--in),env(safe-area-inset-bottom)) + 128px)}body[data-mode=idle][data-place=package] #walkHint{bottom:calc(max(var(--in),env(safe-area-inset-bottom)) + 262px)}
+body:is(.rite,.entering,.reading,.drawer) #walkHint{opacity:0}
+@media (max-height:560px) and (min-width:561px){#walkHint,body[data-mode=idle][data-place] #walkHint,body.atDesk #walkHint{bottom:calc(max(var(--in),env(safe-area-inset-bottom)) + 58px)}body[data-mode=idle]:is([data-place=doors],[data-place=aisle]) #walkHint{bottom:calc(var(--in) + 6px)}body[data-mode=idle][data-place=package] #walkHint{display:none}}
+/* ==== Buch in der Krypta ==== */
+body.reading :is(#hud,#drawer,#crypt,#tags,#side,#coach){opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+#book{--ink:#3a2010;position:fixed;inset:0;z-index:8;display:grid;place-items:center;font-family:var(--info);color:var(--ink);opacity:0;visibility:hidden;transform:scale(.86) translateY(3vh);transition:opacity .35s,transform .45s cubic-bezier(.2,.9,.3,1),visibility .35s;touch-action:pan-y}#book.on{opacity:1;visibility:visible;transform:none}
+#book .paper{position:relative;display:flex;width:min(440px,calc(100vw - 2*var(--in) - 10px));height:min(660px,calc(100dvh - 2*var(--in) - 76px));perspective:1700px;border-radius:5px 12px 12px 5px;box-shadow:0 0 0 7px #4a1c2c,0 0 0 9px #d8a848,0 18px 50px rgba(0,0,0,.65)}#book.spread .paper{width:min(900px,calc(100vw - 2*var(--in) - 30px));border-radius:12px}
+#book :is(.leaf,.flip){flex:1;min-width:0;position:relative;overflow:hidden;padding:18px 18px 34px 26px;background:repeating-linear-gradient(0deg,rgba(90,50,20,.05) 0 1px,transparent 1px 4px),linear-gradient(90deg,rgba(80,40,10,.42),transparent 9%),radial-gradient(120% 90% at 60% 40%,#fff6dc,#ecd6a4 80%,#cfae74)}#book .leaf.l{display:none;padding:18px 26px 34px 18px;background:repeating-linear-gradient(0deg,rgba(90,50,20,.05) 0 1px,transparent 1px 4px),linear-gradient(270deg,rgba(80,40,10,.42),transparent 9%),radial-gradient(120% 90% at 40% 40%,#fff6dc,#ecd6a4 80%,#cfae74);border-radius:12px 0 0 12px}#book.spread .leaf.l{display:block}#book .leaf.r{border-radius:5px 12px 12px 5px}
+#book .inhalt{height:100%;overflow-y:auto;overscroll-behavior:contain}#book :is(.leaf,.flip)>small{position:absolute;left:0;right:0;bottom:9px;text-align:center;font-size:.85rem;color:#7a5228}
+#book .flip{position:absolute;inset:0;display:none;backface-visibility:hidden;transform-origin:0 50%;pointer-events:none}#book.spread .flip{left:50%}#book .flip.vor{display:block;animation:blattVor .52s ease-in forwards}#book .flip.zurueck{display:block;animation:blattVor .52s ease-out reverse forwards}#book.spread .flip.links{display:block;left:0;right:50%;transform-origin:100% 50%;animation:blattLinks .52s ease-in forwards}
+@keyframes blattVor{to{transform:rotateY(-112deg);filter:brightness(.6)}}@keyframes blattLinks{to{transform:rotateY(112deg);filter:brightness(.6)}}
+#book h5{margin:0 0 10px;font:800 1.55rem/1.1 Cinzel,serif;text-align:center;color:#7a1830}#book p{margin:0 0 12px;font-size:1.08rem;line-height:1.45}#book .dim{color:#70502c}
+#book :is(.card,.twins,.sets span){display:block;margin:0 0 9px;padding:8px 4px 9px;color:var(--ink);background:none;border:0;border-bottom:1.5px solid rgba(120,70,30,.4);border-radius:0;box-shadow:none;font-size:.95rem;line-height:1.35}#book :is(.card,.twins,.sets span)::before,#book :is(.card,.twins,.sets span)::after{display:none}#book .card b,#book .sets b{display:block;font-size:1.12rem;color:color-mix(in srgb,var(--r,#7a1830) 45%,#3a1408)}#book .card.none{opacity:.62}
+#book .card.obj>button:first-child{display:block;width:100%;padding:0;text-align:left;font:inherit;color:inherit;background:none;border:0;cursor:pointer}#book .stars{margin-right:8px;color:#a8620c}#book .onAltar{margin-left:8px;color:#1a6a5a}#book .sets{display:block}#book .sets span{color:var(--ink)}
+#book .pill{margin-top:6px;min-height:36px;padding:6px 13px;font-size:.92rem;color:#3a1408;background:linear-gradient(#fff3cf,#e2c07c);border:1.5px solid #8a5a24;border-radius:8px;box-shadow:none;text-shadow:none}#book .pill.gold{color:#fff6dc;background:linear-gradient(#b8304c,#7a1430);border-color:#4a0c1c}#book .pill:disabled{opacity:.6}#book .pill::before,#book .pill::after{display:none}
+#bookClose{position:absolute;z-index:3;right:calc(var(--in) + 12px);top:calc(max(var(--in),env(safe-area-inset-top)) + 2px);min-height:40px;padding:6px 18px 12px;font:700 1rem Cinzel,serif;color:#fff0d0;background:#8a1c34;border:0;clip-path:polygon(0 0,100% 0,100% 100%,50% 82%,0 100%);cursor:pointer}
+#book :is(#bookPrev,#bookNext){position:absolute;z-index:2;bottom:0;width:58px;height:52px;border:0;background:none;cursor:pointer}#bookNext{right:0;border-radius:0 0 12px 0;background:linear-gradient(315deg,#b98f54 0 26%,#f8e7bd 27% 47%,transparent 48%)!important}#bookPrev{left:0;background:linear-gradient(45deg,#b98f54 0 26%,#f8e7bd 27% 47%,transparent 48%)!important}#book :is(#bookPrev,#bookNext):disabled{display:none}
+@media (max-height:560px) and (min-width:561px){body[data-mode=idle][data-place=doors] #walkHint{bottom:auto;top:calc(var(--in) + 8px)}}
+
+/* Vorrat an Päckchen: zweite, kleine Zeile im Knopf */
+#openBtn .txt small{display:block;font-size:.84rem;line-height:1.05;letter-spacing:.02em;font-weight:800;text-transform:none;font-variant-numeric:tabular-nums}body[data-mode=idle].play #openBtn:not(.wait) .txt{line-height:1.12}
+/* Wartezeit: Text über dem Balken, nichts wird abgeschnitten */
+body[data-mode=idle].play #openBtn.wait{height:58px;padding:7px 12px}body[data-mode=idle].play #openBtn.wait .txt{font-size:1rem;line-height:1.2;overflow:visible}body[data-mode=idle].play #openBtn.wait time{font-size:1.1rem;line-height:1.2}
+@media (max-height:560px){body[data-mode=idle].play #openBtn.wait{height:54px;padding:5px 12px}}
+/* Im Raum am Handy steht die Meldung ganz oben, nicht mitten auf den Punkten */
+@media (max-width:900px){body[data-mode=room] #toast{top:calc(max(var(--in),env(safe-area-inset-top)) + 2px)}}

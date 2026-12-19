@@ -98,6 +98,10 @@ export function buildCrypt({ glassTex, wallTex, floorTex }, items, rarities, env
   { const g = bboxUV(new THREE.ShapeGeometry(roundPath(ROSE.r, ROSE.y))), uv = g.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.04 + uv.getX(i) * 0.92, 0.244 + uv.getY(i) * 0.46);
     add(at(g, 0, YC, Z1 - 0.25), glassMaterial(fx, glassTex.main, 1.2, 1)); }
+  // Pult mit offenem Buch ganz hinten: hier verwaltet man die Objekte
+  const DESK = Z1 + 1.35; steels.push(at(new THREE.CylinderGeometry(0.5, 0.62, 0.14, 8), 0, YC + 0.07, DESK), at(new THREE.CylinderGeometry(0.13, 0.22, 0.95, 8), 0, YC + 0.6, DESK), at(new THREE.SphereGeometry(0.19, 14, 10), 0, YC + 0.62, DESK)); oils.push(at(new THREE.BoxGeometry(1.25, 0.07, 0.8).rotateX(0.5), 0, YC + 1.14, DESK));
+  [-1, 1].forEach((s) => { const page = new THREE.BoxGeometry(0.52, 0.05, 0.62, 6, 1, 1), p = page.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + 0.07 * Math.sin((0.5 - s * p.getX(i) / 0.52) * Math.PI * 0.8)); page.computeVertexNormals(); pearls.push(at(page.translate(s * 0.27, 0, 0).rotateX(0.5), 0, YC + 1.2, DESK + 0.02)); });
+  const deskGlow = glowPoints(scene, [v3(0, YC + 1.5, DESK + 0.2)], '#ffe0a0', 2.6, 0.3), desk = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.9, 1.3), new THREE.MeshBasicMaterial()); desk.visible = false; desk.position.set(0, YC + 0.95, DESK); scene.add(desk);
   const gem = jewel(0.46); gem.position.set(0, YC + ROSE.y, Z1 + 0.5); scene.add(gem);
   steels.push(at(new THREE.CapsuleGeometry(0.36, 2.2, 8, 20).rotateZ(Math.PI / 2), 0, YC + 0.55, Z1 + 0.6));
 
@@ -198,7 +202,7 @@ export function buildCrypt({ glassTex, wallTex, floorTex }, items, rarities, env
         #include <colorspace_fragment>
       }`,
   });
-  let turn = 0;
+  let turn = 0, climb = null, climbKey = '';
   function fill(slot, has, model) {
     slot.has = has; slot.pivot.clear();
     const obj = model.clone(true), ghost = has ? null : ghostMat(rarities[slot.item.rarity].color);
@@ -212,7 +216,7 @@ export function buildCrypt({ glassTex, wallTex, floorTex }, items, rarities, env
   const viewFov = (aspect) => (aspect < 1 ? 50 + (1 - aspect) * 46 : 50);
   const q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), m4 = new THREE.Matrix4();
   return {
-    scene, slots, pairs, fill,
+    scene, slots, pairs, fill, desk,
     // Spiegelbilder zeichnen, abwechselnd links und rechts; in der Nahaufnahme nur die Seite des Objekts
     reflect(renderer, camera, active, both) {
       turn = active ? (active.side > 0 ? 1 : 0) : 1 - turn;
@@ -221,7 +225,17 @@ export function buildCrypt({ glassTex, wallTex, floorTex }, items, rarities, env
     // Blick in den Gang; s = Nummer des Objektpaars (0 = am Eingang)
     pose(s, aspect) {
       const fov = viewFov(aspect), half = Math.tan(THREE.MathUtils.degToRad(fov / 2)) * aspect;
-      return { pos: v3(0, YC + EYE, pairZ(s) + clamp(SLOT_X / (half * 0.6), 4.2, 8)), quat: q.setFromEuler(e.set(-0.03, 0, 0)).clone(), fov };
+      return { pos: v3(0, YC + EYE, pairZ(s) + clamp(SLOT_X / (half * 0.6), 4.2, 8)), quat: q.setFromEuler(e.set(-0.03, 0, 0, 'YXZ')).clone(), fov };
+    },
+    /* Treppe als Teil des Ganges: s von 0 (Fuß der Treppe) bis -STAIRS (oben in der Kirche). turn = 0 Blick nach hinten in die Krypta, 1 umgedreht */
+    STAIRS: 5,
+    walk(s, aspect, turn, yaw, t) {
+      const base = this.pose(Math.max(0, s), aspect), pos = base.pos; if (s < 0) { const key = aspect.toFixed(3); if (key !== climbKey) { climbKey = key; climb = this.path(this.pose(0, aspect).pos); } const u = clamp(1 + s / this.STAIRS, 0, 1); climb.getPointAt(u, pos); pos.y += Math.sin(u * 46) * 0.035 * smoothstep(u, 0.12, 0.3) * (1 - smoothstep(u, 0.75, 0.95)); pos.x += Math.sin(t * 0.25) * 0.1 * smoothstep(pos.z, 3, 5.2); }
+      return { pos, quat: q.setFromEuler(e.set(lerp(this.pitchAt(pos.z), this.climbAt(pos.z), turn), yaw, 0, 'YXZ')).clone(), fov: s < 0 ? this.fovAt(pos.z, aspect) : base.fov };
+    },
+    /** Über das offene Buch gebeugt */
+    reading(aspect) {
+      const fov = 45, half = Math.tan(THREE.MathUtils.degToRad(fov / 2)), d = clamp(0.66 / (half * aspect), 1, 1.75), c = v3(0, YC + 1.24, DESK), pos = c.clone().add(v3(0, Math.cos(0.5) * d, Math.sin(0.5) * d)); m4.lookAt(pos, c, UP); return { pos, quat: new THREE.Quaternion().setFromRotationMatrix(m4), fov };
     },
     // Nahaufnahme eines Objekts
     closeup(slot, aspect) {
@@ -248,7 +262,7 @@ export function buildCrypt({ glassTex, wallTex, floorTex }, items, rarities, env
       });
       under.forEach((l, i) => { const slot = slots.find((o) => o.pair === near && o.side === (i ? 1 : -1)); if (!slot) { l.intensity = 0; return; } l.position.z = slot.z; l.color.copy(slot.color); l.intensity = lerp(l.intensity, slot.has ? l.userData.base : 0, f); });
       ahead.position.z = lerp(ahead.position.z, pairZ(s) - BAY * 1.2, f);
-      gem.rotation.y = Math.sin(t * 0.5) * 0.3; gem.userData.look(t); gem.userData.lace.rotation.z = t * 0.07;
+      deskGlow.material.opacity = 0.26 + 0.1 * Math.sin(t * 1.8); gem.rotation.y = Math.sin(t * 0.5) * 0.3; gem.userData.look(t); gem.userData.lace.rotation.z = t * 0.07;
       slots.forEach((o, i) => {
         o.k.value = lerp(o.k.value, o.has ? (active === o ? 0.6 : 0.5) : 0.1, f);
         o.ring.material.opacity = o.has ? 1 : 0.35;

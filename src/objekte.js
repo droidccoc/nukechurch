@@ -3,6 +3,7 @@
 
 /* ============ HIER PFLEGST DU DEINE OBJEKTE ============ */
 // rarity: 'common' | 'rare' | 'epic' | 'legendary'
+// tilt (freiwillig) = Neigung nach vorn im Bogenmaß, damit man zum Beispiel den Ring von SATURN sieht
 // Reihenfolge = Reihenfolge im Keller, immer zwei stehen sich gegenüber
 export const ITEMS = [
   { name: 'DOMEHEAD', file: 'objekt01.glb', rarity: 'common' },
@@ -15,6 +16,10 @@ export const ITEMS = [
   { name: 'WASTER', file: 'waster.glb', rarity: 'common' },
   { name: 'HEINZER', file: 'heinzer.glb', rarity: 'common' },
   { name: 'SKYDISC', file: 'skydisc.glb', rarity: 'common' },
+  { name: 'LOTTO', file: 'lotto.glb', rarity: 'common' },
+  { name: 'ORB OF FES', file: 'orb-of-fes.glb', rarity: 'common' },
+  { name: 'SATURN', file: 'saturn.glb', rarity: 'common', tilt: 0.42 },
+  { name: 'SKYORB', file: 'skyorb.glb', rarity: 'common' },
   { name: 'SHROOMWITCH', file: 'objekt05.glb', rarity: 'rare' },
   { name: 'STICKERBOMB', file: 'objekt06.glb', rarity: 'rare' },
   { name: 'PRISM EYE', file: 'objekt07.glb', rarity: 'rare' },
@@ -23,10 +28,14 @@ export const ITEMS = [
   { name: 'DOXXER', file: 'doxxer.glb', rarity: 'rare' },
   { name: 'SPIRAL OF DEATH', file: 'spiral-of-death.glb', rarity: 'rare' },
   { name: 'NEOGEO', file: 'neogeo.glb', rarity: 'rare' },
+  { name: 'IFLY', file: 'ifly.glb', rarity: 'rare' },
+  { name: 'HORSEPLAY', file: 'horseplay.glb', rarity: 'rare' },
   { name: 'PORK PYRAMID', file: 'objekt08.glb', rarity: 'epic' },
   { name: 'WIRED SAINT', file: 'objekt09.glb', rarity: 'epic' },
   { name: 'DATASWORLD', file: 'datasworld.glb', rarity: 'epic' },
   { name: 'SWAG DOGGER', file: 'swag-dogger.glb', rarity: 'epic' },
+  { name: 'FASTCAR', file: 'fastcar.glb', rarity: 'epic' },
+  { name: 'MOOHER', file: 'mooher.glb', rarity: 'epic' },
   { name: 'HALO ENGINE', file: 'objekt10.glb', rarity: 'legendary' },
   { name: 'ZYRIOUS', file: 'zyrious.glb', rarity: 'legendary' },
 ];
@@ -36,5 +45,7 @@ export const RARITIES = {
   epic:      { label: 'Epic',      color: '#e571c4', dark: '#5b2a9e', weight: 10 },
   legendary: { label: 'Legendary', color: '#ffcf24', dark: '#a87412', weight: 5 },
 };
-export const COOLDOWN_MS = 24 * 60 * 60 * 1000;
+// Wartezeit vor jedem Päckchen in Minuten: das erste 5 min nach dem Start, das nächste 10 min später und so weiter. Der letzte Wert gilt für alle weiteren
+// stack = so viele können bereitliegen, dann steht die Uhr, bis man eins öffnet
+export const PACKAGES = { minutes: [5, 10, 30, 60, 3 * 60, 6 * 60, 24 * 60], stack: 2 };
 /* ======================================================== */

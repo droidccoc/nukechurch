@@ -81,10 +81,16 @@ export function buildPoints() {
     q.instanceMatrix.setUsage(THREE.DynamicDrawUsage); q.setColorAt(0, white); group.add(q); }); sets.set(r, { s, leafs, cores, glow: new THREE.Color(s.glow), tint: new THREE.Color(s.tint || '#ffffff') }); } return sets.get(r); };
   let list = [], made = 0, gold = false, clean = true, wait = 0.3, kind = 2, done = 0, lastHit = -9, now = 0, spot = v3(0, 0, 0);
 
+  /* Freie Plätze: view = { camera, w, h, rects }. rects sind Buttons und Anzeigen in Bildpunkten, [links, oben, rechts, unten, bleibt], keine Punkte dahinter */
+  let view = null, look = 0;
+  const covered = (x, y, big, room, wander = 0, all = true) => {
+    if (!view?.rects.length) return 0; const { camera, w, h } = view, size = (big ? FEEL.big : FEEL.small) * 1.5 + wander; camera.updateMatrixWorld(); tmp.set(x, room.at.y + y, room.at.z + 1.3).project(camera); const a = (tmp.x + 1) / 2 * w, b = (1 - tmp.y) / 2 * h; tmp.set(x + size, room.at.y + y, room.at.z + 1.3).project(camera); const r = Math.abs((tmp.x + 1) / 2 * w - a);
+    let hid = Math.max(0, r - a, a + r - w, r - b, b + r - h); for (const q of view.rects) { if (!all && !q[4]) continue; const over = r - Math.hypot(Math.max(q[0] - a, 0, a - q[2]), Math.max(q[1] - b, 0, b - q[3])); if (over > 0) hid = Math.max(hid, over); } return hid;
+  };
   function spawn(room, rules, tall) {
     made++; if (made % FEEL.round === 1) gold = random() < rules.gold;
     const big = made % FEEL.round === 0, W = tall ? 0.8 : innerWidth > innerHeight * 2 ? 0.95 : 1.28, live = list.filter((p) => !p.b && !p.gone); let best = null, far = -1;
-    for (let i = 0; i < 14; i++) { const x = lerp(-W, W, random()), y = lerp(-0.92, 1.0, random()), d = Math.min(9, ...live.map((p) => Math.hypot(p.x - x, p.y - y))), q = Math.min(d, FEEL.space * 1.5) + random() * 0.25 - (Math.hypot(spot.x - x, spot.y - y) < 0.35 ? 0.5 : 0); if (q > far) { far = q; best = [x, y]; } }
+    for (let i = 0; i < 24; i++) { const x = lerp(-W, W, random()), y = lerp(-0.92, 1.0, random()), d = Math.min(9, ...live.map((p) => Math.hypot(p.x - x, p.y - y))), q = Math.min(d, FEEL.space * 1.5) + random() * 0.25 - (Math.hypot(spot.x - x, spot.y - y) < 0.35 ? 0.5 : 0) - covered(x, y, big, room, rules.rage ? 0.16 : 0) * 0.5; if (q > far) { far = q; best = [x, y]; } }
     list.push({ x: best[0], y: best[1], age: 0, life: rules.life * (big ? 1.25 : 1) * lerp(1, 0.82, rules.level), big, gold, b: 0, gone: 0, seed: random(), slack: rules.slack, wander: rules.rage ? 0.16 : 0, pos: v3(0, 0, 0) });
   }
   const place = (p, room) => { const w = p.wander; p.pos.set(p.x + sin(now * 1.7 + p.seed * 20) * w, room.at.y + p.y + cos(now * 1.3 + p.seed * 20) * w, room.at.z + 1.3); return p.pos; };
@@ -103,14 +109,17 @@ export function buildPoints() {
       const perfect = clean; clean = true; done = 0; return [{ type: 'finish', perfect, size: 8, ...how }];
     },
     /** Läuft in jedem Bild. rules = { life, gold, slack, level, rage } oder null: keine Punkte. Ergebnis: verpasste Punkte als { type: 'late' } */
-    update(t, dt, rules, room, r, tall) {
-      const out = []; now = t; if (!rules || !room || !STYLE[r]) { if (list.length || group.visible) { list = []; group.visible = false; wait = 0.3; } return out; }
+    update(t, dt, rules, room, r, tall, free) {
+      const out = []; now = t; view = free; if (!rules || !room || !STYLE[r]) { if (list.length || group.visible) { list = []; group.visible = false; wait = 0.3; } return out; }
       const S = set(r), s = S.s; if (kind !== r) { kind = r; list = []; } sets.forEach((q, k) => { q.leafs.visible = q.cores.visible = k === r; }); group.visible = true;
       u.uT.value = t; u.uCol.value.set(room.color); u.uRing.value.set(...s.ring); u.uRage.value += ((rules.rage ? 1 : 0) - u.uRage.value) * Math.min(1, dt * 4);
       const live = list.filter((p) => !p.b && !p.gone).length; wait -= dt * (live < 2 ? 3.2 : 1);
       if (wait <= 0 && live < Math.round(lerp(...FEEL.most, rules.level)) && list.length < MAX) { spawn(room, rules, tall); wait = lerp(...FEEL.gap, rules.level) * (0.8 + random() * 0.4); }
       for (const p of list) { p.age += dt; if (p.b) p.b = Math.min(1, p.b + dt / FEEL.burst); else if (p.gone) p.gone += dt; else if (p.age > p.life + 0.3) { p.gone = 0.001; clean = false; out.push({ type: 'late', pos: place(p, room).clone() }); } }
       list = list.filter((p) => p.b < 1 && p.gone < FEEL.fade);
+      // taucht ein Button über einem Punkt auf, gleitet der Punkt an einen freien Platz
+      if ((look -= dt) < 0 && view) { look = 0.25; for (const p of list) { if (p.b || p.gone || p.to || !covered(p.x, p.y, p.big, room, p.wander, false)) continue; let best = null, far = 1e9; for (let i = 0; i < 40; i++) { const W = tall ? 0.8 : 1.28, x = lerp(-W, W, random()), y = lerp(-0.92, 1, random()), near = list.some((q) => q !== p && Math.hypot(q.x - x, q.y - y) < FEEL.space) ? 1 : 0, d = Math.hypot(p.x - x, p.y - y) + near + covered(x, y, p.big, room, p.wander) * 9; if (d < far) { far = d; best = [x, y]; } } p.to = best; } }
+      for (const p of list) if (p.to && !p.b) { const k = Math.min(1, dt * 12); p.x += (p.to[0] - p.x) * k; p.y += (p.to[1] - p.y) * k; if (Math.hypot(p.to[0] - p.x, p.to[1] - p.y) < 0.01) p.to = null; }
       let c = 0; list.forEach((p, k) => {
         place(p, room); const e = spring(p.age / 0.7), inn = 1 - smoothstep(p.age, 0, 0.5), open = smoothstep(p.age, 0.08, 0.6) * (p.gone ? 1 - p.gone / FEEL.fade : 1), b = p.b ? 1 - (1 - p.b) ** 2.6 : 0, out1 = p.gone ? 1 - smoothstep(p.gone, 0, FEEL.fade) : 1, size = (p.big ? FEEL.big : FEEL.small) * Math.max(0.001, e) * out1, time = t + p.seed * 10;
         base.position.set(p.pos.x + s.come[0] * inn * inn * 0.8, p.pos.y + s.come[1] * inn * inn * 0.8 + sin(time * 1.6) * 0.012, p.pos.z); base.rotation.set(0, 0, s.come[2] * inn); base.scale.setScalar(size); base.updateMatrix(); rings.setMatrixAt(k, base.matrix);
@@ -123,6 +132,6 @@ export function buildPoints() {
       return out;
     },
     /** Punkte, die man gerade treffen kann, in Bildpunkten, der älteste zuerst. Für den Autopiloten */
-    where(camera, w, h) { camera.updateMatrixWorld(); return list.filter((p) => ready(p) && p.age > 0.22).sort((a, b) => a.age - b.age).reverse().map((p) => px(p, camera, w, h)); },
+    where(camera, w, h) { camera.updateMatrixWorld(); return list.filter((p) => ready(p) && p.age > 0.33).sort((a, b) => a.age - b.age).reverse().map((p) => px(p, camera, w, h)); },
   };
 }

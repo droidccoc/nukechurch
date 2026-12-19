@@ -7,18 +7,24 @@ const SHARE = { keeper: 0.12, skill: 0.3, upgrade: 0.6, machine: 1 };
 /* ================================================================================ */
 /** Maschine, die sich am schnellsten bezahlt macht */
 export function bestMachine(G) {
-  let best = -1, q = 0; for (let i = 0; i < MACHINES.length; i++) { if (!G.unlocked(i)) continue; const v = MACHINES[i].p * G.machineMult(i) / G.cost(i, 1); if (v > q) { q = v; best = i; } }
+  let best = -1, q = 0; for (let i = 0; i < MACHINES.length; i++) { if (!G.unlocked(i)) continue; const v = G.baseSps(i) * G.machineMult(i) / G.cost(i, 1); if (v > q) { q = v; best = i; } }
   return best;
 }
 /** Nächster sinnvoller Kauf mit Signalen: { kind, name, go } oder null, wenn gerade nichts passt */
 export function nextBuy(G) {
   const have = G.S.signals, R = ROOMS[G.S.rooms];
-  if (R && have >= R.cost) return { kind: 'room', name: R.n, go: () => G.buyRoom() };
+  if (R && have >= G.doorPrice()) return { kind: 'room', name: R.n, go: () => G.buyRoom() };
   for (const k of SKILLS) if (G.S.keeper >= k.at && G.skillCost(k) <= have * SHARE.skill) return { kind: 'skill', name: k.n, go: () => G.skillUp(k.id) };
   if (G.keeperCost(1) <= have * SHARE.keeper) return { kind: 'keeper', name: 'Keeper', go: () => G.keeperUp(1) };
-  for (const u of UPGRADES) if (!G.has(u.id) && u.req(G.S) && u.cost <= have * SHARE.upgrade && (u.room === undefined || u.room < G.S.rooms)) return { kind: 'upgrade', name: u.n, go: () => G.buyUpgrade(u.id) };
+  for (const u of UPGRADES) if (!G.has(u.id) && u.req(G.S) && G.upCost(u) <= have * SHARE.upgrade && (u.room === undefined || u.room < G.S.rooms)) return { kind: 'upgrade', name: u.n, go: () => G.buyUpgrade(u.id) };
   const i = bestMachine(G); if (i >= 0 && G.cost(i, 1) <= have * SHARE.machine) return { kind: 'machine', name: MACHINES[i].n, go: () => G.buy(i, 1) };
   return null;
+}
+/** Zum Vergleich in der Simulation: kauft bei den Maschinen immer die billigste statt der, die sich am schnellsten bezahlt macht */
+export function cheapBuy(G) {
+  const b = nextBuy(G); if (b && b.kind !== 'machine') return b;
+  let i = -1; for (let k = 0; k < MACHINES.length; k++) if (G.unlocked(k) && (i < 0 || G.cost(k, 1) < G.cost(i, 1))) i = k;
+  return i >= 0 && G.cost(i, 1) <= G.S.signals ? { kind: 'machine', name: MACHINES[i].n, go: () => G.buy(i, 1) } : null;
 }
 /** Fähigkeit, die sich gerade lohnt, oder null */
 export const nextCast = (G) => (G.S.energy < 60 ? null : SKILLS.filter((k) => G.skillLevel(k) && G.S.energy >= k.energy && !G.buffs.some((b) => b.id === 'skill-' + k.id)).pop() || null);

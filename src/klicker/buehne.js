@@ -122,7 +122,7 @@ export function buildStage({ church, crypt, front, shared, small }) {
     /** Objekt leuchtet auf, wenn es seine Ladung abgibt. Ergebnis: Ort in der Welt */
     flare(file) { const s = saints.find((q) => q.file === file); if (!s?.obj || !rooms[cur]) return null; s.flare = 1; bits.burst(s.obj.position, 0xffe08a, 50, 1.2, 4, 0.15); return s.obj.position; },
     /** Punkte: Ergebnis ist jeweils, was dabei passiert ist (siehe punkte.js). rules = null blendet sie aus */
-    showPoints(rules, t, dt) { return points.update(t, dt, rules, rooms[cur], cur, portrait); },
+    showPoints(rules, t, dt, free) { return points.update(t, dt, rules, rooms[cur], cur, portrait, free); },
     tap(x, y, mouse, camera, w, h) { return rooms[cur] ? sparks(points.tap(x, y, mouse, camera, w, h, rooms[cur])) : []; },
     wherePoints: points.where,
     /** Was liegt unter dem Zeiger? 'drop' | 'hand' | null. Punkte: tap */

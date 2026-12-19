@@ -5,14 +5,14 @@ import * as G from './spiel.js';
 import { nextBuy, nextCast, spendRelics, wantsReboot, wantsTrial } from './strategie.js';
 
 /* ============ HIER STELLST DU DEN AUTOPILOTEN EIN ============ */
-const PILOT = { speed: 2.6, wobble: 8, pause: 0.13, slip: 0.03, shop: 0.9, look: 4, rest: 4, log: 30 };   // Tempo (Bildbreiten je Sekunde), Zittern in Bildpunkten, Pause nach jedem Punkt, Anteil der Fehlgriffe, Sekunden zwischen Käufen, so lange bleiben Fenster offen, Ruhe nach einer Berührung, Abstand der Protokollzeilen
+const PILOT = { bits: 6.39, wobble: 8, pause: 0.15, slip: 0.01, shop: 0.9, look: 4, rest: 4, log: 30 };   // Tempo des Fingers in Bit je Sekunde (gemessen an Menschen, siehe tester/mensch.mjs), Zittern in Bildpunkten, Pause nach jedem Punkt, Anteil der Fehlgriffe, Sekunden zwischen Käufen, so lange bleiben Fenster offen, Ruhe nach einer Berührung, Abstand der Protokollzeilen
 /* ============================================================= */
 const SAFE = ['Fight', 'Later', 'Keep tapping', 'Continue', 'Great', 'Start', 'Close'];                  // nur diese Knöpfe drückt er in Fenstern
 
 /** H: ready(), idle(), goRoom(r), points(), tap(x,y), drop(), hand(), take(), render(), closeMenu(), say(text) */
 export function buildAutopilot(H) {
   const dot = document.createElement('div'); dot.id = 'pilot'; dot.setAttribute('aria-hidden', 'true'); document.body.append(dot);
-  let on = false, reboots = false, hold = 0, pause = 1, shop = 1, look = 0, finger = null, catchT = 0;
+  const aim = { x: -999, y: -999, v: 900 }; let on = false, reboots = false, hold = 0, pause = 1, shop = 1, look = 0, finger = null, catchT = 0;
   const id = Math.random().toString(36).slice(2, 8), log = { t: 0, since: 0, next: PILOT.log, frames: 0, slow: 0, worst: 0, pat: 0, miss: 0, buys: {}, broke: 0, events: [] };
   const note = (what, name) => { if (on && log.events.length < 60) log.events.push([Math.round(log.t), what, name]); };
   const send = () => {
@@ -26,9 +26,10 @@ export function buildAutopilot(H) {
   /** Fährt zum ältesten Punkt und tippt ihn an. Ab und zu greift er daneben wie ein Mensch */
   function play(dt) {
     const list = H.points(); pause -= dt; if (!list.length) return; finger ||= { x: innerWidth / 2, y: innerHeight / 2 };
-    const [x, y] = list[0], d = Math.hypot(x - finger.x, y - finger.y), go = PILOT.speed * Math.min(innerWidth, innerHeight) * dt; if (d > go) { finger.x += ((x - finger.x) / d) * go; finger.y += ((y - finger.y) / d) * go; } else finger = { x, y };
+    const [x, y, r] = list[0], d = Math.hypot(x - finger.x, y - finger.y); if (aim.x !== x || aim.y !== y) { if (Math.hypot(aim.x - x, aim.y - y) > 25) aim.v = d / Math.max(0.05, Math.log2(d / (2 * Math.max(r * 1.45, 40)) + 1) / PILOT.bits); aim.x = x; aim.y = y; }      // neues Ziel: kurze Wege gehen schnell, weite dauern länger
+    const go = pause > 0 ? 0 : aim.v * dt; if (d > go) { finger.x += ((x - finger.x) / d) * go; finger.y += ((y - finger.y) / d) * go; } else finger = { x, y };
     dot.style.transform = `translate(${finger.x}px,${finger.y}px)`; dot.classList.add('on'); if (d > go || pause > 0) return;
-    const off = Math.random() < PILOT.slip * (G.fight ? 0.2 : 1) ? 110 : PILOT.wobble, turn = Math.random() * 6.283; pause = PILOT.pause * (0.6 + Math.random() * 0.9); H.tap(x + Math.cos(turn) * off, y + Math.sin(turn) * off);
+    const off = Math.random() < PILOT.slip ? 110 : PILOT.wobble, turn = Math.random() * 6.283; pause = PILOT.pause * (0.6 + Math.random() * 0.9); H.tap(x + Math.cos(turn) * off, y + Math.sin(turn) * off);
   }
   function trade() {
     // Nach dem Neustart öffnet sich das Menü, das würde ihn anhalten, deshalb closeMenu

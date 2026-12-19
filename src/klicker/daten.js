@@ -42,6 +42,13 @@ const PLACE = []; LOOKS.forEach((d, p) => { PLACE[d] = p; });
 export function byRoom(t) { const o = Array.isArray(t) ? [] : {}; for (const k of Object.keys(t)) { const p = PLACE[k]; o[p ?? k] = t[k]; } return o; }
 export const CRYPT = 1;
 
+/* ============ WANN DIE TÜREN AUFGEHEN ============ */
+// minutes = Spielminuten seit der vorigen Tür, für den zweiten bis letzten Raum. Zusammen 7200 Minuten: bei 40 Minuten am Tag geht der letzte Raum nach 180 Tagen auf.
+// Es zählt nur Zeit, in der man spielt: idle = so viele Sekunden nach der letzten Berührung läuft die Uhr noch weiter.
+// Ist die Zeit um, nennt der Wächter seinen Preis: ask Sekunden der besten Einnahmen. Die Preise oben in ROOMS gelten nicht mehr.
+// first und payback passen die Maschinen des neuen Raums an die eigene Stärke an: Die erste kostet first Sekunden Einnahmen und bezahlt sich in payback Sekunden ab.
+export const DOOR = { minutes: [25, 40, 75, 140, 270, 505, 950, 1795, 3400], idle: 120, ask: 60, first: 60, payback: 400 };
+
 /* ============ MASCHINEN ============ */
 // c = Grundkosten, p = Signale pro Sekunde je Stück. Reihenfolge nicht ändern und neue nur hinten anhängen, sonst passen alte Spielstände nicht.
 export const COST_STEP = 1.15;
@@ -133,7 +140,7 @@ export const SKILLS = [
 export const FREQ = { per: 5, gift: 5, incense: 4 };
 
 /* ============ OBJEKTE ============ */
-// Jedes der 24 Objekte aus Daily Package gibt dauerhaft einen Bonus. Zuordnung über den Dateinamen, v = Prozent je Stufe.
+// Jedes Objekt aus Daily Package gibt dauerhaft einen Bonus. Zuordnung über den Dateinamen, v = Prozent je Stufe.
 // fx: sps | click | room (m = Nummer des Raums, alle Maschinen darin) | clickSps | event | pkg | offline | crit | skill (Fähigkeiten wirken länger) | energy (Energie lädt schneller)
 const BONUS = {
   'objekt01.glb': { fx: 'sps', v: 5 }, 'objekt02.glb': { fx: 'click', v: 10 }, 'objekt03.glb': { fx: 'sps', v: 5 }, 'objekt04.glb': { fx: 'sps', v: 8 },
@@ -142,6 +149,8 @@ const BONUS = {
   'objekt07.glb': { fx: 'room', m: 6, v: 30 }, 'heart.glb': { fx: 'clickSps', v: 0.5 }, 'tyson.glb': { fx: 'click', v: 25 }, 'doxxer.glb': { fx: 'room', m: 3, v: 30 },
   'spiral-of-death.glb': { fx: 'event', v: 15 }, 'neogeo.glb': { fx: 'room', m: 7, v: 30 }, 'objekt08.glb': { fx: 'pkg', v: 20 }, 'objekt09.glb': { fx: 'offline', v: 15 },
   'datasworld.glb': { fx: 'clickSps', v: 1 }, 'swag-dogger.glb': { fx: 'crit', v: 3 }, 'objekt10.glb': { fx: 'skill', v: 25 }, 'zyrious.glb': { fx: 'energy', v: 25 },
+  'lotto.glb': { fx: 'pkg', v: 8 }, 'orb-of-fes.glb': { fx: 'click', v: 10 }, 'saturn.glb': { fx: 'sps', v: 8 }, 'skyorb.glb': { fx: 'room', m: 5, v: 15 },
+  'fastcar.glb': { fx: 'energy', v: 15 }, 'mooher.glb': { fx: 'offline', v: 15 }, 'ifly.glb': { fx: 'sps', v: 15 }, 'horseplay.glb': { fx: 'click', v: 20 },
 };
 const DUP = { common: 8, rare: 20, epic: 45, legendary: 90 };                       // Weihrauch für einen eingeschmolzenen Zwilling. Preis der Stufen: OBJ
 export const RARITY = Object.fromEntries(Object.entries(RARITIES).map(([k, r]) => [k, { ...r, dup: DUP[k] }]));
@@ -157,6 +166,8 @@ export const SETS = [
   { n: 'Meltdown Crew', files: ['objekt04.glb', 'kimboe.glb', 'tyson.glb', 'objekt06.glb'], two: ['gold', 40], four: ['gold', 150] },
   { n: 'Third Eye', files: ['objekt03.glb', 'objekt07.glb', 'objekt05.glb', 'spiral-of-death.glb'], two: ['crit', 3], four: ['crit', 7] },
   { n: 'Wired Faith', files: ['objekt08.glb', 'objekt09.glb', 'heart.glb', 'doxxer.glb'], two: ['relic', 10], four: ['relic', 30] },
+  { n: 'Lucky Stars', files: ['lotto.glb', 'orb-of-fes.glb', 'saturn.glb', 'skyorb.glb'], two: ['gold', 30], four: ['gold', 100] },
+  { n: 'Wild Herd', files: ['fastcar.glb', 'mooher.glb', 'ifly.glb', 'horseplay.glb'], two: ['mach', 20], four: ['mach', 80] },
   { n: 'Radiant Order', files: ['datasworld.glb', 'swag-dogger.glb', 'objekt10.glb', 'zyrious.glb'], two: ['all', 50], four: ['all', 200] },
 ];
 /* Doppelte Objekte: verschmelzen (Stufe +1) oder als Zwilling behalten.
@@ -222,7 +233,7 @@ export const ARTIFACTS = [
 // rest = Sekunden Pause nach einem Sieg ab soft, damit ein starker Moment nicht zu vielen Siegeln auf einmal führt.
 // Ab der Prüfung late wächst die Kraft um growLate je Sieg, sonst laufen die Siegel nach dem letzten Raum davon.
 // Jedes Siegel macht für immer alles seal-mal (ab deep sealDeep-mal) so stark und bringt Reliquien. Ab deep tragen die Prüfungen das Spiel, dann sind alle Räume offen. from = Frequenz, ab der die erste Prüfung wartet, wait = Pause in Sekunden nach einer Niederlage
-export const TRIAL = { sec: 90, pace: 6, even: 11, fall: [0.1, 0.3, 1], heal: 0.002, slip: 0.012, rage: 0.85, round: 0.1, life: 2.8, cap: 0.035, graze: 0.009, hp: 6.5e5, grow: 12, after: 2, mercy: 0.5, seal: 1.04, mach: 0.02, machDeep: 0.15, soft: 24, growSoft: 5, blend: 0.9, aim: 2.6, rest: 1200, refGrow: 2.5, calm: 90, refCalm: 1.3, deep: 32, growDeep: 2.2, late: 50, growLate: 5, sealDeep: 1.25, from: 25, wait: 45, relics: (n) => Math.ceil(1 + 0.7 * n ** 1.3) };
+export const TRIAL = { sec: 90, pace: 6, even: 11, fall: [0.1, 0.3, 1], heal: 0.002, slip: 0.012, rage: 0.85, round: 0.1, life: 3.4, cap: 0.035, graze: 0.009, hp: 6.5e5, grow: 12, after: 2, mercy: 0.5, seal: 1.04, mach: 0.02, machDeep: 0.15, soft: 24, growSoft: 5, blend: 0.9, aim: 2.6, rest: 1200, refGrow: 2.5, calm: 90, refCalm: 1.3, deep: 32, growDeep: 2.2, late: 50, growLate: 5, sealDeep: 1.25, from: 25, wait: 45, relics: (n) => Math.ceil(1 + 0.7 * n ** 1.3) };
 export const trialPower = (n) => TRIAL.hp * TRIAL.grow ** Math.min(n, TRIAL.soft) * TRIAL.growSoft ** Math.max(0, Math.min(n, TRIAL.deep) - TRIAL.soft) * TRIAL.growDeep ** Math.max(0, Math.min(n, TRIAL.late) - TRIAL.deep) * TRIAL.growLate ** Math.max(0, n - TRIAL.late);
 export const sealMult = (n) => TRIAL.seal ** Math.min(n, TRIAL.deep) * TRIAL.sealDeep ** Math.max(0, n - TRIAL.deep);
 export const sealMach = (n) => 1 + TRIAL.mach * Math.min(n, TRIAL.deep) + TRIAL.machDeep * Math.max(0, n - TRIAL.deep);
@@ -347,11 +358,11 @@ export const ACH = [
   { id: 'again', e: '🐈‍⬛', n: 'Third Life', d: 'Beat a keeper who beat you twice', t: (s) => s.again >= 1 },
   // Sammlung
   { id: 'obj12', e: '🧺', n: 'Half the Parish', d: 'Find 12 objects', t: (s) => mine(s).length >= 12 },
-  { id: 'rel24', e: '🏛️', n: 'Full Parish', d: 'Find all 24 objects', t: (s) => mine(s).length >= OBJECTS.length },
+  { id: 'rel24', e: '🏛️', n: 'Full Parish', d: `Find all ${OBJECTS.length} objects`, t: (s) => mine(s).length >= OBJECTS.length },
   { id: 'leg', e: '🪙', n: 'Golden Dust', d: 'Find a legendary object', t: (s) => mine(s).some((r) => r.r === 'legendary') },
   { id: 'star', e: '🌟', n: 'Polished', d: 'Bring an object to full stars', t: (s) => mine(s).some((r) => s.relics[r.file] >= MAX_LEVEL) },
   { id: 'set1', e: '🧩', n: 'Matching Set', d: 'Complete a set of objects', t: (s) => sets(s) >= 1 },
-  { id: 'set6', e: '🧵', n: 'Nothing Missing', d: 'Complete all six sets', t: (s) => sets(s) >= SETS.length },
+  { id: 'set6', e: '🧵', n: 'Nothing Missing', d: 'Complete every set', t: (s) => sets(s) >= SETS.length },
   { id: 'altar3', e: '🔺', n: 'Trinity', d: 'Three objects on the altar', t: (s) => s.altar?.length >= 3 },
   { id: 'candle', e: '🕯️', n: 'For Somebody', d: 'Light a candle', t: (s) => s.candle > 0 },
   { id: 'art1', e: '🏺', n: 'Something Old', d: 'Find an artifact', t: (s) => Object.keys(s.art).length >= 1 },

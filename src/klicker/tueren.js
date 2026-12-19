@@ -6,8 +6,10 @@ import { at, bboxUV, glowPoints, graded, lancetPath, mergeParts, pipe, shine, v3
 import { irisMaterial, veil } from '../raum/muster.js';
 import { FLOOR_Y, PAIR_Z } from '../raum/kirche.js';
 import { ROOMS, byRoom } from './daten.js';
+import { buildBack, moveBacks } from './rueckseiten.js';
 
 const W = 0.56, H = 1, SIZE = 2.5, DOOR_X = 2.05, TURN = 0.8;    // Maße einer Tür, ihre Größe im Raum, Abstand von der Mitte und wie weit ihre Wand zum Gang gedreht ist
+const ALTAR_FRONT = -32.3;                          // weiter hinten stünde man in Babas Altar
 export const STOPS = PAIR_Z.length;                 // so viele Türpaare; Station 0 ist das Päckchen
 // Portal: verschlossen dunkle Höhenlinien mit Siegel, offen der Blick in den Raum, dessen Rand wie Wasser zieht
 export const paneMaterial = (color, seed, uTime, shape) => new THREE.ShaderMaterial({
@@ -26,9 +28,9 @@ export const paneMaterial = (color, seed, uTime, shape) => new THREE.ShaderMater
       if (uDoor > .5) { vec2 e = (vUv - .5) * .84 + .5 - vE.xy * .1; vec3 in_ = mix(uCol * (.22 + .5 * vUv.y), texture2D(uMap, clamp(e, .01, .99)).rgb * 1.15, uHas); gl_FragColor = vec4(in_ * (1. - .55 * smoothstep(.3, .56, far)) + uCol * .06, 1.);
       #include <colorspace_fragment>
       return; }
-      // zu: Höhenlinien, in der Mitte ein Siegel aus Ringen
-      float h = vUv.y * 10. + n2(vUv * 3. + uSeed) * .8, line = smoothstep(.14, .03, abs(fract(h) - .5)), seal = smoothstep(.022, .006, abs(r - .2)) + smoothstep(.016, .004, abs(r - .155)) + smoothstep(.03, .01, abs(fract(a * (2. + uShape) / 6.283 + uTime * .05) - .5) * r) * step(r, .2) * step(.06, r);
-      vec3 shut = vec3(.02, .018, .045) + uCol * line * .26 * step(.22, r) + uCol * seal * (.7 + uReady * (.5 + .5 * sin(uTime * 5.)));
+      // zu: ruhige Höhenlinien, zur Mitte hin etwas heller, wenn die Tür bezahlt werden kann
+      float h = vUv.y * 10. + n2(vUv * 3. + uSeed) * .8, line = smoothstep(.14, .03, abs(fract(h) - .5));
+      vec3 shut = vec3(.02, .018, .045) + uCol * line * .26 + uCol * smoothstep(.45, 0., r) * (.05 + uReady * (.2 + .14 * sin(uTime * 5.)));
       float tear = smoothstep(0., .25, uOpen * 1.3 - r * 1.1 + n2(vUv * 7.) * .05), edge = tear * (1. - smoothstep(.0, .5, uOpen * 1.3 - r * 1.1)) * step(uOpen, .98);
       gl_FragColor = vec4(mix(shut, open, tear) + mix(uCol, vec3(1., .9, .7), .5) * edge * .55, 1.);
       #include <colorspace_fragment>
@@ -87,8 +89,6 @@ const KEEPER = byRoom({
   // Taucherin: Mantel aus Wellenringen, Kopf eine Wasserkugel, Blasen steigen
   11: (c) => ({ float: 0.06, eyes: [0.03, 0.7, 0.09, 0.015], parts: [[mergeParts(each(6, (i) => hoop(0.2 - i * 0.022, 0.014, 0.08 + i * 0.1, 30))), 'chrome', 'breathe'], [tear(0.17).scale(0.9, 1.6, 0.9).translate(0, 0.2, 0), 'iris', 'breathe'], [sph(0.09, 0, 0.7, 0), 'orb', 'head'], [mergeParts(each(8, (i, q, a) => sph(0.016 + (i % 3) * 0.006, Math.cos(a) * 0.2, 0.3 + q * 0.6, Math.sin(a) * 0.2))), c, 'blink']] }),
 });
-const KEY = () => mergeParts([new THREE.TorusGeometry(0.045, 0.014, 6, 16), at(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 8), 0, -0.12, 0), at(new THREE.BoxGeometry(0.05, 0.02, 0.016), 0.025, -0.16, 0), at(new THREE.BoxGeometry(0.04, 0.02, 0.016), 0.02, -0.195, 0)]);
-const LOCK = () => mergeParts([at(new THREE.BoxGeometry(0.13, 0.11, 0.05), 0, 0, 0), new THREE.TorusGeometry(0.042, 0.014, 6, 14, Math.PI).translate(0, 0.055, 0)]);
 const T = { pay: 0.95, turn: 1.1, open: 1.4, end: 2.5 };                      // Ablauf beim Aufschließen in Sekunden
 
 /* ---------- Figur und Rahmen bauen und bewegen: benutzen die Kirche und der Ladebildschirm (laden.js) ---------- */
@@ -174,7 +174,7 @@ export function moveParts(parts, t, w, seed, joy, frame) {
 /** Baut Türen und Wächter in die Kirche. state(r) -> { open, known, ready } */
 export function buildDoors(scene, state, { wallTex, front: mirrors, gleam }) {
   const uTime = { value: 0 }, tmp = v3(0, 0, 0), from = v3(0, 0, 0), { smoothstep, lerp, clamp, degToRad } = THREE.MathUtils;
-  const gold = shine('gold'), steel = shine('steel'), keyGeo = KEY(), lockGeo = LOCK(), slabGeo = mergeParts([at(new THREE.CylinderGeometry(0.46, 0.5, 0.045, 26).scale(1, 1, 0.75), 0, -H / 2 - 0.02, 0.1), at(new THREE.CylinderGeometry(0.37, 0.4, 0.03, 26).scale(1, 1, 0.75), 0, -H / 2 + 0.012, 0.1)]);
+  const gold = shine('gold'), steel = shine('steel'), slabGeo = mergeParts([at(new THREE.CylinderGeometry(0.46, 0.5, 0.045, 26).scale(1, 1, 0.75), 0, -H / 2 - 0.02, 0.1), at(new THREE.CylinderGeometry(0.37, 0.4, 0.03, 26).scale(1, 1, 0.75), 0, -H / 2 + 0.012, 0.1)]);
   const hitGeo = new THREE.BoxGeometry(1, 1.15, 0.7), none = new THREE.MeshBasicMaterial();
   // Signale, die beim Bezahlen zum Wächter fliegen
   const N = 18, coins = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.09, 0), new THREE.MeshBasicMaterial({ color: 0xffe27a, fog: false }), N), o = new THREE.Object3D(); coins.frustumCulled = false; coins.visible = false; scene.add(coins);
@@ -201,20 +201,27 @@ export function buildDoors(scene, state, { wallTex, front: mirrors, gleam }) {
     // Dach: Grat auf beiden Giebeln
     rails.chrome.push(turned(pipe([v3(-1.26, TOP, -0.1), v3(-0.6, TOP + 0.38, -0.1), v3(0, TOP + 0.8, -0.1)], 0.06, 10)), turned(pipe([v3(1.26, TOP, -0.1), v3(0.6, TOP + 0.38, -0.1), v3(0, TOP + 0.8, -0.1)], 0.06, 10)), pipe([v3(cx - wide / 2, FLOOR_Y + TOP - 0.5, zf), v3(cx, FLOOR_Y + TOP + 0.07, zf), v3(cx + wide / 2, FLOOR_Y + TOP - 0.5, zf)], 0.05, 16));
   }
+  // Rückseite: Schauwand, gespiegelt zur Vorderseite, damit sie in den Gang schaut, wenn man sich umdreht (rueckseiten.js)
+  const backs = []; addMesh.group = (g) => scene.add(g);
+  function buildRear({ r, side, home, z, ry, wide }) {
+    const color = ROOMS[r].color, other = ACCENT[r], DEPTH = 1.78, put = (o, a, x, y, zz) => (o.isObject3D ? (o.rotation.y = a, o.position.set(x, y, zz), o) : o.rotateY(a).translate(x, y, zz)), gable = (w, h, peak) => { const s = new THREE.Shape(); [[-w / 2, 0], [w / 2, 0], [w / 2, h], [0, h + peak], [-w / 2, h]].forEach(([x, y], n) => s[n ? 'lineTo' : 'moveTo'](x, y)); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: false }); };
+    const wall = graded(new THREE.MeshStandardMaterial({ ...wallTex, bumpScale: 3, roughness: 0.5, metalness: 0.2 }), 'y', [[FLOOR_Y, tint(other, 0.72, '#1a1040')], [FLOOR_Y + 1.4, tint(other, 0.35, '#3a1a6a')], [FLOOR_Y + 3.2, tint(color, 0.15, '#2a1a5a')], [FLOOR_Y + 5.5, tint(color, 0.02)]]);
+    backs.push(...buildBack({ look: ROOMS[r].look, color: tint(color, 0.06), other: tint(other, 0.1), side, wide, gable, wall, rails, addMesh, uTime, back: (o) => put(o, Math.PI - ry, home.x, FLOOR_Y, z - DEPTH), flat: (o) => put(o, Math.PI, side * (6 - wide / 2), FLOOR_Y, z - DEPTH * 1.5) }));
+  }
   const rails = { steel: [], oil: [], pearl: [], chrome: [], gold: [] };
   const list = ROOMS.map((R, r) => r).slice(2).map((r, i) => {
     const side = i % 2 ? 1 : -1, pair = i >> 1, z = PAIR_Z[pair], ry = -side * TURN, { g, pane, frame, leaves } = makePortal(r, uTime), { man, K, eyes, body, look, hands, aura } = makeKeeper(r, uTime), home = v3(side * DOOR_X, FLOOR_Y + 0.14 + (H / 2) * SIZE, z), front = home.clone().add(v3(Math.sin(ry) * 1.5, -0.1, Math.cos(ry) * 1.5)), hit = new THREE.Mesh(hitGeo, none); hit.visible = false; hit.position.z = 0.2;
-    const key = new THREE.Mesh(keyGeo, gold), lock = new THREE.Mesh(lockGeo, gold); lock.position.set(0, -0.1, 0.09); man.scale.setScalar(0.78);
-    g.add(new THREE.Mesh(slabGeo, steel), man, key, lock, hit);
+    man.scale.setScalar(0.78);
+    g.add(new THREE.Mesh(slabGeo, steel), man, hit);
     g.position.copy(home); g.rotation.y = ry; g.scale.setScalar(SIZE); scene.add(g);
     // Schrägwand hinter der Tür und gerades Stück bis zur Außenwand, dazu Gesims, Pfosten und Perlen am Durchgang
     const turned = (geo) => geo.rotateY(ry).translate(home.x, FLOOR_Y, z), c = Math.cos(ry), s = Math.sin(ry), point = (x, y, d) => v3(home.x + x * c + d * s, FLOOR_Y + y, z - x * s + d * c), far = point(side * 1.2, 0, -0.2), wide = 6 - Math.abs(far.x);
-    buildWall({ r, side, turned, far, wide });
+    buildWall({ r, side, turned, far, wide }); buildRear({ r, side, home, z, ry, wide });
     rails.steel.push(turned(new THREE.CylinderGeometry(0.2, 0.28, 0.4, 14).translate(-side * 1.24, 0.2, -0.2)));
     rails.oil.push(turned(new THREE.CylinderGeometry(0.11, 0.11, 4.7, 12).translate(-side * 1.24, 2.35, -0.2)), pipe([far.clone().setY(FLOOR_Y), far.clone().setY(FLOOR_Y + 2), far.clone().setY(FLOOR_Y + 4.1)], 0.1, 8));
     for (let k = 0; k < 9; k++) rails.pearl.push(turned(new THREE.SphereGeometry(k % 4 === 2 ? 0.17 : 0.13, 10, 7).translate(-side * 1.24, 0.55 + k * 0.42, 0)));
     rails.chrome.push(turned(new THREE.ConeGeometry(0.1, 0.9, 8).translate(-side * 1.24, 5.1, -0.2)));
-    return { r, i, side, pair, z, front, ajar: -1, leaves, g, pane, man, K, frame, body, look, hands, aura, eyes, key, lock, hit, home, joy: 0, seen: false, yaw: ry, tag: v3(side * (DOOR_X - 0.25), FLOOR_Y + 0.05, z + 1.1), aside: -1, anim: null, done: null, el: null };
+    return { r, i, side, pair, z, front, ajar: -1, leaves, g, pane, man, K, frame, body, look, hands, aura, eyes, hit, home, joy: 0, seen: false, yaw: ry, tag: v3(side * (DOOR_X - 0.25), FLOOR_Y + 0.05, z + 1.1), aside: -1, anim: null, done: null, el: null };
   });
   const q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), homeQuat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(v3(0, 0.3, 5.2), v3(0, 0, 0), v3(0, 1, 0)));
   Object.entries(rails).forEach(([n, l]) => scene.add(new THREE.Mesh(mergeParts(l), shine(n))));
@@ -241,10 +248,16 @@ export function buildDoors(scene, state, { wallTex, front: mirrors, gleam }) {
       const up = smoothstep(s, STOPS, STOPS + 1);
       return { pos: v3(0, lerp(lerp(0.3, 0.05, k), 0.75, up), lerp(5.2, lerp(a.z, b.z, f), k)), quat: q.copy(homeQuat).slerp(new THREE.Quaternion().setFromEuler(e.set(lerp(-0.03, 0.2, up), 0, 0)), k).clone(), fov: lerp(45, lerp(a.fov, b.fov, f), k) };
     },
+    /** Umgedreht: Station s zeigt die Rückseiten des Paars s - 2, so weit weg, dass beide ganz im Bild sind. Vor Station 3 steht man frei vor dem Tor */
+    poseBack(s, aspect) {
+      const { fov } = stopAt(1, aspect), half = Math.tan(degToRad(fov / 2)) * aspect, d = clamp(2.95 / half, 4.9, 6.7) + 2.6, at = (n) => (n >= 3 ? Math.max(PAIR_Z[Math.min(n, STOPS + 1) - 3] - d, ALTAR_FRONT) : n === 2 ? PAIR_Z[0] - 3.4 : stopAt(1, aspect).z), n = clamp(s, 1, STOPS + 1), f = n % 1;
+      return { pos: v3(0, 0.12, lerp(at(Math.floor(n)), at(Math.ceil(n)), f)), fov: fov + (aspect < 1 ? 3 : 0) };
+    },
     /** Bezahlt: Signale fliegen, Wächter schließt auf, danach done() */
     unlock(r, done) { const d = list.find((x) => x.r === r); d.anim = 0; d.done = done; },
     /** on = Beschriftung zeigen, s = Station, limit = Oberkante der Knöpfe in Bildpunkten */
     update(t, dt, on, camera, s, limit) {
+      moveBacks(backs, t);
       const busy = list.find((d) => d.anim !== null), w = innerWidth, h = innerHeight; uTime.value = t;
       if (busy && (busy.anim += dt) > T.end) { const f = busy.done; busy.anim = busy.done = null; coins.visible = false; f?.(); }
       if (on) camera.updateMatrixWorld();
@@ -265,10 +278,6 @@ export function buildDoors(scene, state, { wallTex, front: mirrors, gleam }) {
         // Hände: ruhen vor der Brust, winken wenn es reicht, fangen die Signale auf, weisen dann ins Portal
         d.hands.forEach((m, n) => { const sd = n ? 1 : -1, wave = now.ready && a === null && n === (out > 0 ? 0 : 1) ? 1 : 0, give = d.aside * (n === (out > 0 ? 1 : 0) ? 1 : 0); m.position.set(sd * (0.15 + 0.02 * Math.sin(t * 1.2 + n)) + (paying ? sd * -0.05 : 0) + give * out * 0.14 + wave * sd * 0.05, lerp(0.42 + 0.02 * Math.sin(t * 1.5 + n * 2 + d.i), 0.6, paying ? 1 : wave) + wave * Math.sin(t * 8) * 0.05 + give * 0.1, 0.17 + (paying ? 0.09 : 0)); });
         d.aura.material.opacity = 0.05 + near * 0.06 + d.joy * 0.16;
-        // Schlüssel: schwebt neben dem Wächter, fliegt beim Aufschließen ins Schloss und dreht sich
-        const fly = a !== null ? smoothstep(a, T.pay, T.turn + 0.1) : 0, shut = d.ajar < 0.5;
-        d.key.visible = now.known && shut; d.key.position.set(lerp(-0.26 * out, 0, fly), lerp(-0.02 + Math.sin(t * 2 + d.i) * 0.025, 0.06, fly), lerp(0.36, 0.5, fly)); d.key.rotation.set(0, fly < 0.5 ? t * 1.6 : 0, fly * (1 + smoothstep(a ?? 0, T.turn + 0.1, T.open) * 2) * Math.PI / 2); d.key.scale.setScalar(1 + fly * 0.25);
-        d.lock.visible = shut; d.lock.scale.setScalar(now.ready ? 1 + Math.sin(t * 5) * 0.06 : 1);
         if (a !== null) {
           coins.visible = a < T.pay + 0.15; from.set(0, 1.2, -1.6).applyMatrix4(camera.matrixWorld);
           for (let n = 0; n < N; n++) { const c = smoothstep(a, n * 0.03, n * 0.03 + 0.45); o.position.set(lerp(from.x + Math.sin(n * 2.4) * 0.5, d.front.x, c), lerp(from.y + Math.cos(n * 1.7) * 0.2, d.home.y + 0.25, c) + Math.sin(c * Math.PI) * 0.4, lerp(from.z, d.home.z, c)); o.rotation.set(t * 5 + n, t * 4, 0); o.scale.setScalar(c >= 1 || c <= 0 ? 0.001 : 1); o.updateMatrix(); coins.setMatrixAt(n, o.matrix); } coins.instanceMatrix.needsUpdate = true;

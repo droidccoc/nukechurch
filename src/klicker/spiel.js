@@ -1,6 +1,6 @@
 // Spiel-Logik ohne Grafik: Spielstand, Rechnen, Kaufen, Päckchen, Reboot, Speichern.
 // Die Oberfläche (ui.js) hört über on(...) mit, was passiert.
-import { LOOKS, ACH, ALTAR, ART, ARTIFACTS, CHAPTERS, COST_STEP, CRYPT, DISCOVER, DROP, ENERGY, FREQ, GOAL, KEEPER, MACHINES, MAX_LEVEL, MILE, OBJ, OBJECTS, RARITY, REBOOT_AT, RELIC, ROOMS, SETS, SKILLS, TRIAL, VOWS, VOW_LIST, trialPower, sealMult, sealMach, milesOf, giftOf, giftSteps, TAP, TWINS, CANDLE, EVOLVE, RESONANCE, formOf, UPGRADES, inRoom } from './daten.js';
+import { LOOKS, ACH, ALTAR, ART, ARTIFACTS, CHAPTERS, COST_STEP, CRYPT, DISCOVER, DOOR, DROP, ENERGY, FREQ, GOAL, KEEPER, MACHINES, MAX_LEVEL, MILE, OBJ, OBJECTS, RARITY, REBOOT_AT, RELIC, ROOMS, SETS, SKILLS, TRIAL, VOWS, VOW_LIST, trialPower, sealMult, sealMach, milesOf, giftOf, giftSteps, TAP, TWINS, CANDLE, EVOLVE, RESONANCE, formOf, UPGRADES, inRoom } from './daten.js';
 
 const KEY = 'nukechurch_klicker', OLD_KEY = 'kellersignal_v2';         // OLD_KEY: Spielstand von KELLERSIGNAL, wird einmal übernommen und nie verändert
 export const fresh = () => ({
@@ -19,8 +19,10 @@ export const fresh = () => ({
   twins: { common: 0, rare: 0, epic: 0, legendary: 0 },
   firmware: 0, spent: 0,                            // Reliquien: insgesamt verdient, davon ausgegeben
   reboots: 0, seal: 0, ignite: 0, ach: [], packages: 0, glitches: 0, ghosts: 0,
+  played: 0, doorAt: 0, ask: 0, peak: 0, peakMult: 1, scale: {},      // gespielte Sekunden, Stand beim Öffnen der letzten Tür, Preis der nächsten, beste Einnahmen und ihr Faktor, Anpassung der Räume
   rooms: 3,                                         // Zahl der offenen Räume. Kirche, Krypta und Ossuary sind immer offen
   last: Date.now(), sound: true, music: true,
+  tut: 0, tips: [],                                 // Schritt im Tutorial (99 = fertig) und schon gezeigte Hinweise, siehe tutorial.js
   altar: null,                                      // Objekte auf dem Altar (Dateinamen). null = noch nie belegt
   sweets: 0, trances: 0,
 });
@@ -72,7 +74,11 @@ export function machineMult(i) {
   }
   return m * (1 + bonus('room', (r) => r.m === MACHINES[i].room) / 100);
 }
-export const machineSps = (i) => (S.owned[i] ? MACHINES[i].p * S.owned[i] * machineMult(i) : 0);
+/** Grundpreis und Grundertrag einer Maschine, angepasst an die Stärke beim Öffnen des Raums (DOOR in daten.js) */
+export const baseCost = (i) => MACHINES[i].c * (S.scale[MACHINES[i].room]?.c || 1);
+export const baseSps = (i) => MACHINES[i].p * (S.scale[MACHINES[i].room]?.p || 1);
+export const upCost = (u) => u.cost * (S.scale[u.room]?.c || 1);
+export const machineSps = (i) => (S.owned[i] ? baseSps(i) * S.owned[i] * machineMult(i) : 0);
 export const rawSps = () => MACHINES.reduce((t, _, i) => t + machineSps(i), 0) * globalMult();
 export const stopped = () => buffs.some((b) => b.stop);
 export const sps = () => (stopped() ? 0 : rawSps());
@@ -114,11 +120,11 @@ export function cast(id) {
   return { k };
 }
 
-const price = (i) => MACHINES[i].c * (1 - artFx('saw'));
+const price = (i) => baseCost(i) * (1 - artFx('saw'));
 export const cost = (i, n) => series(price(i), COST_STEP, S.owned[i], n);
 export const buyMost = (i) => most(price(i), COST_STEP, S.owned[i]);
 const BEFORE = MACHINES.map((m, i) => { const l = inRoom(m.room); return l[l.indexOf(i) - 1]; });   // nächstbilligere Maschine im selben Raum
-export const unlocked = (i) => MACHINES[i].room < S.rooms && (BEFORE[i] === undefined || S.owned[BEFORE[i]] > 0 || S.allTime >= MACHINES[i].c * 0.5);
+export const unlocked = (i) => MACHINES[i].room < S.rooms && (BEFORE[i] === undefined || S.owned[BEFORE[i]] > 0 || S.allTime >= baseCost(i) * 0.5);
 export const chapter = () => CHAPTERS.filter((c) => S.allTime >= c.at).length - 1;
 /* ---------- Frequenz, Reliquien, Artefakte ---------- */
 const freqAt = (v) => (v < 10 ? 0 : Math.log10(v) * FREQ.per);
@@ -182,10 +188,25 @@ export const openRooms = () => (peek ? ROOMS.length : S.rooms);
 export const visiting = () => room >= S.rooms;
 export function enterRoom(r) { if (r < 0 || r >= openRooms()) return false; if (fight) endTrial(false); room = r; streak = heat = melt = petals = 0; return true; }
 /** Öffnet die Tür zum nächsten Raum. Räume bleiben auch nach einem Reboot offen. */
+/** So viele Sekunden muss man noch spielen, bis der nächste Wächter wach ist */
+export const doorLeft = () => (S.rooms >= ROOMS.length ? 0 : Math.max(0, DOOR.minutes[S.rooms - CRYPT - 2] * 60 - (S.played - S.doorAt)));
+/** Preis der nächsten Tür. Unendlich, solange der Wächter schläft */
+export const doorPrice = () => (S.rooms < ROOMS.length && S.ask > 0 ? S.ask : Infinity);
+let quiet = 1e9;                                    // Sekunden seit der letzten Berührung
+const awake = () => { quiet = 0; };
+/** Spieluhr, beste Einnahmen und der Wächter der nächsten Tür */
+function clock(dt) {
+  if ((quiet += dt) < DOOR.idle) S.played += dt;
+  const calm = buffMult() * buffs.reduce((m, b) => m * (b.mach || 1), 1), now = rawSps() / calm; if (now > S.peak) { S.peak = now; S.peakMult = globalMult() / calm; }
+  if (S.ask || S.rooms >= ROOMS.length || doorLeft() > 0) return;
+  const v = Math.max(100, S.peak * DOOR.ask), e = 10 ** (Math.floor(Math.log10(v)) - 1); S.ask = Math.round(v / e) * e; emit('door', S.rooms);
+}
 export function buyRoom() {
   const R = ROOMS[S.rooms];
-  if (!R || S.signals < R.cost) return false;
-  S.signals -= R.cost; S.rooms++; save();
+  if (!R || S.signals < doorPrice()) return false;
+  const l = inRoom(S.rooms), first = MACHINES[l[0]], rate = Math.max(1, S.peak);
+  S.scale[S.rooms] = { c: (rate * DOOR.first) / first.c, p: (rate * DOOR.first) / DOOR.payback / (first.p * Math.max(1, S.peakMult)) };
+  S.signals -= doorPrice(); S.rooms++; S.doorAt = S.played; S.ask = 0; save();
   return true;
 }
 // wendet die Besonderheit des Raums auf einen Klick an
@@ -243,10 +264,11 @@ export const comboState = () => ({ p: combo / TAP.full, mult: comboMult(), tier:
 /** Regeln für die Punkte. level = Kombo: je höher, desto mehr und schneller. rage = wütender Wächter: sie wandern */
 export const pointRules = () => { const f = tapRules(); return { life: fight ? TRIAL.life : f.life, gold: buffs.some((b) => b.golden) ? 1 : f.gold, slack: f.slack, level: fight?.angry ? 1 : combo / TAP.full, rage: !!fight?.angry }; };
 /** Daneben getippt: bringt nichts und kostet einen Teil der Kombo. Ergebnis: Kombo vorher (0 bis 1) */
-export function miss() { const p = combo / TAP.full; if (ROOMS[room].grow) petals = Math.floor(petals * (feature(room).keep || 0.5)); combo *= TAP.miss; full = false; if (fight) { fight.slips = (fight.slips || 0) + 1; fight.hp = Math.min(fight.max, fight.hp + fight.max * TRIAL.slip * tough(fight.n)); emit('strike', fight); if (Math.random() < TRIAL.fall[Math.min(fight.slips, TRIAL.fall.length) - 1]) { fight.fell = true; endTrial(false); } } return p; }
+export function miss() { awake(); const p = combo / TAP.full; if (ROOMS[room].grow) petals = Math.floor(petals * (feature(room).keep || 0.5)); combo *= TAP.miss; full = false; if (fight) { fight.slips = (fight.slips || 0) + 1; fight.hp = Math.min(fight.max, fight.hp + fight.max * TRIAL.slip * tough(fight.n)); emit('strike', fight); if (Math.random() < TRIAL.fall[Math.min(fight.slips, TRIAL.fall.length) - 1]) { fight.fell = true; endTrial(false); } } return p; }
 function addCombo(n) { combo = Math.min(TAP.full, combo + n); comboT = tapRules().keep; if (combo >= TAP.full && !full) { full = true; S.trances++; } }
 /** Ein kleiner Punkt getroffen. Ergebnis: Signale */
 export function swipeNode({ gold } = {}) {
+  awake();
   comboT = tapRules().keep; const R = ROOMS[room], f = feature(room); let v = clickValue() * TAP.node * comboMult() * (gold ? goldPower() : 1);
   if (R.heat) { v *= 1 + heat * (f.max - 1); heat = Math.min(1, heat + f.perClick); } else if (melt > 0) v *= f.mult;
   units += TAP.node * comboMult();
@@ -255,6 +277,7 @@ export function swipeNode({ gold } = {}) {
 }
 /** Ein großer Punkt getroffen, er schließt die Runde ab. gold = goldene Runde, perfect = seit dem letzten großen nichts verfehlt oder verpasst, size = Gewicht */
 export function swipeFinish({ gold, perfect, size = 8 } = {}) {
+  awake();
   addCombo(TAP.combo + (gold ? 2 : 0) + (perfect ? 1 : 0));
   let { v, special, jackpot } = roomClick(clickValue() * TAP.finish * (size / 8) * (perfect ? TAP.perfect : 1) * comboMult(), perfect);
   units += TAP.finish * (size / 8) * (perfect ? TAP.perfect : 1) * comboMult();
@@ -322,8 +345,8 @@ export function buy(i, n) {
 }
 export function buyUpgrade(id) {
   const u = UPGRADES.find((x) => x.id === id);
-  if (!u || has(id) || !u.req(S) || S.signals < u.cost) return false;
-  S.signals -= u.cost; S.ups.push(id);
+  if (!u || has(id) || !u.req(S) || S.signals < upCost(u)) return false;
+  S.signals -= upCost(u); S.ups.push(id);
   return true;
 }
 export function levelUp(r) {
@@ -403,7 +426,7 @@ export function reboot(path, test = false) {
 /* ---------- Fortschritt ---------- */
 let hand = 0;
 export function tick(dt) {
-  gain(sps() * dt); measure(dt);
+  gain(sps() * dt); measure(dt); clock(dt);
   if (fight) { fight.hp = Math.min(fight.max, fight.hp + fight.max * TRIAL.heal * tough(fight.n) * dt); if ((fight.left -= dt) <= 0) endTrial(false); }
   if (heat > 0) heat = Math.max(0, heat - feature(room).cool * dt);
   if (melt > 0) melt = Math.max(0, melt - dt);
@@ -430,7 +453,8 @@ function convert(d) {
 }
 function adopt(d, old = false) {
   S = Object.assign(fresh(), d); const before = d.v !== 2;
-  for (const k of ['signals', 'run', 'allTime', 'clicks', 'bytes', 'firmware', 'spent', 'reboots', 'seal', 'ignite', 'packages', 'glitches', 'ghosts', 'sweets', 'trances', 'candle', 'keeper', 'energy', 'freq', 'best', 'seals', 'trialAt', 'lost', 'pace', 'clean', 'close', 'again', 'left', 'casts', 'bought', 'vowDays']) S[k] = num(S[k]);
+  for (const k of ['signals', 'run', 'allTime', 'clicks', 'bytes', 'firmware', 'spent', 'reboots', 'seal', 'ignite', 'packages', 'glitches', 'ghosts', 'sweets', 'trances', 'candle', 'keeper', 'energy', 'freq', 'best', 'seals', 'trialAt', 'lost', 'pace', 'clean', 'close', 'again', 'left', 'casts', 'bought', 'vowDays', 'played', 'doorAt', 'ask', 'peak']) S[k] = num(S[k]);
+  S.peakMult = Math.max(1, num(d.peakMult)); S.scale = Object.fromEntries(Object.entries(d.scale || {}).filter(([k, q]) => ROOMS[k] && num(q?.c) > 0 && num(q?.p) > 0));
   S.owned = MACHINES.map((_, i) => num(d.owned?.[i]));
   S.vows = d.vows && Array.isArray(d.vows.list) && Array.isArray(d.vows.done) && d.vows.list.every((id) => VOW_LIST.some((v) => v.id === id)) ? d.vows : null; S.relics = { ...d.relics }; S.lv = { ...d.lv }; S.art = Object.fromEntries(Object.entries(d.art || {}).filter(([k, l]) => ART_BY[k] && num(l) > 0)); S.skills = { ...d.skills }; S.keeper = Math.max(1, S.keeper); S.ups = (Array.isArray(d.ups) ? d.ups : []).filter((id) => UPGRADES.some((u) => u.id === id));
   if (before) convert(d); delete S.perks; delete S.cd; delete S.notes; S.ach = (Array.isArray(d.ach) ? d.ach : []).filter((id) => ACH.some((a) => a.id === id));
@@ -438,6 +462,7 @@ function adopt(d, old = false) {
   S.altar = Array.isArray(d.altar) ? d.altar.filter((f) => S.relics[f] && OBJECTS.some((o) => o.file === f)) : null; if (S.altar) S.altar = S.altar.slice(0, altarSlots());
   if (old) S.rooms = (d.rooms || 1) + 1;                                 // in KELLERSIGNAL gab es die Kirche noch nicht
   if (d.order !== 2 && !old) reorder(d); S.order = 2;
+  S.tut = d.tut === undefined ? (S.clicks ? 99 : 0) : num(d.tut); S.tips = Array.isArray(d.tips) ? d.tips : [];      // wer schon spielt, bekommt kein Tutorial
   S.rooms = Math.min(Math.max(CRYPT + 2, S.rooms | 0), ROOMS.length);
   fight = null; delete S.room; delete S.scan; room = 0; streak = heat = melt = combo = 0;
 }

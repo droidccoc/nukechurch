@@ -13,10 +13,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=IM+Fell+DW+Pica+SC&family=IM+Fell+DW+Pica:ital@1&family=IM+Fell+English&family=IM+Fell+English+SC&display=swap" rel="stylesheet" />
-<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+<link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-  <script type="module" crossorigin src="./assets/index-CTilM1OP.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CtUVHlVp.css">
+  <script type="module" crossorigin src="./assets/index-jEdUMcXY.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-B6lCoE3s.css">
 </head>
 <body>
 <!-- Startbildschirm, gleich aufgebaut wie die Ladebildschirme der Räume: Bild der Kirche mit dem Schriftzug zwischen den Türmen, darunter Prozentzahl und Balken.
@@ -56,14 +57,14 @@
 
 <div class="ui bottom" id="bottom">
   <div id="result"><div class="rar" id="rRarity"></div><div class="name" id="rName"></div></div>
-  <div class="sub" id="subtitle">A new object every 24 hours</div>
+  <div class="sub" id="subtitle">Up to two packages wait for you here</div>
+  <!-- Spielen: direkt in den zuletzt besuchten Raum -->
+  <button class="fader" id="playBtn"><span class="txt">Play</span><i class="knob"></i></button>
   <button class="fader" id="openBtn"><span class="txt">Open package</span><i class="knob"></i></button>
-  <!-- Gang durch die Kirche: zurück, Sammlung oder Päckchen, weiter hinein -->
+  <!-- Sammlung beim Päckchen, Reliquien bei Baba. Gegangen wird nur mit Wischen -->
   <div class="row" id="naveRow">
-    <button class="round" id="naveBack" aria-label="Back towards the package"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9 10 9-10"/></svg></button>
     <button class="strip" id="collBtn">Collection</button>
-    <button class="fader small" id="naveHome"><span class="txt">Package</span><i class="knob"></i></button>
-    <button class="round" id="naveOn" aria-label="Further in, to the keepers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l9-10 9 10"/></svg></button>
+    <button class="strip" id="relicBtn">Relics<i id="relBadge"></i></button>
   </div>
 </div>
 
@@ -77,9 +78,7 @@
   </div>
   <div class="ui bottom">
     <div class="row">
-      <button class="round" id="nearer" aria-label="Back towards the stairs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9 10 9-10"/></svg></button>
-      <button class="fader small" id="closeColl"><span class="txt">Back up</span><i class="knob"></i></button>
-      <button class="round" id="deeper" aria-label="Further in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l9-10 9 10"/></svg></button>
+      <button class="strip" id="objBtn">Objects<i id="objBadge"></i></button>
     </div>
   </div>
 </div>
@@ -107,13 +106,12 @@
   </div>
   <button class="pill" id="homeBtn" data-room="0">‹ Back to church</button>
   <button class="pill hidden" id="trialBtn">Trial</button>
-  <button class="pill hidden" id="bossBtn">Bosses</button>
   <button class="pill gold" id="pilotStop">Autopilot · stop</button>
   <!-- TEST: alle Räume ansehen. Zum Entfernen diese Zeile löschen -->
   <button class="pill" id="peekBtn">Test: view all rooms</button>
   <button class="pill testOnly" id="testBoss">Test: boss fight</button>
   <button class="pill testOnly" id="testPrestige">Test: prestige</button>
-  <button class="pill testOnly" id="resetTimer">Test: new daily package</button>
+  <button class="pill testOnly" id="resetTimer">Test: next package now</button>
 </div>
 <aside id="shopPanel" class="box3"><h2 id="shopTitle">Church</h2><div id="shop"></div></aside>
 <div id="side"><div id="buffs"></div><div id="abilities"></div></div>
@@ -123,15 +121,23 @@
 <div id="combo" aria-hidden="true"><span id="comboText"></span><i></i></div>
 <div id="drawer">
   <div id="tabs">
-    <button data-t="shop" class="mobile"><b>Machines</b></button><button data-t="up"><b>Upgrades</b><i id="upBadge"></i></button><button data-t="relics"><b>Relics</b><i id="relBadge"></i></button>
-    <button data-t="obj"><b>Objects</b><i id="objBadge"></i></button><button data-t="vows"><b>Vows</b><i id="vowBadge"></i></button><button data-t="ach"><b>Trophies</b></button><button data-t="opt"><b>Options</b></button>
+    <button data-t="shop" class="mobile"><b>Machines</b></button><button data-t="up"><b>Upgrades</b><i id="upBadge"></i></button>
+    <button data-t="vows"><b>Vows</b><i id="vowBadge"></i></button><button data-t="ach"><b>Trophies</b></button><button data-t="boss"><b>Bosses</b></button><button data-t="opt"><b>Options</b></button>
   </div>
   <div id="tabbody" class="box3 hidden"></div>
 </div>
 <!-- Ladebildschirm beim Betreten eines Raums: der Wächter dahinter ist 3D (src/klicker/laden.js) -->
 <div id="laden" class="ladeBild" role="status" aria-live="off"><div id="ladeName"></div><div class="ladeUnten"><p id="ladeText"></p><div class="ladeZeile"><b id="ladeZahl">0%</b><i></i></div><p id="ladeRegel"></p></div></div>
+<!-- Wie man geht: erscheint, wenn man eine Weile nichts tut -->
+<div id="walkHint" aria-hidden="true"></div>
+<!-- Buch am Pult in der Krypta: Objekte verwalten (src/klicker/buch.js) -->
+<div id="book" role="dialog" aria-label="Objects"><button id="bookClose">Close</button><div class="paper"><div class="leaf l"></div><div class="leaf r"></div><div class="flip"></div><button id="bookPrev" aria-label="Previous page"></button><button id="bookNext" aria-label="Next page"></button></div></div>
+<!-- Text zu Seal und Ignite, während Baba am Altar den Neustart macht -->
+<div id="ritus" role="status"><div id="riteName"></div><p id="riteText"></p></div>
 <div id="blende" aria-hidden="true"><div id="blendeText"></div></div>
 <div id="toast" role="status"></div>
+<!-- Tutorial: Sprechblase, Schritte in src/klicker/tutorial.js -->
+<div id="coach" role="status"><p id="coachText"></p><div><span id="coachNum"></span><button id="coachSkip">Skip tutorial</button><button id="coachNext">Next</button></div></div>
 <!-- neue Trophäe: goldene Plakette oben rechts -->
 <div id="cup" role="status" aria-hidden="true"><i></i><div><small>Trophy unlocked</small><b></b><span></span></div></div>
 <div id="modal" class="hidden" role="dialog" aria-modal="true"><div class="box box3" id="modalBox"></div></div>

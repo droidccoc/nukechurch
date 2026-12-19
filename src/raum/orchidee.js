@@ -1,9 +1,11 @@
 // Das große Tor als Orchideenwesen: ein symmetrisches, rosa Blütentier mit Hörnern, Flügeln mit weißen Ringen, gesprenkelten
 // Blütenblättern und langen roten Fäden bis zum Boden. In der Mitte ein Auge mit Perle. Jedes Blatt hat einen weißen Schein
 // wie mit der Airbrush. Dahinter durch die Öffnung: blauer Himmel und verschneite Berge, also das Draußen.
+// Davor sind zwei Torflügel, die zwei große Hände zuhalten. Erst wenn alle Bedingungen erfüllt sind, lassen sie los.
 // Über allem schweben drei rote Ovale, eins je Bedingung (Räume, Prüfungen, Objekte): dunkel, solange sie offen ist, leuchtend, wenn erfüllt.
 import * as THREE from './three-raum.js';
 import { bboxUV, glowPoints, lancetPath, makeCanvas, pipe, shine, toTex, v3 } from './formen.js';
+import { softArm, softHand, thermalMaterial } from '../klicker/heiliger.js';
 
 /* ============ HIER STELLST DU DAS TOR EIN ============ */
 const ORCHID = { cy: 2.7, sway: 0.05, glow: 0.6, z: 0.35 };          // Höhe der Mitte, wie stark die Blätter schwingen, Stärke des Scheins
@@ -32,6 +34,12 @@ function petal(len, w, bend, hook = 0) {
   s.bezierCurveTo(-w * 0.9, len * 0.35, bend * len * 0.3 - w * 0.6, len * 0.8, bend * len + hook, len);
   s.bezierCurveTo(bend * len * 0.6 + w * 0.5, len * 0.75, w * 1.1, len * 0.3, w * 0.2, 0); s.closePath();
   return bboxUV(new THREE.ShapeGeometry(s, 24));
+}
+function leafTex() {                            // Torflügel wie ein Blütenblatt: dunkles Violett mit rosa Adern, damit Blüte und Hände sich abheben
+  if (textures.has('leaf')) return textures.get('leaf');
+  const [c, g] = makeCanvas(96, 220), l = g.createLinearGradient(0, 0, 96, 220); l.addColorStop(0, '#6a4ab8'); l.addColorStop(0.5, '#3c1c7c'); l.addColorStop(1, '#160a3c'); g.fillStyle = l; g.fillRect(0, 0, 96, 220);
+  g.lineWidth = 2; for (let i = 0; i < 12; i++) { g.strokeStyle = i % 2 ? 'rgba(255,138,200,.8)' : 'rgba(120,200,255,.45)'; g.beginPath(); g.moveTo(0, 214 - i * 4); g.bezierCurveTo(26 + i * 2, 190 - i * 14, 60, 170 - i * 14, 96, 150 - i * 15); g.stroke(); }
+  const t = toTex(c); t.magFilter = THREE.NearestFilter; textures.set('leaf', t); return t;
 }
 /** Baut das Orchideentor. Ergebnis: { group, setGoals(list), update(t) } */
 export function buildOrchid({ frame = true } = {}) {
@@ -63,11 +71,28 @@ export function buildOrchid({ frame = true } = {}) {
     add(g, pipe(lancetPath(W + 0.16, H + 0.1).getPoints().slice(0, -1).map((q) => v3(q.x, q.y, 0.06)), 0.07, 90, true, 8), shine('chrome'));
     add(g, pipe(lancetPath(W + 0.5, H + 0.34).getPoints().slice(0, -1).map((q) => v3(q.x, q.y - 0.05, 0.04)), 0.045, 90, true, 6), shine('pearl'));
   }
-  let goals = [0, 0, 0];
+  // Zwei Torflügel mit Guckloch nach draußen, und zwei große Hände, die sie zuhalten. Erst wenn alles erfüllt ist, lassen sie los
+  const LW = 3.3 / 2, outline = lancetPath(3.3, 5.6).getPoints(24), leafMat = new THREE.MeshBasicMaterial({ map: leafTex(), side: THREE.DoubleSide, fog: false });
+  const leaves = [1, -1].map((s) => {
+    const p = new THREE.Group(); p.position.set(s * LW, 0, 0.1); g.add(p); const half = outline.filter((q) => q.x * s >= 0.03), top = Math.max(...half.map((q) => q.y)); half.sort((a, b) => a.y - b.y || s * (b.x - a.x));
+    const edge = half.filter((q) => q.y > 0.01), sh = new THREE.Shape(); sh.moveTo(s * 0.05 - s * LW, 0); sh.lineTo(0, 0); edge.forEach((q) => sh.lineTo(q.x - s * LW, q.y)); sh.lineTo(s * 0.05 - s * LW, top - 0.02); sh.closePath();
+    [[0.86, 3.75, 0.3, 0.62], [0.95, 0.95, 0.34, 0.5]].forEach(([x, y, a, b]) => { const h = new THREE.Path(); h.absellipse(s * x - s * LW, y, a, b, 0, Math.PI * 2); sh.holes.push(h); add(p, new THREE.TorusGeometry(1, 0.06, 7, 36).scale(a, b, 0.6).translate(s * x - s * LW, y, 0.02), shine('pearl')); });
+    const geo = new THREE.ShapeGeometry(sh, 24), pos = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < pos.count; i++) uv.setXY(i, Math.abs(pos.getX(i) + s * LW) / LW, pos.getY(i) / 5.6);
+    add(p, geo, leafMat); add(p, pipe([v3(s * 0.06 - s * LW, 0, 0.03), v3(s * 0.06 - s * LW, top * 0.5, 0.03), v3(s * 0.06 - s * LW, top - 0.05, 0.03)], 0.035, 12, false, 6), shine('chrome')); return { p, s };
+  });
+  const uSkin = { value: 0 }, skin = thermalMaterial(uSkin, { value: 0.1 }), grips = [1, -1].map((s) => {
+    const y = s > 0 ? 1.62 : 1.2, q = new THREE.Group(); g.add(q); add(q, softArm([[3.3, -0.5, 0.45, 0.4], [2.5, 0.0, 0.75, 0.34], [1.8, y - 0.4, 0.95, 0.27], [1.16, y - 0.08, 0.92, 0.15]], s, 0.4), skin);
+    const hand = softHand(skin, s); hand.g.scale.setScalar(0.7); hand.g.position.set(s * 0.86, y + 0.05, 0.9); hand.g.rotation.z = s * (Math.PI / 2 - 0.2); q.add(hand.g); return { q, hand, s };
+  });
+  let goals = [0, 0, 0], free = 0, last = null;
   return { group: g,
     setGoals(list) { goals = list.map((q) => Math.min(1, q)); },
     update(t) {
-      const k = (goals[0] + goals[1] + goals[2]) / 3;
+      const k = (goals[0] + goals[1] + goals[2]) / 3, dt = last === null ? 9 : Math.min(0.1, Math.max(0, t - last)); last = t; uSkin.value = t;
+      // Alle paar Sekunden drückt das Tor von innen, die Hände halten dagegen
+      free += ((k >= 1 ? 1 : 0) - free) * Math.min(1, dt * 1.6); const push = Math.max(0, Math.sin(t * 0.85)) ** 10 * (1 - free), shiver = push * Math.sin(t * 46) * 0.012;
+      leaves.forEach(({ p, s }) => { p.rotation.y = s * (push * 0.045 - free * 1.75); p.visible = free < 0.985; });
+      grips.forEach(({ q, hand, s }, i) => { q.visible = free < 0.985; q.position.set(s * (free * 2.6 + shiver), -free * 0.8 + Math.sin(t * 0.8 + i) * 0.015, push * 0.09 + shiver); hand.bend(-0.16 - push * 0.14 + free * 0.3, (n) => Math.sin(t * 1.1 + n * 0.9 + i * 2) * 0.03 * (1 - push)); });
       parts.forEach(({ p, rot, n, s }) => { p.rotation.z = rot + s * Math.sin(t * 0.9 + n * 0.7) * ORCHID.sway * (n === 3 ? 1.6 : 1) + s * k * 0.08; });
       threads.forEach(({ m, s }, i) => { m.rotation.z = s * Math.sin(t * 0.7 + i) * 0.02; });
       body.position.y = C + Math.sin(t * 0.8) * 0.05; eye.rotation.y = Math.sin(t * 0.6) * 0.25; pearl.position.x = Math.sin(t * 0.6) * 0.05; glowMat.opacity = ORCHID.glow * (0.8 + 0.2 * Math.sin(t * 1.7));
