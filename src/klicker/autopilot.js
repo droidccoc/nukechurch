@@ -2,7 +2,7 @@
 // Er gibt nur Signale aus. Neustart, Reliquien, Objekte und das tägliche Päckchen bleiben beim Menschen, es sei denn, „Reboots“ ist eingeschaltet.
 // Nebenbei führt er Protokoll. Beim Entwickeln landet es auf dem Rechner in tester/protokolle/ und wird vom Test-Agenten ausgewertet.
 import * as G from './spiel.js';
-import { nextBuy, nextCast, spendRelics, wantsReboot, wantsTrial } from './strategie.js';
+import { nextBuy, nextCast, wantsReboot, wantsTrial } from './strategie.js';
 
 /* ============ HIER STELLST DU DEN AUTOPILOTEN EIN ============ */
 const PILOT = { bits: 6.39, wobble: 8, pause: 0.15, slip: 0.01, shop: 0.9, look: 4, rest: 4, log: 30 };   // Tempo des Fingers in Bit je Sekunde (gemessen an Menschen, siehe tester/mensch.mjs), Zittern in Bildpunkten, Pause nach jedem Punkt, Anteil der Fehlgriffe, Sekunden zwischen Käufen, so lange bleiben Fenster offen, Ruhe nach einer Berührung, Abstand der Protokollzeilen
@@ -16,7 +16,7 @@ export function buildAutopilot(H) {
   const id = Math.random().toString(36).slice(2, 8), log = { t: 0, since: 0, next: PILOT.log, frames: 0, slow: 0, worst: 0, pat: 0, miss: 0, buys: {}, broke: 0, events: [] };
   const note = (what, name) => { if (on && log.events.length < 60) log.events.push([Math.round(log.t), what, name]); };
   const send = () => {
-    const S = G.S, row = { id, t: Math.round(log.t), zeit: new Date().toISOString(), bild: [innerWidth, innerHeight], touch: matchMedia('(pointer: coarse)').matches, raum: G.room, raeume: S.rooms, signale: S.signals, proSek: G.sps(), wisch: G.clickValue(), lauf: S.run, freq: G.freq(), keeper: S.keeper, reliquien: G.relicsFree(), neustart: G.relicGain(), muster: log.pat, fehler: log.miss, fps: Math.round(log.frames / Math.max(1, log.t - log.since)), ruckler: log.slow, laengstesBild: Math.round(log.worst), kaeufe: log.buys, ohneKauf: Math.round(log.broke), ereignisse: log.events };
+    const S = G.S, row = { id, t: Math.round(log.t), zeit: new Date().toISOString(), bild: [innerWidth, innerHeight], touch: matchMedia('(pointer: coarse)').matches, raum: G.room, raeume: S.rooms, signale: S.signals, proSek: G.sps(), wisch: G.clickValue(), lauf: S.run, freq: G.freq(), keeper: S.keeper, artefakte: G.artLevels(), neustart: G.riseLevels(), muster: log.pat, fehler: log.miss, fps: Math.round(log.frames / Math.max(1, log.t - log.since)), ruckler: log.slow, laengstesBild: Math.round(log.worst), kaeufe: log.buys, ohneKauf: Math.round(log.broke), ereignisse: log.events };
     if (import.meta.env.DEV) fetch('/__protokoll', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(row) }).catch(() => {});
     Object.assign(log, { since: log.t, frames: 0, slow: 0, worst: 0, pat: 0, miss: 0, buys: {}, broke: 0, events: [] });
   };
@@ -33,7 +33,7 @@ export function buildAutopilot(H) {
   }
   function trade() {
     // Nach dem Neustart öffnet sich das Menü, das würde ihn anhalten, deshalb closeMenu
-    if (!G.fight && reboots && wantsReboot(G)) { note('Neustart', '+' + G.relicGain()); G.reboot(G.S.reboots % 2 ? 'ignite' : 'seal'); spendRelics(G, (n) => note('Artefakt', n)); H.closeMenu(); H.render(); return; }
+    if (!G.fight && reboots && wantsReboot(G)) { note('Wiederbelebung', '+' + G.riseLevels()); G.reboot().forEach((q) => note('Artefakt', q.a.n + ' ' + q.to)); H.closeMenu(); H.render(); return; }
     if (!G.fight && wantsTrial(G)) { H.trial(); return; }
     const k = nextCast(G); if (k && G.cast(k.id)) { log.buys.Faehigkeit = (log.buys.Faehigkeit || 0) + 1; H.say(k.n); H.render(); return; }
     if (G.fight) return;                          // im Kampf nicht einkaufen und vor allem keine Tür öffnen, sonst ist er verloren
@@ -55,7 +55,7 @@ export function buildAutopilot(H) {
       log.t += dt; log.frames++; if (ms > 50) log.slow++; log.worst = Math.max(log.worst, ms); if ((broke += dt) > 5) log.broke += dt; if (log.t >= log.next) { log.next = log.t + PILOT.log; send(); }
       if ((hold -= dt) > 0) return;
       const box = document.getElementById('modal');
-      if (!box.classList.contains('hidden')) { lift(); if ((look += dt) > PILOT.look) { look = 0; const b = [...box.querySelectorAll('button')].find((q) => SAFE.includes(q.textContent.trim())); b?.click(); } return; }
+      if (!box.classList.contains('hidden')) { lift(); if ((look += dt) > PILOT.look) { look = 0; const b = [...box.querySelectorAll('button')].find((q) => SAFE.includes(q.dataset.name)); b?.click(); } return; }
       look = 0;
       if (document.body.classList.contains('drawer')) { lift(); return; }                            // Menü offen: nicht dazwischenfunken
       if (!H.ready()) { lift(); if (H.idle() && (pause -= dt) < 0) { pause = 3; H.goRoom(G.S.rooms - 1); } return; }

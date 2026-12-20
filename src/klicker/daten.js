@@ -13,7 +13,7 @@ export const ROOMS = [
   { n: 'Church', cost: 0, color: '#a8dcf5' },                                       // Hauptraum: hier sind die Türen und das tägliche Päckchen
   { n: 'Crypt', cost: 0, color: '#8ff0e0' },                                        // Sammlungsraum
   { n: 'Ossuary', cost: 0, color: '#9fd8ea', target: 'The Ribcage', d: 'The whole room breathes. Something warm is glowing between the ribs.',
-    burst: { every: 3, mult: 8 }, word: 'EXHALE', meter: 'Exhale', rule: 'Every 3rd big point opens the ribs and counts 8 times.' },
+    burst: { every: 3, mult: 4 }, word: 'EXHALE', meter: 'Exhale', rule: 'Every 3rd big point opens the ribs and counts 4 times.' },
   { n: 'Server Room', ask: 'The cables in there are still warm. Feed me, and I will let you feel them.', cost: 3e9, color: '#6f8fe0', target: 'The Gyre', d: 'The racks were set into the old window frames. At their centre the arches never stopped turning.',
     heat: { max: 4, perClick: 0.035, cool: 0.11 }, meter: 'Heat', rule: 'Fast taps heat the arches. At full heat everything counts 4 times.' },
   { n: 'Organ Chamber', ask: 'Father Albin gave me this key. He said: only for those who are loud enough.', cost: 3e10, color: '#ffcf6a', target: 'The Helix', d: 'Father Albin wired the organ to the reactor. It plays by itself at night.',
@@ -42,12 +42,12 @@ const PLACE = []; LOOKS.forEach((d, p) => { PLACE[d] = p; });
 export function byRoom(t) { const o = Array.isArray(t) ? [] : {}; for (const k of Object.keys(t)) { const p = PLACE[k]; o[p ?? k] = t[k]; } return o; }
 export const CRYPT = 1;
 
-/* ============ WANN DIE TÜREN AUFGEHEN ============ */
-// minutes = Spielminuten seit der vorigen Tür, für den zweiten bis letzten Raum. Zusammen 7200 Minuten: bei 40 Minuten am Tag geht der letzte Raum nach 180 Tagen auf.
-// Es zählt nur Zeit, in der man spielt: idle = so viele Sekunden nach der letzten Berührung läuft die Uhr noch weiter.
-// Ist die Zeit um, nennt der Wächter seinen Preis: ask Sekunden der besten Einnahmen. Die Preise oben in ROOMS gelten nicht mehr.
+/* ============ PREISE DER TÜREN ============ */
+// cost = Signale für den zweiten bis letzten Raum. Ausgemessen mit tester/zeitplan.mjs für 40 Minuten am Tag: Spielzeit bis dahin ungefähr 20 min, 70 min, 2,7 h, 5,7 h, 10 h, 17 h, 33 h, 60 h und 115 h (knapp sechs Monate).
+// Die Preise oben in ROOMS gelten nicht mehr.
 // first und payback passen die Maschinen des neuen Raums an die eigene Stärke an: Die erste kostet first Sekunden Einnahmen und bezahlt sich in payback Sekunden ab.
-export const DOOR = { minutes: [25, 40, 75, 140, 270, 505, 950, 1795, 3400], idle: 120, ask: 60, first: 60, payback: 400 };
+export const DOOR = { cost: [1.2e7, 2.5e14, 5e27, 3e40, 5e53, 5e71, 5e85, 2e100, 2e115], first: 60, payback: 800 };
+ROOMS.forEach((R, r) => { if (r > 2) R.cost = DOOR.cost[r - 3]; });
 
 /* ============ MASCHINEN ============ */
 // c = Grundkosten, p = Signale pro Sekunde je Stück. Reihenfolge nicht ändern und neue nur hinten anhängen, sonst passen alte Spielstände nicht.
@@ -110,29 +110,38 @@ export const MACHINES = [
 export const inRoom = (r) => MACHINES.map((m, i) => i).filter((i) => MACHINES[i].room === r).sort((a, b) => MACHINES[a].c - MACHINES[b].c);
 // Maschinen entwickeln sich: ab so vielen Stück erreichen sie die nächste Form (Aussehen: maschinen.js). RESONANCE = Bonus je Form der beiden Nachbarn in der Liste
 export const EVOLVE = [1, 10, 25, 50, 100, 150, 200, 300], FORMS = ['Seed', 'Orbit', 'Root', 'Twin', 'Crown', 'Shell', 'Cord', 'Ascended'], RESONANCE = 0.03;
+MACHINES.forEach((m) => { if (m.room === 2) m.p *= 0.1; });       // die ersten Maschinen helfen nur mit, am Anfang soll man durch die eigenen Wächterstufen vorankommen
 export const formOf = (n) => EVOLVE.filter((e) => n >= e).length;
 // Sprünge: an jeder Stufe aus at wird die Maschine mult-mal so stark, danach alle every Stück weiter, ohne Ende
-export const MILE = { at: [10, 25, 50, 100, 150, 200, 300], every: 100, mult: 2 };
-export const milesOf = (n) => MILE.at.filter((a) => n >= a).length + (n >= 400 ? Math.floor((n - 300) / MILE.every) : 0);
-export const nextMile = (n) => MILE.at.find((a) => a > n) ?? 300 + (Math.floor((n - 300) / MILE.every) + 1) * MILE.every;
+export const MILE = { at: [10, 25], every: 25, mult: 2 };
+export const milesOf = (n) => MILE.at.filter((a) => n >= a).length + Math.max(0, Math.floor((n - MILE.at.at(-1)) / MILE.every));
+export const nextMile = (n) => MILE.at.find((a) => a > n) ?? MILE.at.at(-1) + (Math.floor((n - MILE.at.at(-1)) / MILE.every) + 1) * MILE.every;
+/** Letzter Sprung davor, für den Fortschrittsbalken */
+export const lastMile = (n) => (n < MILE.at.at(-1) ? MILE.at.filter((a) => a <= n).at(-1) || 0 : MILE.at.at(-1) + Math.floor((n - MILE.at.at(-1)) / MILE.every) * MILE.every);
 /* Gaben: Ab dem zweiten Sprung (25 Stück) stärkt eine Maschine mit jedem weiteren Sprung auch alles andere. [Wert, Prozent je Sprung]
    Werte: all = alles | swipe = Wischer | gold = goldene Muster | crit = Chance auf 10-fach | mach = alle Maschinen */
 const GIFTS = [['swipe', 15], ['mach', 6], ['gold', 12], ['all', 4], ['crit', 0.4]];
 export const giftOf = (i) => GIFTS[i % GIFTS.length];
 export const giftSteps = (n) => Math.max(0, milesOf(n) - 1);
-export const STAT = { all: (v) => `everything +${v} %`, swipe: (v) => `taps +${v} %`, mach: (v) => `all machines +${v} %`, gold: (v) => `golden points +${v} %`, crit: (v) => `critical chance +${v} %`, relic: (v) => `relics +${v} %`, energy: (v) => `energy +${v} % faster` };
+export const STAT = { all: (v) => `everything +${v} %`, swipe: (v) => `taps +${v} %`, mach: (v) => `all machines +${v} %`, gold: (v) => `golden points +${v} %`, crit: (v) => `critical chance +${v} %`, energy: (v) => `energy +${v} % faster` };
 
 /* ============ WÄCHTER (DU) ============ */
-// Der Spieler selbst. Stufe = Wischstärke, alle jump Stufen wird sie mult-mal so groß, und Wischer bekommen pct Prozent der Signale pro Sekunde dazu (höchstens pctMax)
-export const KEEPER = { base: 25, step: 1.2, jump: 25, mult: 2, pct: 0.25, pctMax: 2 };
+// Der Spieler selbst. Stufe = Wischstärke, alle jump Stufen wird sie mult-mal so groß, und Wischer bekommen pct Prozent der Signale pro Sekunde dazu (höchstens pctMax).
+// Ab Stufe drive + jump treibt er auch die Maschinen an. damp: wie stark Kombo, Gold und Treffer auf diesen Anteil wirken (0 bis 1), tap: ebenso für Tipp-Boni aus Objekten, ghost: Wert eines unsichtbaren Tipps.
+// Ab dem offenen Raum late sinkt der Anteil je Raum auf das fade-Fache, damit am Ende die Maschinen mehr tragen
+export const KEEPER = { base: 80, step: 1.4, jump: 10, mult: 2, pct: 0.65, pctMax: 32, fade: 0.58, late: 9, damp: 0.2, drive: 30, tap: 0.4, ghost: 0.6 };
+// Wer weg ist, bekommt rate der Einnahmen, und ab dem offenen Raum from je Raum per mehr. So tragen die Maschinen das späte Spiel
+export const AWAY = { rate: 0.5, from: 8, per: 1.5 };
+// Obergrenzen, damit hoch verbesserte Objekte nichts sprengen: Energie und Dauer der Fähigkeiten höchstens so viel mal, kritische Treffer höchstens so viel Prozent
+export const LIMIT = { energy: 2, skill: 1.5, crit: 30 };
 /* Fähigkeiten: at = Stufe des Wächters, ab der man sie kaufen kann, energy = Energie je Einsatz, cost = Signale für Stufe 1, step = Preis je weiterer Stufe, sec = Dauer.
    power(l) = Wirkung auf Stufe l */
 export const ENERGY = { max: 100, perSec: 0.25, perSwipe: 0.6 };
 export const SKILLS = [
-  { id: 'thunder', n: 'Thunder', icon: 'M13 2L5 13h5l-2 9 9-12h-5z', at: 10, energy: 25, cost: 300, step: 40, sec: 0, color: '#8fd0ff', power: (l) => 40 * 1.5 ** (l - 1), d: (p) => `Strikes at once for ${p} taps.` },
-  { id: 'choir', n: 'Choir of Hands', icon: 'M7 21v-5L4 11l2-1 2 3V5h2v6V3h2v8V4h2v8V6h2v9l-2 6z', at: 25, energy: 35, cost: 2e4, step: 60, sec: 20, color: '#c9b4ff', power: (l) => 2 + l, d: (p) => `Unseen hands send ${p} taps per second for 20 s.` },
-  { id: 'gold', n: 'Golden Hour', icon: 'M12 3l2.6 5.6 6 .7-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.400 9.300l6-.7z', at: 45, energy: 40, cost: 2e6, step: 80, sec: 20, color: '#ffd84a', power: (l) => 1.5 + 0.35 * (l - 1), d: (p) => `Every point is golden for 20 s, worth x${p}.` },
-  { id: 'drive', n: 'Overdrive', icon: 'M3 14a9 9 0 0118 0M12 14l5-6M4 19h16', at: 70, energy: 50, cost: 4e8, step: 100, sec: 25, color: '#ff8a6a', power: (l) => 2 + l, d: (p) => `All machines run x${p} for 25 s.` },
+  { id: 'thunder', n: 'Thunder', icon: 'M13 2L5 13h5l-2 9 9-12h-5z', at: 8, energy: 25, cost: 3e3, step: 40, sec: 0, color: '#8fd0ff', power: (l) => 40 + 5 * (l - 1), d: (p) => `Strikes at once for ${p} taps.` },
+  { id: 'choir', n: 'Choir of Hands', icon: 'M7 21v-5L4 11l2-1 2 3V5h2v6V3h2v8V4h2v8V6h2v9l-2 6z', at: 16, energy: 35, cost: 1e5, step: 60, sec: 20, color: '#c9b4ff', power: (l) => 3 + 0.3 * (l - 1), d: (p) => `Unseen hands send ${p} light taps per second for 20 s.` },
+  { id: 'gold', n: 'Golden Hour', icon: 'M12 3l2.6 5.6 6 .7-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.400 9.300l6-.7z', at: 26, energy: 40, cost: 1e7, step: 80, sec: 20, color: '#ffd84a', power: (l) => 1.5 + 0.08 * (l - 1), d: (p) => `Every point is golden for 20 s, worth x${p}.` },
+  { id: 'drive', n: 'Overdrive', icon: 'M3 14a9 9 0 0118 0M12 14l5-6M4 19h16', at: 38, energy: 50, cost: 2e9, step: 100, sec: 25, color: '#ff8a6a', power: (l) => 3 + 0.12 * (l - 1), d: (p) => `All machines run x${p} for 25 s.` },
 ];
 
 /* ============ FREQUENZ ============ */
@@ -146,9 +155,9 @@ const BONUS = {
   'objekt01.glb': { fx: 'sps', v: 5 }, 'objekt02.glb': { fx: 'click', v: 10 }, 'objekt03.glb': { fx: 'sps', v: 5 }, 'objekt04.glb': { fx: 'sps', v: 8 },
   'headphones.glb': { fx: 'room', m: 4, v: 15 }, 'kimboe.glb': { fx: 'click', v: 10 }, 'drivebyer.glb': { fx: 'sps', v: 5 }, 'waster.glb': { fx: 'room', m: 2, v: 15 },
   'heinzer.glb': { fx: 'sps', v: 5 }, 'skydisc.glb': { fx: 'room', m: 3, v: 15 }, 'objekt05.glb': { fx: 'room', m: 2, v: 30 }, 'objekt06.glb': { fx: 'room', m: 5, v: 30 },
-  'objekt07.glb': { fx: 'room', m: 6, v: 30 }, 'heart.glb': { fx: 'clickSps', v: 0.5 }, 'tyson.glb': { fx: 'click', v: 25 }, 'doxxer.glb': { fx: 'room', m: 3, v: 30 },
+  'objekt07.glb': { fx: 'room', m: 6, v: 30 }, 'heart.glb': { fx: 'clickSps', v: 0.1 }, 'tyson.glb': { fx: 'click', v: 25 }, 'doxxer.glb': { fx: 'room', m: 3, v: 30 },
   'spiral-of-death.glb': { fx: 'event', v: 15 }, 'neogeo.glb': { fx: 'room', m: 7, v: 30 }, 'objekt08.glb': { fx: 'pkg', v: 20 }, 'objekt09.glb': { fx: 'offline', v: 15 },
-  'datasworld.glb': { fx: 'clickSps', v: 1 }, 'swag-dogger.glb': { fx: 'crit', v: 3 }, 'objekt10.glb': { fx: 'skill', v: 25 }, 'zyrious.glb': { fx: 'energy', v: 25 },
+  'datasworld.glb': { fx: 'clickSps', v: 0.2 }, 'swag-dogger.glb': { fx: 'crit', v: 3 }, 'objekt10.glb': { fx: 'skill', v: 25 }, 'zyrious.glb': { fx: 'energy', v: 25 },
   'lotto.glb': { fx: 'pkg', v: 8 }, 'orb-of-fes.glb': { fx: 'click', v: 10 }, 'saturn.glb': { fx: 'sps', v: 8 }, 'skyorb.glb': { fx: 'room', m: 5, v: 15 },
   'fastcar.glb': { fx: 'energy', v: 15 }, 'mooher.glb': { fx: 'offline', v: 15 }, 'ifly.glb': { fx: 'sps', v: 15 }, 'horseplay.glb': { fx: 'click', v: 20 },
 };
@@ -157,22 +166,20 @@ export const RARITY = Object.fromEntries(Object.entries(RARITIES).map(([k, r]) =
 export const OBJECTS = ITEMS.map((item) => ({ ...item, r: item.rarity, ...(BONUS[item.file] || { fx: 'sps', v: 2 }) }));
 /* Objekte wie die Ausrüstung in Tap Titans: Weihrauch hebt die Stufe, ein Doppelter gibt einen Stern. Je Stern sind perStar Stufen mehr erlaubt.
    level = Bonus je Stufe, star = Bonus je weiterem Stern, cost = Weihrauch für die zweite Stufe, grow = Anstieg */
-export const MAX_LEVEL = 5;                                                      // höchste Zahl an Sternen
-export const OBJ = { perStar: 10, level: 0.15, star: 0.5, cost: { common: 3, rare: 5, epic: 9, legendary: 15 }, grow: 1.15 };
+export const MAX_LEVEL = 10;                                                     // höchste Stufe eines Objekts
+// Objekte steigen nur mit Doppelten: need = so viele Doppelte kostet Stufe 2, 3, … 10. grow = so viel mal stärker je Stufe. swap = Weihrauch für ein Doppeltes nach Wahl
+export const OBJ = { grow: 1.4, need: [1, 1, 2, 2, 3, 3, 4, 5, 6], swap: { common: 12, rare: 20, epic: 35, legendary: 60 } };
 // Sets aus vier Objekten: two und four = Bonus ab zwei und ab vier gefundenen. Werte wie bei STAT
 export const SETS = [
   { n: 'Night Shift', files: ['objekt02.glb', 'drivebyer.glb', 'waster.glb', 'headphones.glb'], two: ['swipe', 20], four: ['swipe', 80] },
   { n: 'Old Signals', files: ['objekt01.glb', 'heinzer.glb', 'skydisc.glb', 'neogeo.glb'], two: ['mach', 15], four: ['mach', 60] },
   { n: 'Meltdown Crew', files: ['objekt04.glb', 'kimboe.glb', 'tyson.glb', 'objekt06.glb'], two: ['gold', 40], four: ['gold', 150] },
   { n: 'Third Eye', files: ['objekt03.glb', 'objekt07.glb', 'objekt05.glb', 'spiral-of-death.glb'], two: ['crit', 3], four: ['crit', 7] },
-  { n: 'Wired Faith', files: ['objekt08.glb', 'objekt09.glb', 'heart.glb', 'doxxer.glb'], two: ['relic', 10], four: ['relic', 30] },
+  { n: 'Wired Faith', files: ['objekt08.glb', 'objekt09.glb', 'heart.glb', 'doxxer.glb'], two: ['all', 10], four: ['all', 40] },
   { n: 'Lucky Stars', files: ['lotto.glb', 'orb-of-fes.glb', 'saturn.glb', 'skyorb.glb'], two: ['gold', 30], four: ['gold', 100] },
   { n: 'Wild Herd', files: ['fastcar.glb', 'mooher.glb', 'ifly.glb', 'horseplay.glb'], two: ['mach', 20], four: ['mach', 80] },
   { n: 'Radiant Order', files: ['datasworld.glb', 'swag-dogger.glb', 'objekt10.glb', 'zyrious.glb'], two: ['all', 50], four: ['all', 200] },
 ];
-/* Doppelte Objekte: verschmelzen (Stufe +1) oder als Zwilling behalten.
-   need = so viele Zwillinge einer Seltenheit holen ein fehlendes Objekt derselben Seltenheit nach Wahl oder werden zu einem Zwilling der nächsten */
-export const TWINS = { need: { common: 3, rare: 3, epic: 2, legendary: 2 }, next: { common: 'rare', rare: 'epic', epic: 'legendary' } };
 export const CANDLE = { cost: 25, sec: 600, mult: 2 };   // Kerze aus Weihrauch: mult-fach auf alles, sec Sekunden lang
 export const DROP = { object: 0.05, signals: 0.65 };     // Inhalt kleiner Päckchen: Anteil Objekt, Anteil Signale, der Rest ist Weihrauch
 
@@ -180,42 +187,44 @@ export const DROP = { object: 0.05, signals: 0.65 };     // Inhalt kleiner Päck
 // Signale gibt es nur fürs Antippen der Punkte (Aussehen: punkte.js). node = Wert eines kleinen Punkts, finish = Wert eines großen (jeder fünfte), perfect = Faktor, wenn dazwischen nichts danebenging.
 // life = Sekunden, bis ein Punkt verschwindet, gold = Anteil goldener Runden, sweet = deren Faktor, slack = wie weit man danebenliegen darf (1 = normal).
 // Kombo: full füllt sie, jedes Muster zählt combo (goldene und fehlerfreie mehr), dann ist alles max-fach. keep = Sekunden Pause, bevor sie abfällt. miss = Anteil, der nach einem Fehler bleibt.
-export const TAP = { node: 1, finish: 5, perfect: 1.5, life: 3, gold: 0.12, sweet: 5, slack: 1, combo: 3, full: 30, max: 3, keep: 2.8, miss: 0.7 };
+export const TAP = { node: 1, finish: 2.5, perfect: 1.5, life: 3, gold: 0.12, sweet: 5, slack: 1, combo: 3, full: 30, max: 3, keep: 2.8, miss: 0.7 };
 
 /* ============ ALTAR ============ */
 // Objekte auf dem Altar kreisen um das Klickziel. Ihr Bonus zählt boost-fach, und nach charge Mustern geben sie power Treffer auf einmal.
 export const ALTAR = { boost: 3, slots: [0, 8, 16], charge: { common: 6, rare: 7, epic: 9, legendary: 11 }, power: { common: 6, rare: 10, epic: 16, legendary: 25 } };   // slots = so viele Objekte braucht man für Platz 1, 2, 3
 
 /* ============ NEUSTART, RELIQUIEN, ARTEFAKTE ============ */
-// Ab REBOOT_AT Signalen in einem Durchlauf gibt es Reliquien, nach der Frequenz: ((Frequenz - from) / 5) hoch pow
-export const REBOOT_AT = 1e9;
-export const RELIC = { from: 40, pow: 1.75 };
-/* Artefakte: Reliquien holen ein zufälliges neues (DISCOVER = Preis des wievielten) oder heben die Stufe eines vorhandenen: k * Stufe hoch ART.pow.
-   Jede Stufe jedes Artefakts gibt zusätzlich ART.all auf alles. v = Wirkung je Stufe, max = höchste Stufe (ohne max endlos), first = kann schon das erste sein */
-export const ART = { all: 0.04, pow: 1.5 };
-export const DISCOVER = [1, 2, 3, 5, 8, 12, 17, 24, 33, 45, 60, 80, 105, 140, 185, 240, 310, 400, 520, 680];
+/* Wiederbelebung bei Baba: ab REBOOT_AT Signalen in einem Durchlauf. Jede bringt genau ein zufälliges Artefakt, ein neues oder ein schon gefundenes, das dann stärker wird.
+   Es steigt um eine Stufe je RISE.per Frequenzen (also je Zehnfaches an Signalen) über der Marke der letzten Wiederbelebung, am Anfang ab RISE.from. Wer weiter kommt, bekommt mehr Stufen auf einmal.
+   fresh = Wahrscheinlichkeit für ein neues, solange welche fehlen
+   steady: Wer wieder so weit kommt wie beim letzten Mal, bekommt immer mindestens eine Stufe je steady Zehnerpotenzen. Die Marke steigt dabei um push solcher Schritte je Stufe */
+export const REBOOT_AT = 1e8;
+export const RISE = { from: 35, per: 5, fresh: 0.65, steady: 20, push: 0.8 };
+/* Jede Stufe jedes Artefakts macht zusätzlich alles ART.grow-mal so stark. v = Wirkung je Stufe, max = höchste Stufe (ohne max endlos), first = kann schon das erste sein */
+// Dazu macht jede Stufe alles grow-mal so stark, und das multipliziert sich: So wird jede Wiederbelebung spürbar, ab der Mitte trägt sie das Spiel
+export const ART = { grow: 1.4 };
 const p100 = (x) => Math.round(x * 100);
 export const ARTIFACTS = [
-  { id: 'finger', n: 'Holy Finger', v: 0.5, k: 1, first: true, d: (x) => `Taps +${p100(x)} %` },
-  { id: 'flame', n: 'Eternal Flame', v: 0.4, k: 1, first: true, d: (x) => `All machines +${p100(x)} %` },
-  { id: 'coin', n: 'Last Offering', v: 0.2, k: 1, first: true, d: (x) => `Everything +${p100(x)} %` },
-  { id: 'book', n: 'Book of Static', v: 0.08, k: 2, d: (x) => `Relics from a reboot +${p100(x)} %` },
-  { id: 'honey', n: 'Amber Drop', v: 0.3, k: 1, d: (x) => `Golden points +${p100(x)} %` },
-  { id: 'hand', n: 'Third Hand', v: 0.5, max: 10, k: 2, d: (x) => `An unseen hand sends ${x} taps per second` },
-  { id: 'luck', n: 'Splinter of Luck', v: 1.5, max: 12, k: 1.5, d: (x) => `Critical chance +${x} %` },
-  { id: 'nail', n: 'Glass Nail', v: 1, k: 1.5, d: (x) => `Critical points count ${10 + x} times` },
-  { id: 'radio', n: 'Open Frequency', v: 0.2, max: 8, k: 1.5, d: (x) => `The hand comes ${p100(x)} % more often` },
-  { id: 'grave', n: 'Buried Savings', v: 1, max: 8, k: 1.5, d: (x) => `Every reboot starts with ${['0', '10K', '100K', '1M', '10M', '100M', '1B', '10B', '100B'][x]} signals` },
-  { id: 'sleep', n: 'Long Sleep', v: 0.15, max: 10, k: 1, d: (x) => `Earnings while away +${p100(x)} %` },
-  { id: 'cell', n: 'Holy Battery', v: 0.15, max: 10, k: 1.5, d: (x) => `Energy fills ${p100(x)} % faster` },
-  { id: 'glass', n: 'Slow Hourglass', v: 0.1, max: 10, k: 1.5, d: (x) => `Abilities last ${p100(x)} % longer` },
-  { id: 'storm', n: 'Storm Jar', v: 0.5, k: 1, d: (x) => `Thunder +${p100(x)} %` },
-  { id: 'bead', n: 'Endless Rosary', v: 0.25, max: 12, k: 1.5, d: (x) => `A full combo counts ${x} times more` },
-  { id: 'smoke', n: 'Silver Censer', v: 0.2, max: 10, k: 1.5, d: (x) => `Incense +${p100(x)} %` },
-  { id: 'post', n: 'Zone Stamp', v: 0.15, max: 8, k: 1.5, d: (x) => `Small packages +${p100(x)} % more often` },
-  { id: 'saw', n: 'Discount Saint', v: 0.03, max: 15, k: 1.5, d: (x) => `Machines cost ${p100(x)} % less` },
-  { id: 'shrine', n: 'Third Candle', v: 0.25, max: 12, k: 1.5, d: (x) => `The altar counts ${x} times more` },
-  { id: 'crown', n: 'Crown of Wires', v: 0.3, k: 1, d: (x) => `Your keeper's taps and abilities +${p100(x)} %` },
+  { id: 'finger', n: 'Holy Finger', v: 0.5, first: true, d: (x) => `Taps +${p100(x)} %` },
+  { id: 'flame', n: 'Eternal Flame', v: 0.8, first: true, d: (x) => `All machines +${p100(x)} %` },
+  { id: 'coin', n: 'Last Offering', v: 0.4, first: true, d: (x) => `Everything +${p100(x)} %` },
+  { id: 'book', n: 'Book of Static', v: 0.04, max: 5, d: (x) => `Bosses leave an object ${p100(x)} % more often` },
+  { id: 'honey', n: 'Amber Drop', v: 0.3, d: (x) => `Golden points +${p100(x)} %` },
+  { id: 'hand', n: 'Third Hand', v: 0.5, max: 6, d: (x) => `An unseen hand sends ${x} taps per second` },
+  { id: 'luck', n: 'Splinter of Luck', v: 3, max: 6, d: (x) => `Critical chance +${x} %` },
+  { id: 'nail', n: 'Glass Nail', v: 1, d: (x) => `Critical points count ${10 + x} times` },
+  { id: 'radio', n: 'Open Frequency', v: 0.3, max: 5, d: (x) => `The cross appears ${p100(x)} % more often` },
+  { id: 'grave', n: 'Buried Savings', v: 1, max: 8, d: (x) => `Every revival starts with ${['0', '10K', '100K', '1M', '10M', '100M', '1B', '10B', '100B'][x]} signals` },
+  { id: 'sleep', n: 'Long Sleep', v: 0.3, max: 5, d: (x) => `Earnings while away +${p100(x)} %` },
+  { id: 'cell', n: 'Holy Battery', v: 0.3, max: 5, d: (x) => `Energy fills ${p100(x)} % faster` },
+  { id: 'glass', n: 'Slow Hourglass', v: 0.2, max: 5, d: (x) => `Abilities last ${p100(x)} % longer` },
+  { id: 'storm', n: 'Storm Jar', v: 0.5, d: (x) => `Thunder +${p100(x)} %` },
+  { id: 'bead', n: 'Endless Rosary', v: 0.5, max: 6, d: (x) => `A full combo counts ${x} times more` },
+  { id: 'smoke', n: 'Silver Censer', v: 0.4, max: 5, d: (x) => `Incense +${p100(x)} %` },
+  { id: 'post', n: 'Zone Stamp', v: 0.25, max: 5, d: (x) => `Atoms appear ${p100(x)} % more often` },
+  { id: 'saw', n: 'Discount Saint', v: 0.06, max: 7, d: (x) => `Machines cost ${p100(x)} % less` },
+  { id: 'shrine', n: 'Third Candle', v: 0.5, max: 6, d: (x) => `The altar counts ${x} times more` },
+  { id: 'crown', n: 'Crown of Wires', v: 0.3, d: (x) => `Your keeper's taps and abilities +${p100(x)} %` },
 ];
 
 /* ============ PRÜFUNGEN: KAMPF GEGEN EINEN WÄCHTER ============ */
@@ -226,17 +235,15 @@ export const ARTIFACTS = [
 // pace = so viele einfache Treffer je Sekunde nimmt die Chancen-Anzeige am Anfang an, danach zählt das eigene Tempo (S.pace). even = Tempo, ab dem cap und graze genau gelten, darunter dürfen Treffer mehr abziehen.
 // fall = Wahrscheinlichkeit, dass der Kampf beim ersten, zweiten und dritten Fehler (danebentippen oder Punkt verpassen) sofort verloren ist.
 // after Niederlagen am selben Wächter: er ist müde, heal und slip wirken nur noch mercy-fach, bis er besiegt ist.
-// mach = so viel legt jedes Siegel nur bei den Maschinen obendrauf (0.02 = 2 Prozent), ab der Prüfung deep machDeep. Wischer bekommen davon nichts ab, sonst wachsen sie wieder davon.
 // Ab der Prüfung soft wächst die Kraft nur noch um growSoft, damit der Übergang zu deep keine Wand ist.
 // Ab soft wächst der Boss mit deiner Stärke mit: blend = Anteil, der sich nach dir richtet (0 fest, 1 ganz nach dir), aim = Siegchance, auf die er sich einstellt.
 // Der feste Anteil folgt ab soft einer ruhigen Kurve (refGrow je Prüfung, ab calm nur noch refCalm, damit die Pilgerfahrten endlos weitergehen) statt der steilen Kurve oben.
-// rest = Sekunden Pause nach einem Sieg ab soft, damit ein starker Moment nicht zu vielen Siegeln auf einmal führt.
-// Ab der Prüfung late wächst die Kraft um growLate je Sieg, sonst laufen die Siegel nach dem letzten Raum davon.
-// Jedes Siegel macht für immer alles seal-mal (ab deep sealDeep-mal) so stark und bringt Reliquien. Ab deep tragen die Prüfungen das Spiel, dann sind alle Räume offen. from = Frequenz, ab der die erste Prüfung wartet, wait = Pause in Sekunden nach einer Niederlage
-export const TRIAL = { sec: 90, pace: 6, even: 11, fall: [0.1, 0.3, 1], heal: 0.002, slip: 0.012, rage: 0.85, round: 0.1, life: 3.4, cap: 0.035, graze: 0.009, hp: 6.5e5, grow: 12, after: 2, mercy: 0.5, seal: 1.04, mach: 0.02, machDeep: 0.15, soft: 24, growSoft: 5, blend: 0.9, aim: 2.6, rest: 1200, refGrow: 2.5, calm: 90, refCalm: 1.3, deep: 32, growDeep: 2.2, late: 50, growLate: 5, sealDeep: 1.25, from: 25, wait: 45, relics: (n) => Math.ceil(1 + 0.7 * n ** 1.3) };
+// rest = Sekunden Pause nach einem Sieg ab soft, damit ein starker Moment nicht zu vielen Siegen auf einmal führt.
+// Ab der Prüfung late wächst die Kraft um growLate je Sieg, sonst laufen die Siege nach dem letzten Raum davon.
+// Ein Sieg bringt mit der Wahrscheinlichkeit box ein Päckchen mit einem Objekt, das oben in der Kirche wartet, sonst loot Sekunden Einnahmen.
+// from = Frequenz, ab der die erste Prüfung wartet, wait = Pause in Sekunden nach einer Niederlage
+export const TRIAL = { sec: 90, pace: 6, even: 11, fall: [0.1, 0.3, 1], heal: 0.002, slip: 0.012, rage: 0.85, round: 0.1, life: 3.4, cap: 0.035, graze: 0.009, hp: 4e3, grow: 8, after: 2, mercy: 0.5, soft: 24, growSoft: 5, blend: 0.9, aim: 2.6, rest: 1200, refGrow: 2.5, calm: 90, refCalm: 1.3, deep: 32, growDeep: 2.2, late: 50, growLate: 5, from: 25, wait: 45, box: 0.2, loot: 600 };
 export const trialPower = (n) => TRIAL.hp * TRIAL.grow ** Math.min(n, TRIAL.soft) * TRIAL.growSoft ** Math.max(0, Math.min(n, TRIAL.deep) - TRIAL.soft) * TRIAL.growDeep ** Math.max(0, Math.min(n, TRIAL.late) - TRIAL.deep) * TRIAL.growLate ** Math.max(0, n - TRIAL.late);
-export const sealMult = (n) => TRIAL.seal ** Math.min(n, TRIAL.deep) * TRIAL.sealDeep ** Math.max(0, n - TRIAL.deep);
-export const sealMach = (n) => 1 + TRIAL.mach * Math.min(n, TRIAL.deep) + TRIAL.machDeep * Math.max(0, n - TRIAL.deep);
 export const trialRoom = (n) => 2 + (n % (ROOMS.length - 2));                                     // welcher Wächter zur wievielten Prüfung kommt
 export const TAUNT = byRoom({ 2: 'Breathe with me, if you can keep up.', 3: 'My arches turn faster than your finger.', 4: 'Play louder than me. Nobody has.', 5: 'I will simply divide.', 6: 'Careful. I am still hot.', 7: 'Dance until the light gives in.', 8: 'Hold still. It only hurts for twelve years.', 9: 'I have watched you since before you were born.', 10: 'Ring me, little bell. Ring me harder.', 11: 'Hold your breath. I can hold mine forever.' });
 // Drei Bosse je Raum, nach Bauplan. Die erste Runde kommt der Wächter selbst, dann seine zweite und dritte Gestalt (form 1 und 2 sehen anders aus).
@@ -259,11 +266,11 @@ export const BYE = byRoom({ 2: 'The ribs will hold your place.', 3: 'I will keep
 
 /* ============ GELÜBDE: DREI AUFGABEN AM TAG ============ */
 // key = Zähler im Spielstand, n = wie oft, from = ab so vielen gewonnenen Prüfungen möglich. Jede gibt Weihrauch und Reliquien, alle drei zusammen für immer perDay Prozent auf alles
-export const VOWS = { count: 3, incense: 20, relics: (seals) => 1 + Math.floor(seals * 0.6), perDay: 3 };
+export const VOWS = { count: 3, incense: 20, sec: 300, perDay: 3 };      // Belohnung je Quest: Weihrauch und sec Sekunden Einnahmen, perDay = Prozent für immer, wenn alle drei geschafft sind
 export const VOW_LIST = [
-  { id: 'lines', key: 'clicks', n: 90, t: 'Hit 90 big points' }, { id: 'gold', key: 'sweets', n: 10, t: 'Hit 10 big golden points' }, { id: 'hand', key: 'ghosts', n: 3, t: 'Take 3 gifts from the hand' },
+  { id: 'lines', key: 'clicks', n: 90, t: 'Hit 90 big points' }, { id: 'gold', key: 'sweets', n: 10, t: 'Hit 10 big golden points' }, { id: 'hand', key: 'ghosts', n: 3, t: 'Touch 3 crosses' },
   { id: 'cast', key: 'casts', n: 12, t: 'Use 12 abilities' }, { id: 'buy', key: 'bought', n: 200, t: 'Buy 200 machines' }, { id: 'trance', key: 'trances', n: 8, t: 'Reach a full combo 8 times' },
-  { id: 'pack', key: 'packages', n: 6, t: 'Open 6 small packages' }, { id: 'trial', key: 'seals', n: 1, from: 1, t: 'Win a trial' }, { id: 'reboot', key: 'reboots', n: 1, from: 2, t: 'Reboot once' },
+  { id: 'pack', key: 'packages', n: 6, t: 'Catch 6 atoms' }, { id: 'trial', key: 'seals', n: 1, from: 1, t: 'Win a trial' }, { id: 'reboot', key: 'reboots', n: 1, from: 2, t: 'Revive once' },
 ];
 
 /* ============ DAS ENDE ============ */
@@ -288,8 +295,8 @@ export const CHAPTERS = [
 export const UPGRADES = [];
 // eigene Upgrades je Raum. feat = ändert die Besonderheit des Raums. Die Kennungen r1 bis r3 stammen aus alten Spielständen.
 [
-  ['r0', 2, 5000, 'Warm Hands', 'Taps x2', { click: 2 }], ['r0', 2, 5e5, 'Second Pulse', 'Taps x2', { click: 2 }], ['r0', 2, 5e6, 'High Mass', 'All machines in the ossuary send twice as much.', { room: 2, mult: 2 }],
-  ['r1', 2, 5e4, 'Wet Season', 'An exhale counts 16 times.', { feat: { mult: 16 } }], ['r1', 2, 2.5e5, 'Deep Roots', 'All machines in the ossuary send twice as much.', { room: 2, mult: 2 }], ['r1', 2, 1.25e6, 'Restless Sleep', 'The ribs open at every 2nd big point.', { feat: { every: 2 } }],
+  ['r0', 2, 1e5, 'Warm Hands', 'Taps x2', { click: 2 }], ['r0', 2, 1e7, 'Second Pulse', 'Taps x2', { click: 2 }], ['r0', 2, 5e7, 'High Mass', 'All machines in the ossuary send twice as much.', { room: 2, mult: 2 }],
+  ['r1', 2, 5e5, 'Wet Season', 'An exhale counts 8 times.', { feat: { mult: 8 } }], ['r1', 2, 4e6, 'Deep Roots', 'All machines in the ossuary send twice as much.', { room: 2, mult: 2 }], ['r1', 2, 2e7, 'Restless Sleep', 'The ribs open at every 2nd big point.', { feat: { every: 2 } }],
   ['r2', 3, 5e7, 'Overclocking', 'At full heat everything counts 8 times.', { feat: { max: 8 } }], ['r2', 3, 2.5e8, 'Second Spin', 'All machines in the server room send twice as much.', { room: 3, mult: 2 }], ['r2', 3, 1.25e9, 'Heat Trap', 'The arches cool down much slower.', { feat: { cool: 0.05 } }],
   ['r3', 4, 2e10, 'Full Organ', 'A chord brings 5 seconds of all machines.', { feat: { sec: 5 } }], ['r3', 4, 1e11, 'Pure Tuning', 'All machines in the organ chamber send twice as much.', { room: 4, mult: 2 }], ['r3', 4, 5e11, 'Second Manual', 'Every 2nd big point is a chord.', { feat: { every: 2 } }],
   ['r4', 5, 2e13, 'Fresh Rain', 'A division counts 30 times.', { feat: { mult: 30 } }], ['r4', 5, 1e14, 'Warm Night', 'All machines in the culture vault send twice as much.', { room: 5, mult: 2 }], ['r4', 5, 5e14, 'Short Cycle', 'The drop divides at every 3rd big point.', { feat: { every: 3 } }],
@@ -360,7 +367,7 @@ export const ACH = [
   { id: 'obj12', e: '🧺', n: 'Half the Parish', d: 'Find 12 objects', t: (s) => mine(s).length >= 12 },
   { id: 'rel24', e: '🏛️', n: 'Full Parish', d: `Find all ${OBJECTS.length} objects`, t: (s) => mine(s).length >= OBJECTS.length },
   { id: 'leg', e: '🪙', n: 'Golden Dust', d: 'Find a legendary object', t: (s) => mine(s).some((r) => r.r === 'legendary') },
-  { id: 'star', e: '🌟', n: 'Polished', d: 'Bring an object to full stars', t: (s) => mine(s).some((r) => s.relics[r.file] >= MAX_LEVEL) },
+  { id: 'star', e: '🌟', n: 'Polished', d: `Bring an object to level ${MAX_LEVEL}`, t: (s) => mine(s).some((r) => s.relics[r.file] >= MAX_LEVEL) },
   { id: 'set1', e: '🧩', n: 'Matching Set', d: 'Complete a set of objects', t: (s) => sets(s) >= 1 },
   { id: 'set6', e: '🧵', n: 'Nothing Missing', d: 'Complete every set', t: (s) => sets(s) >= SETS.length },
   { id: 'altar3', e: '🔺', n: 'Trinity', d: 'Three objects on the altar', t: (s) => s.altar?.length >= 3 },
@@ -369,22 +376,22 @@ export const ACH = [
   { id: 'art10', e: '⚱️', n: 'Reliquary', d: 'Find 10 artifacts', t: (s) => Object.keys(s.art).length >= 10 },
   { id: 'art20', e: '🗿', n: 'Museum', d: 'Find all 20 artifacts', t: (s) => Object.keys(s.art).length >= ARTIFACTS.length },
   // Besuch
-  { id: 'pk1', e: '📦', n: 'Mail from the Zone', d: 'Open a small package', t: (s) => s.packages >= 1 },
-  { id: 'pk50', e: '📬', n: 'Package Parish', d: 'Open 50 small packages', t: (s) => s.packages >= 50 },
-  { id: 'gh1', e: '🤲', n: 'Who Is There?', d: 'Take a gift from the hand', t: (s) => s.ghosts >= 1 },
-  { id: 'gh50', e: '🤝', n: 'Firm Handshake', d: 'Take 50 gifts from the hand', t: (s) => s.ghosts >= 50 },
+  { id: 'pk1', e: '📦', n: 'Mail from the Zone', d: 'Catch an atom', t: (s) => s.packages >= 1 },
+  { id: 'pk50', e: '📬', n: 'Package Parish', d: 'Catch 50 atoms', t: (s) => s.packages >= 50 },
+  { id: 'gh1', e: '🤲', n: 'Who Is There?', d: 'Touch a cross', t: (s) => s.ghosts >= 1 },
+  { id: 'gh50', e: '🤝', n: 'Firm Handshake', d: 'Touch 50 crosses', t: (s) => s.ghosts >= 50 },
   { id: 'gl1', e: '😑', n: 'Eye Contact', d: 'Close the eye', t: (s) => s.glitches >= 1 },
   { id: 'gl100', e: '🫣', n: 'Staring Contest', d: 'Close the eye 100 times', t: (s) => s.glitches >= 100 },
-  { id: 'vow1', e: '🙏', n: 'Kept My Word', d: 'Keep all vows of a day', t: (s) => s.vowDays >= 1 },
-  { id: 'vow7', e: '📅', n: 'Seven Days', d: 'Keep all vows on 7 days', t: (s) => s.vowDays >= 7 },
-  { id: 'vow30', e: '🌙', n: 'A Month of Nights', d: 'Keep all vows on 30 days', t: (s) => s.vowDays >= 30 },
+  { id: 'vow1', e: '🙏', n: 'Kept My Word', d: 'Finish all quests of a day', t: (s) => s.vowDays >= 1 },
+  { id: 'vow7', e: '📅', n: 'Seven Days', d: 'Finish all quests on 7 days', t: (s) => s.vowDays >= 7 },
+  { id: 'vow30', e: '🌙', n: 'A Month of Nights', d: 'Finish all quests on 30 days', t: (s) => s.vowDays >= 30 },
   // Neustart und Ende
-  { id: 'reboot1', e: '💧', n: 'Baptised', d: 'First reboot', t: (s) => s.reboots >= 1 },
+  { id: 'reboot1', e: '💧', n: 'Baptised', d: 'First revival', t: (s) => s.reboots >= 1 },
   { id: 'pilgrim2', e: '🥾', n: 'Pilgrim', d: 'Leave the church twice', t: (s) => s.left >= 2 },
   { id: 'pilgrim5', e: '🕊️', n: 'Long Road', d: 'Leave the church five times', t: (s) => s.left >= 5 },
-  { id: 'reboot10', e: '🔁', n: 'Old Acquaintance', d: 'Give Baba 10 reboots', t: (s) => s.reboots >= 10 },
-  { id: 'reboot25', e: '🖐️', n: 'Hand in Hand', d: 'Give Baba 25 reboots', t: (s) => s.reboots >= 25 },
-  { id: 'seal', e: '🔒', n: 'Sealed', d: 'Seal the church', t: (s) => s.seal >= 1 },
-  { id: 'ignite', e: '🔥', n: 'Ignited', d: 'Ignite the church', t: (s) => s.ignite >= 1 },
+  { id: 'reboot10', e: '🔁', n: 'Old Acquaintance', d: 'Revive 10 times', t: (s) => s.reboots >= 10 },
+  { id: 'reboot25', e: '🖐️', n: 'Hand in Hand', d: 'Revive 25 times', t: (s) => s.reboots >= 25 },
+  { id: 'seal', e: '🌱', n: 'Evergreen', d: 'Revive 50 times', t: (s) => s.reboots >= 50 },
+  { id: 'ignite', e: '🔥', n: 'Once More', d: 'Revive 5 times', t: (s) => s.reboots >= 5 },
   { id: 'free', e: '🌅', n: 'Outside', d: 'Leave the church', t: (s) => s.left >= 1 },
 ];

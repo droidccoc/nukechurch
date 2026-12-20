@@ -1,11 +1,12 @@
 // Oberfläche des Spiels: Zähler, Räume, Maschinen, Menüs, Ereignisse, Ton. Regeln: spiel.js, Werte: daten.js, 3D: buehne.js
 import * as G from './spiel.js';
-import { ACH, ART, ARTIFACTS, CANDLE, CHAPTERS, CRYPT, ENERGY, EVOLVE, FORMS, FREQ, GOAL, KEEPER, MACHINES, MAX_LEVEL, OBJ, OBJECTS, RARITY, REBOOT_AT, ROOMS, SETS, SKILLS, STAT, TAUNT, TRIAL, TWINS, UPGRADES, VOWS, trialBoss, trialRoom, sealMult, sealMach, formOf, giftOf, giftSteps, inRoom, nextMile } from './daten.js';
+import { ACH, ART, ARTIFACTS, CANDLE, CHAPTERS, CRYPT, ENERGY, EVOLVE, FORMS, FREQ, GOAL, KEEPER, MACHINES, MAX_LEVEL, OBJECTS, RARITY, REBOOT_AT, ROOMS, SETS, SKILLS, STAT, TAUNT, TRIAL, UPGRADES, VOWS, trialBoss, trialRoom, formOf, giftOf, giftSteps, inRoom, lastMile, nextMile } from './daten.js';
 import { LITE } from '../grafik/tempo.js';
 import { setLetters } from '../schrift/schrift.js';
 import { bossThumb, mountEmblem } from './emblem.js';
 import { startTutorial } from './tutorial.js';
 import { buildBook } from './buch.js';
+import { LANGS, lang, setLang } from './sprache.js';
 import { refresh as refreshSound, setEnergy, setRoom, snd } from './ton.js';
 
 const $ = (id) => document.getElementById(id);
@@ -17,7 +18,7 @@ const drawn = new WeakMap();
 function setHtml(el, html) { if (drawn.get(el) === html) return false; drawn.set(el, html); const y = el.scrollTop; el.innerHTML = html; el.scrollTop = y; return true; }
 
 const pct = (x) => (x < 10 ? Math.round(x * 10) / 10 : Math.round(x));
-/** Was ein Objekt bringt. k = Stärke aus Stufe und Sternen (G.objPower) */
+/** Was ein Objekt bringt. k = Stärke seiner Stufe (G.objPower) */
 export function bonusText(r, k = 1) {
   const v = pct(r.v * k);
   switch (r.fx) {
@@ -25,8 +26,8 @@ export function bonusText(r, k = 1) {
     case 'click': return `+${v} % tap strength`;
     case 'room': return `All machines in the ${ROOMS[r.m].n} +${v} %`;
     case 'clickSps': return `Taps add +${v} % of your signals per second`;
-    case 'event': return `The hand comes ${v} % more often`;
-    case 'pkg': return `Small packages +${v} % more often`;
+    case 'event': return `The cross appears ${v} % more often`;
+    case 'pkg': return `Atoms appear ${v} % more often`;
     case 'offline': return `+${v} % earnings while away`;
     case 'crit': return `+${v} % chance for a 10x point`;
     case 'skill': return `Abilities last ${v} % longer`;
@@ -35,26 +36,24 @@ export function bonusText(r, k = 1) {
   }
 }
 
-const powerOf = (r, stars = G.level(r), lv = G.objLevel(r)) => G.objPower(stars, lv), stars = (n) => '★'.repeat(n) + '☆'.repeat(MAX_LEVEL - n);
-const shownBonus = (r) => bonusText(r, powerOf(r) * (G.onAltar(r.file) ? G.altarBoost() : 1));      // auf dem Altar zählt ein Bonus mehrfach
+const shownBonus = (r) => bonusText(r, G.objPower(G.level(r)) * (G.onAltar(r.file) ? G.altarBoost() : 1));      // auf dem Altar zählt ein Bonus mehrfach
 
 /* ---------- Meldungen ---------- */
 let toastT;
 export function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 3600); }
-let closed = null;                                                      // räumt auf, wenn eine Frage offen bleibt
 const queue = [];                                                       // Fenster nacheinander zeigen
 /** kind = Klasse für ein Fenster mit eigenem Aussehen */
 function modal(html, buttons, kind = '') { queue.push([html, buttons, kind]); if (queue.length === 1) nextModal(); }
 function nextModal() {
   if (!queue.length) return;
   const [html, buttons, kind] = queue[0]; $('modalBox').className = 'box box3 ' + kind;
-  $('modalBox').innerHTML = html + '<div class="row">' + buttons.map(([label, , cls], i) => `<button class="pill ${cls || ''}" data-i="${i}">${label}</button>`).join('') + '</div>';
+  $('modalBox').innerHTML = html + '<div class="row">' + buttons.map(([label, , cls], i) => `<button class="pill ${cls || ''}" data-i="${i}" data-name="${esc(label)}">${label}</button>`).join('') + '</div>';
   $('modalBox').querySelectorAll('button[data-i]').forEach((b) => (b.onclick = () => { closeModal(); buttons[+b.dataset.i][1]?.(); }));
   $('modalBox').querySelectorAll('[data-emblem]').forEach((e) => mountEmblem(e, e.dataset.emblem, JSON.parse(e.dataset.v)));      // drehendes 3D-Bild, ohne WebGL bleibt die Zeichnung
   { const h = $('modalBox').querySelector('h3'); if (h) setLetters(h, h.textContent, 'head', { max: 340, maxH: 54, tall: 0.1, margin: 110 }); }      // Überschrift
   show('modal', true); $('modalBox').querySelector('button')?.focus({ preventScroll: true });
 }
-function closeModal() { if (!queue.length) return; const [, b] = queue.shift(); if (b[b.length - 1][0] === 'Later') closed?.(); show('modal', false); nextModal(); }
+function closeModal() { if (!queue.length) return; queue.shift(); show('modal', false); nextModal(); }
 function float(text, x, y, cls = '') {
   if ($('floats').childElementCount > 24) $('floats').firstChild.remove();
   const f = document.createElement('div'); f.className = 'float ' + cls; f.textContent = text; f.style.left = x + 'px'; f.style.top = y + 'px'; $('floats').append(f); setTimeout(() => f.remove(), 1000);
@@ -113,46 +112,29 @@ export function startGame(H) {
   G.on('resonate', (r, v) => { const p = document.hidden ? null : stage.flare(r.file); if (!p || !H.playing()) return; const q = H.screen(p); snd('resonate'); float(r.name + ' +' + G.fmt(v, 1), Math.min(innerWidth - 110, Math.max(110, q.x)), q.y - 20, 'holy'); });
   G.on('hand', (v) => { if (document.hidden || !H.playing() || G.room === CRYPT) return; stage.hit(0); H.knock(0); const p = H.center(); if (!LITE || Math.random() < 0.3) float('+' + G.fmt(v, 1), p.x + (Math.random() - 0.5) * 120, p.y, 'ghosty'); });
   G.on('freq', (f, incense) => { if (!incense || document.hidden) return; snd('trophy'); toast(`Frequency ${f}: +${incense} incense`); });
-  G.on('door', (r) => { if (document.hidden) return; snd('unlock'); toast(`The keeper of the ${ROOMS[r].n} is awake.`); renderRooms(); });
   G.on('keeper', (l, jump) => { if (!jump) return; snd('evolve', 4); toast(`Keeper level ${l}: taps x${KEEPER.mult}`); });
 
   /* ---------- Ereignisse ---------- */
   let nextPkg = 25, nextGhost = 45, nextEvt = 100;                       // Sekunden bis zum nächsten Mal, laufen nur beim Spielen
-  function openDrop(x, y) {
-    stage.takeDrop(); snd('open'); const res = G.openPackage();
-    if (res.kind === 'signals') { toast(`Small package: ${G.fmt(res.g)} signals`); float('+' + G.fmt(res.g), x, y, 'gold'); }
-    else if (res.kind === 'bytes') toast(`Small package: ${res.b} incense`);
-    else if (!res.isNew) askDouble();
+  function takeAtom(x, y) {
+    stage.takeAtom(); snd('open'); const res = G.openPackage();
+    if (res.kind === 'signals') { toast(`Atom: ${G.fmt(res.g)} signals`); float('+' + G.fmt(res.g), x, y, 'gold'); }
+    else if (res.kind === 'bytes') toast(`Atom: ${res.b} incense`);
+    else if (!res.isNew) tellDouble();
     else { const col = RARITY[res.r.r].color; modal(`<h3>New object!</h3><p><span class="rar" style="--r:${col}">${RARITY[res.r.r].label}</span></p><p class="big" style="color:${col}">${esc(res.r.name)}</p><p>Permanent bonus: ${bonusText(res.r)}</p>`, [['View in crypt', () => H.openObject(res.r.file), 'gold'], ['Keep tapping']]); }
     renderAll();
   }
   /* ---------- Doppelte Objekte ---------- */
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's'), tag = (rar) => `<span class="rar" style="--r:${RARITY[rar].color}">${RARITY[rar].label}</span>`;
-  let asking = false; closed = () => { asking = false; };
-  /** Fragt für jedes doppelte Objekt: verschmelzen oder als Zwilling behalten. Später entscheiden geht auch, dann wartet es unter „Objects“ */
-  function askDouble() {
-    const file = G.S.doubles[0]; if (!file || asking) return; asking = true;
-    const r = OBJECTS.find((o) => o.file === file), l = G.level(r), need = TWINS.need[r.r], have = G.S.twins[r.r], gone = G.missing(r.r).length, full = l >= MAX_LEVEL, done = (fn, text) => () => { asking = false; if (fn()) { snd('bless'); toast(text); } renderAll(); askDouble(); };
-    const twin = gone ? `${need} ${RARITY[r.r].label} twins bring you a missing ${RARITY[r.r].label} object of your choice. You have ${have}.` : TWINS.next[r.r] ? `${need} ${RARITY[r.r].label} twins become one ${RARITY[TWINS.next[r.r]].label} twin. You have ${have}.` : `You have ${have}. Twins can be melted into incense.`;
-    modal(`<h3>A twin!</h3><p>${tag(r.r)}</p><p class="big" style="color:${RARITY[r.r].color}">${esc(r.name)}</p><p>You already own it. What should happen to the second one?</p><div class="choice"><p><b>Merge</b>${full ? 'Already has all stars.' : `${stars(l)} → ${stars(l + 1)}<br>${bonusText(r, powerOf(r))} → <em>${bonusText(r, powerOf(r, l + 1))}</em><br>Highest level ${OBJ.perStar * l} → ${OBJ.perStar * (l + 1)}`}</p><p><b>Keep as twin</b>${twin}</p></div>`,
-      [...(full ? [] : [['Merge', done(() => G.mergeDouble(file), `${r.name} now has ${l + 1} stars.`), gone ? '' : 'gold']]), ['Keep as twin', done(() => G.keepDouble(file), `${RARITY[r.r].label} twins: ${have + 1}`), gone || full ? 'gold' : ''], ['Later', () => { asking = false; renderAll(); }]]);
-  }
-  /** Fehlendes Objekt gegen Zwillinge aussuchen */
-  function askSummon(rar) {
-    modal(`<h3>Choose an object</h3><p>${TWINS.need[rar]} twins for one of these. You see its name once it is yours.</p>`, [...G.missing(rar).map((r) => [bonusText(r), () => { const res = G.summon(r.file); if (!res) return; snd('reveal', 1); renderAll(); modal(`<h3>New object!</h3><p>${tag(rar)}</p><p class="big" style="color:${RARITY[rar].color}">${esc(r.name)}</p><p>Permanent bonus: ${bonusText(r)}</p>`, [['View in crypt', () => H.openObject(r.file), 'gold'], ['Close']]); }, 'wide']), ['Cancel']]);
-  }
-  const twinsHtml = () => {
-    const S = G.S, rows = Object.keys(TWINS.need).filter((k) => S.twins[k]).map((k) => { const n = TWINS.need[k], ok = S.twins[k] >= n, gone = G.missing(k).length; return `<div class="twin" style="--r:${RARITY[k].color}"><b>${plural(S.twins[k], RARITY[k].label + ' twin')}</b><div>${gone ? `<button class="pill ${ok ? 'gold' : ''}" data-tw="summon:${k}" ${ok ? '' : 'disabled'}>Get a missing one · ${n}</button>` : ''}${TWINS.next[k] ? `<button class="pill" data-tw="fuse:${k}" ${ok ? '' : 'disabled'}>${n} → 1 ${RARITY[TWINS.next[k]].label}</button>` : ''}<button class="pill" data-tw="melt:${k}">Melt: +${RARITY[k].dup} incense</button></div></div>`; }).join('');
-    return `<div class="twins">${S.doubles.length ? `<button class="pill gold" data-tw="sort:">${plural(S.doubles.length, 'double')} waiting: decide now</button>` : ''}${rows || '<p class="dim">Draw an object twice and you can merge it for a star or keep it as a twin. Twins bring you objects you are still missing.</p>'}<button class="pill" data-tw="candle:" ${S.bytes < CANDLE.cost ? 'disabled' : ''}>Light a candle: x${CANDLE.mult} on everything for ${CANDLE.sec / 60} min · ${CANDLE.cost} incense</button></div>`;
-  };
-  function twinAction(what, k) {
-    if (what === 'sort') { askDouble(); return; } if (what === 'summon') { askSummon(k); return; }
-    if (what === 'fuse') { const to = G.fuseTwins(k); if (to) { snd('bless'); toast(`One ${RARITY[to].label} twin made.`); } }
-    if (what === 'melt') { const b = G.meltTwin(k); if (b) { snd('buy'); toast(`+${b} incense`); } }
-    if (what === 'candle' && G.lightCandle()) { snd('bless'); H.flash(0.4, '#ffcf24'); toast(`The candle burns. x${CANDLE.mult} on everything.`); }
-    renderAll();
-  }
-  function takeHand(x, y) { stage.takeHand(); snd('bless'); H.flash(0.3, '#ffe0a0'); toast(G.takeHand()); float('TAKEN', x, y, 'gold'); renderAll(); }
+  /** Doppeltes gefunden: kurze Meldung, verbessert wird im Buch */
+  let fresh2 = null; G.on('double', (r) => { fresh2 = r; });
+  function tellDouble() { const r = fresh2; if (!r) return; fresh2 = null; const need = G.dupNeed(r); snd('bless'); toast(!need ? `${r.name} is at the top level. The double became ${RARITY[r.r].dup} incense.` : G.canLevel(r) ? `Double: ${r.name} can go to level ${G.level(r) + 1}. Open the book in the crypt.` : `Double: ${r.name}, ${G.dups(r)} of ${need} for level ${G.level(r) + 1}.`); renderAll(); }
+  /** Objekt verbessern oder ein Doppeltes eintauschen, im Buch und in der Nahaufnahme */
+  let glowing = '';
+  function raise(file) { const r = OBJECTS.find((o) => o.file === file); if (!G.levelUp(r)) { snd('no'); return; } glowing = file; snd('evolve', 4); H.flash(0.3, RARITY[r.r].color); toast(`${r.name} is now level ${G.level(r)}: ${shownBonus(r)}`); renderAll(); glowing = ''; }
+  function swap(file) { const r = OBJECTS.find((o) => o.file === file); if (!G.swapDouble(r)) { snd('no'); return; } snd('buy'); renderAll(); }
+  function candle() { if (!G.lightCandle()) return; snd('bless'); H.flash(0.4, '#ffcf24'); toast(`The candle burns. x${CANDLE.mult} on everything.`); renderAll(); }
+  function takeCross(x, y) { stage.takeCross(); snd('bless'); H.flash(0.3, '#ffe0a0'); toast(G.takeHand()); float('BLESSED', x, y, 'gold'); renderAll(); }
   function chaos() {
     const r = Math.random(), fx = $('fx');
     if (r < 0.35) {                                                     // Ein Auge geht auf und schaut sich um, antippen schließt es
@@ -172,10 +154,9 @@ export function startGame(H) {
   }
 
   /* ---------- Prüfungen ---------- */
-  const nextSeal = (n) => Math.round((sealMult(n + 1) / sealMult(n) - 1) * 100), nextMach = (n) => Math.round(((sealMult(n + 1) * sealMach(n + 1)) / (sealMult(n) * sealMach(n)) - 1) * 100);
   function askTrial() {
     if (!G.trialReady()) return; const n = G.S.seals, B = trialBoss(n), r = B.r, R = ROOMS[r], hp = G.trialHp(), odds = G.trialOdds();
-    modal(`<h3>Trial ${n + 1}</h3><div id="askName"></div><p class="bossOf">${['Keeper', 'Second form', 'Third form'][B.v]} of the ${R.n}</p><p class="speech">“${B.say}”</p><p>Take ${G.fmt(hp)} signals from the keeper in ${TRIAL.sec} seconds. Only taps and abilities count. The keeper heals all the time. Below half it gets angry. Careful: after one miss the trial is lost with a chance of ${Math.round(TRIAL.fall[0] * 100)} %, after two ${Math.round(TRIAL.fall[1] * 100)} %, the third miss ends it.</p>${G.tired() ? '<p><b>You wore it out. It heals only half as fast until you beat it.</b></p>' : ''}<p>Your chances: <b>${odds > 2.2 ? 'very good' : odds > 1.35 ? 'good' : odds > 0.75 ? 'close, save your energy for it' : 'slim, grow a little first'}</b></p><p>Reward: <b>${plural(TRIAL.relics(n), 'relic')}</b> and a seal, taps +${nextSeal(n)} %, machines +${nextMach(n)} % forever.</p>`,
+    modal(`<h3>Trial ${n + 1}</h3><div id="askName"></div><p class="bossOf">${['Keeper', 'Second form', 'Third form'][B.v]} of the ${R.n}</p><p class="speech">“${B.say}”</p><p>Take ${G.fmt(hp)} signals from the keeper in ${TRIAL.sec} seconds. Only taps and abilities count. The keeper heals all the time. Below half it gets angry. Careful: after one miss the trial is lost with a chance of ${Math.round(TRIAL.fall[0] * 100)} %, after two ${Math.round(TRIAL.fall[1] * 100)} %, the third miss ends it.</p>${G.tired() ? '<p><b>You wore it out. It heals only half as fast until you beat it.</b></p>' : ''}<p>Your chances: <b>${odds > 2.2 ? 'very good' : odds > 1.35 ? 'good' : odds > 0.75 ? 'close, save your energy for it' : 'slim, grow a little first'}</b></p><p>Reward: signals or, with a chance of ${Math.round(G.boxChance() * 100)} %, a package with an object.</p>`,
       [['Fight', () => { if (!G.startTrial()) return; snd('door'); setTimeout(() => snd('evolve', 5), 350); H.flash(0.5, R.color); stage.foe(r, false, B.v); stage.shake(1.6); show('trialBar', true); renderFight(); }, 'gold'], ['Later']]);
     if ($('askName')) setLetters($('askName'), B.name, 'room' + ROOMS[r].look, { max: 290, maxH: 52, tall: 0.1, margin: 110 });
   }
@@ -201,15 +182,14 @@ export function startGame(H) {
   G.on('strike', (f) => { stage.foeHit(1 - f.hp / f.max); });
   G.on('trial', (won, n, g, fell) => {
     if (fell) { snd('miss'); H.flash(0.5, '#ff2a1a'); stage.shake(2); }
-    stage.foe(0, won); renderFight(); renderTrial(); if (g < 0) { snd(won ? 'reveal' : 'no', 2); toast(fell ? 'The keeper caught your mistake. Test over, nothing lost.' : `Test over, ${won ? 'you won' : 'the keeper stands'}. No seal, no relics.`); return; } if (!won) { snd('no'); toast(fell ? 'The keeper caught your mistake. Every miss can end the trial.' : G.tired() ? 'The keeper stands, but it is tired. Next time it heals only half as fast.' : 'The keeper stands. Grow a little and try again.'); return; }
-    snd('reveal', 2); H.flash(0.9, ROOMS[trialRoom(n)].color); stage.shake(2.5); const p = H.center(); float('SEAL ' + (n + 1), p.x, p.y - 70, 'gold'); toast(`${trialBoss(n).name} falls. Trial ${n + 1} won: +${plural(g, 'relic')}, taps +${nextSeal(n)} %, machines +${nextMach(n)} %`); renderAll();
+    stage.foe(0, won); renderFight(); renderTrial(); if (g < 0) { snd(won ? 'reveal' : 'no', 2); toast(fell ? 'The keeper caught your mistake. Test over, nothing lost.' : `Test over, ${won ? 'you won' : 'the keeper stands'}. No reward.`); return; } if (!won) { snd('no'); toast(fell ? 'The keeper caught your mistake. Every miss can end the trial.' : G.tired() ? 'The keeper stands, but it is tired. Next time it heals only half as fast.' : 'The keeper stands. Grow a little and try again.'); return; }
+    snd('reveal', 2); H.flash(0.9, ROOMS[trialRoom(n)].color); stage.shake(2.5); const p = H.center(); float('VICTORY', p.x, p.y - 70, 'gold'); toast(g.box ? `${trialBoss(n).name} falls and leaves a package. Open it at the entrance of the church.` : `${trialBoss(n).name} falls: +${G.fmt(g.v)} signals`); if (g.box) setTimeout(() => snd('drop'), 500); renderAll();
   });
 
   /* ---------- Räume ---------- */
-  const playTime = (s) => { const m = Math.max(1, Math.ceil(s / 60)), h = Math.floor(m / 60); return h >= 10 ? `${h} h` : h ? `${h} h ${m % 60} min` : `${m} min`; };
   function askRoom(r) {
-    const R = ROOMS[r], price = G.doorPrice(), sleeps = price === Infinity, left = price - G.S.signals;
-    modal(`<h3>The keeper</h3><div id="askName"></div><p class="speech">“${R.ask}”</p><p>${R.d}</p><p><b>${R.target}:</b> ${R.rule}</p><p>${MACHINES.filter((m) => m.room === r).length} new machines and 3 room upgrades.</p>${sleeps ? `<p class="big">Wakes in ${playTime(G.doorLeft())}</p><p>The keeper is still asleep. Only time you spend playing counts.</p>` : `<p class="big">Wants ${G.fmt(price)} signals</p>${left > 0 ? `<p>${G.fmt(left)} missing.</p>` : ''}`}`,
+    const R = ROOMS[r], price = G.doorPrice(), left = price - G.S.signals;
+    modal(`<h3>The keeper</h3><div id="askName"></div><p class="speech">“${R.ask}”</p><p>${R.d}</p><p><b>${R.target}:</b> ${R.rule}</p><p>${MACHINES.filter((m) => m.room === r).length} new machines and 3 room upgrades.</p><p class="big">Wants ${G.fmt(price)} signals</p>${left > 0 ? `<p>${G.fmt(left)} missing.</p>` : ''}`,
       left > 0 ? [['Later']] : [[`Give ${G.fmt(price)} signals`, () => { if (!G.buyRoom()) return; snd('unlock'); renderTop(); float('-' + G.fmt(price), innerWidth / 2, innerHeight * 0.3, 'gold'); H.unlock(r, () => { toast(`The keeper unlocked the ${R.n}. Go in!`); renderAll(); }); }, 'gold'], ['Later']]);
     if ($('askName')) setLetters($('askName'), R.n, 'room' + ROOMS[r].look, { max: 290, maxH: 52, tall: 0.1, margin: 110 });
   }
@@ -219,13 +199,13 @@ export function startGame(H) {
     $('doors').querySelectorAll('.door').forEach((b) => {
       const r = +b.dataset.room, R = ROOMS[r], open = r < G.openRooms(), known = open || r <= G.S.rooms, ready = !open && known && G.S.signals >= G.doorPrice();
       b.className = 'door ' + (open ? '' : ready ? 'ready' : 'locked'); b.disabled = !known;
-      const name = R.n, sub = open ? (r >= G.S.rooms ? 'preview' : G.fmt(G.roomSps(r), 1) + ' / s') : known ? (G.doorPrice() === Infinity ? 'Wakes in ' + playTime(G.doorLeft()) : 'Wants ' + G.fmt(G.doorPrice())) : `Opens after the ${ROOMS[r - 1].n}`;
+      const name = R.n, sub = open ? (r >= G.S.rooms ? 'preview' : G.fmt(G.roomSps(r), 1) + ' / s') : known ? 'Wants ' + G.fmt(G.doorPrice()) : `Opens after the ${ROOMS[r - 1].n}`;
       b.classList.toggle('unknown', !known); const look = 'room' + ROOMS[r].look; if (b.dataset.look !== look) { b.dataset.look = look; setLetters(b.firstChild, name.replace(' ', '\n'), look, { max: innerWidth < 600 ? 158 : 300, maxH: (name.includes(' ') ? 66 : 38) * (innerWidth > 900 ? 1.7 : 1), tall: 0.15, label: name }); }
       const pointed = !known ? sub : r % 2 ? sub + ' ›' : '‹ ' + sub; if (b.lastChild.textContent !== pointed) b.lastChild.textContent = pointed;
     });
   }
   /** Schild am großen Tor: wie viele Bedingungen erfüllt sind */
-  function renderGate() { const l = G.goals(), n = l.filter(([, a, b]) => a >= b).length, text = G.canLeave() ? 'open' : `${n} of ${l.length} done`; if ($('gateState').textContent !== text) $('gateState').textContent = text; $('gateSign').classList.toggle('ready', G.canLeave()); const g = G.relicGain(), seen = g > 0 ? `Reboot: +${plural(g, 'relic')}` : `${Math.floor(G.progress() * 100)} % awake`; $('handSign').classList.toggle('ready', g > 0); if (g > 0 && !G.S.called && H.playing() && !G.fight) { G.S.called = true; snd('hand'); toast('Baba, at the end of the church, has relics for you.'); } if ($('handState').textContent !== seen) $('handState').textContent = seen; }
+  function renderGate() { const l = G.goals(), n = l.filter(([, a, b]) => a >= b).length, text = G.canLeave() ? 'open' : `${n} of ${l.length} done`; if ($('gateState').textContent !== text) $('gateState').textContent = text; $('gateSign').classList.toggle('ready', G.canLeave()); const g = G.riseLevels(), seen = g > 0 ? `Revive: +${plural(g, 'level')}` : `${Math.floor(G.progress() * 100)} % awake`; $('handSign').classList.toggle('ready', g > 0); if (g > 0 && !G.S.called && H.playing() && !G.fight) { G.S.called = true; snd('hand'); toast('Baba, at the end of the church, can revive you.'); } if ($('handState').textContent !== seen) $('handState').textContent = seen; }
   function renderMeter() { const m = G.meter(); show('meter', !!m); stage.setPower(m ? m.p : 0); if (m) { $('meterText').textContent = m.text; $('meter').style.setProperty('--p', m.p.toFixed(3)); } }
 
   /* ---------- Maschinen ---------- */
@@ -234,7 +214,7 @@ export function startGame(H) {
     const m = MACHINES[i];
     const n = buyN || G.buyMost(i), c = G.cost(i, n), own = G.S.owned[i];
     if (!G.unlocked(i)) return `<div class="item locked"><b class="n">???</b><span class="c">${G.fmt(c)}</span></div>`;
-    const per = G.baseSps(i) * G.machineMult(i) * G.globalMult(), form = formOf(own), next = own ? nextMile(own) : 1, last = own < 10 ? 0 : own < 25 ? 10 : own < 50 ? 25 : own < 100 ? 50 : own < 200 ? Math.floor(own / 50) * 50 : Math.floor(own / 100) * 100, [gk, gv] = giftOf(i), gs = giftSteps(own);
+    const per = G.baseSps(i) * G.machineMult(i) * G.globalMult(), form = formOf(own), next = own ? nextMile(own) : 1, last = lastMile(own), [gk, gv] = giftOf(i), gs = giftSteps(own);
     return `<button class="item ${G.S.signals < c ? 'no' : ''}" data-buy="${i}"><b class="n">${m.n}</b><span class="cnt">${own}</span><span class="c">${G.fmt(c)}${n > 1 ? ` <small>+${n}</small>` : ''}</span><span class="d">${own ? `${G.fmt(per * own, 1)}/s · ${FORMS[form - 1]}` : m.d + '<br>' + G.fmt(per, 1) + '/s each'}</span>${own ? `<span class="mile" style="--p:${((own - last) / (next - last)).toFixed(2)}"><i></i><em>x2 at ${next}</em></span><span class="gift ${gs ? 'on' : ''}">${gs ? STAT[gk](pct(gv * gs)) : `From 25: ${STAT[gk](gv)}`}</span>` : ''}</button>`;
   }).join('');
   function renderShop() { setHtml($('shop'), amounts() + shopHtml()); if (tab === 'shop') renderTab(); }
@@ -243,19 +223,24 @@ export function startGame(H) {
   const offered = (u) => !G.has(u.id) && (u.room === undefined || u.room === G.room) && u.req(G.S);
   const ico = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${k.icon}"/></svg>`, num1 = (x) => (x < 100 ? Math.round(x * 10) / 10 : G.fmt(x));
   const keeperHtml = () => { const S = G.S, n = buyN || G.keeperMost(), c = G.keeperCost(n), next = (Math.floor(S.keeper / KEEPER.jump) + 1) * KEEPER.jump;
-    return `<button class="card keeper ${S.signals < c ? 'no' : ''}" data-keeper="1"><b>Keeper · level ${S.keeper}</b>One tap: ${G.fmt(G.clickValue(), 1)} signals<span class="mile" style="--p:${((S.keeper % KEEPER.jump) / KEEPER.jump).toFixed(2)}"><i></i><em>x${KEEPER.mult} at ${next}</em></span><span class="c">${G.fmt(c)} <small>+${n}</small></span></button>`; };
+    return `<button class="card keeper ${S.signals < c ? 'no' : ''}" data-keeper="1"><b>Keeper · level ${S.keeper}</b>One tap: ${G.fmt(G.clickValue(), 1)} signals<span class="mile" style="--p:${((S.keeper % KEEPER.jump) / KEEPER.jump).toFixed(2)}"><i></i><em>x${KEEPER.mult} at ${next}</em></span><span class="drive">${S.keeper >= KEEPER.drive + KEEPER.jump ? `Drives all machines: x${G.fmt(G.keeperDrive())}` : `From level ${KEEPER.drive + KEEPER.jump} you drive all machines too.`}</span><span class="c">${G.fmt(c)} <small>+${n}</small></span></button>`; };
   const skillsHtml = () => '<div class="grid">' + SKILLS.map((k) => { const l = G.skillLevel(k), c = G.skillCost(k), shut = G.S.keeper < k.at;
     return `<button class="card skill ${shut ? 'none' : G.S.signals < c ? 'no' : ''}" style="--r:${k.color}" data-skill="${k.id}" ${shut ? 'disabled' : ''}><b>${ico(k)}${k.n}${l ? ' · ' + l : ''}</b>${k.d(num1(G.skillPower(k)))}<span class="c">${shut ? `Keeper level ${k.at}` : `${G.fmt(c)} <small>${l ? 'next: ' + num1(G.skillPower(k, l + 1)) : 'unlock'}</small>`}</span></button>`; }).join('') + '</div>';
   const setsHtml = (some = SETS) => '<div class="sets">' + some.map((q) => { const n = G.setCount(q), [k, v] = n >= 4 || n < 2 ? q[n >= 4 ? 'four' : 'two'] : q.four; return `<span class="${n === 4 ? 'done' : n > 1 ? 'half' : ''}"><b>${q.n} ${n}/4</b>${n === 4 ? STAT[k](v) : n > 1 ? `${STAT[q.two[0]](q.two[1])}, with 4: +${v} %` : `with 2: ${STAT[k](v)}`}</span>`; }).join('') + '</div>';
-  /* Seiten im Buch der Krypta: vorn der Überblick, dann die Objekte, hinten die Sets. rows = Objekte je Seite */
-  const objCard = (r) => { const S = G.S; const l = G.level(r), col = RARITY[r.r].color; if (!l) return `<div class="card none" style="--r:${col}"><b>???</b>${RARITY[r.r].label} · ${bonusText(r)}</div>`; const lv = G.objLevel(r), top = lv >= G.objCap(r), c = G.levelCost(r);
-        return `<div class="card obj" style="--r:${col}"><button data-obj="${r.file}"><b>${esc(r.name)}</b><span class="stars">${stars(l)}</span>${G.onAltar(r.file) ? '<span class="onAltar">on the altar</span>' : ''}<span>${shownBonus(r)}</span></button><button class="pill ${!top && S.bytes >= c ? 'gold' : ''}" data-olv="${r.file}" ${top || S.bytes < c ? 'disabled' : ''}>Lv ${lv}${top ? (l < MAX_LEVEL ? ' · needs a star' : ' · max') : ` → ${lv + 1} · ${c} incense`}</button></div>`; };
+  /* Seiten im Buch der Krypta: vorn der Überblick, dann je Seltenheit ein Kapitel, hinten die Sets. rows = Objekte je Seite. Jede Seite ist { mark, html }, mark = Lesezeichen */
+  const pips = (r) => '<span class="pips" aria-hidden="true">' + Array.from({ length: MAX_LEVEL }, (_, i) => `<i class="${i < G.level(r) ? 'on' : ''}"></i>`).join('') + '</span>';
+  /** Knöpfe zum Verbessern: erst Doppelte sammeln, fehlende gibt es gegen Weihrauch */
+  const raiseHtml = (r) => { const need = G.dupNeed(r), have = G.dups(r); if (!need) return '<span class="dups full">Top level</span>';
+    return `<span class="dups" style="--p:${Math.min(1, have / need).toFixed(2)}"><i></i><em>Doubles ${have} / ${need}</em></span>` + (have >= need ? `<button class="pill gold" data-raise="${r.file}">Upgrade to level ${G.level(r) + 1}</button>` : `<button class="pill" data-swap="${r.file}" ${G.S.bytes < G.swapCost(r) ? 'disabled' : ''}>Get a double · ${G.swapCost(r)} incense</button>`); };
+  const objCard = (r) => { const l = G.level(r), col = RARITY[r.r].color; if (!l) return `<div class="card none" style="--r:${col}"><span class="pic">?</span><div><b>???</b><span>${bonusText(r)}</span><small>Not found yet</small></div></div>`;
+    return `<div class="card obj ${G.canLevel(r) ? 'ready' : ''} ${glowing === r.file ? 'glow' : ''}" style="--r:${col}"><button class="pic" data-obj="${r.file}" data-pic="${r.file}" aria-label="View ${esc(r.name)}"></button><div><b>${esc(r.name)}</b>${G.onAltar(r.file) ? '<span class="onAltar">on the altar</span>' : ''}<span class="lv">Level ${l}${pips(r)}</span><span>${shownBonus(r)}</span>${raiseHtml(r)}</div></div>`; };
+  const bookMark = { intro: 'Start', common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', sets: 'Sets' };
   function bookPages(rows) {
-    const S = G.S, out = [`<h5>Objects</h5><p>Found <b>${OBJECTS.filter((r) => G.level(r)).length} / ${OBJECTS.length}</b><br>Incense <b>${S.bytes}</b><br>Altar <b>${S.altar.length} / ${G.altarSlots()}</b>${G.nextSlotAt() ? ` (next place at ${G.nextSlotAt()} objects)` : ''}</p><p class="dim">Incense raises the level. A double gives a star: stronger, and ${OBJ.perStar} more levels. On the altar a bonus counts ${num1(G.altarBoost())} times.</p><h5>Twins</h5>${twinsHtml()}`];
-    const list = [...OBJECTS].sort((a, b) => (G.level(b) > 0) - (G.level(a) > 0)); for (let i = 0; i < list.length; i += rows) out.push(list.slice(i, i + rows).map(objCard).join(''));
-    for (let i = 0; i < SETS.length; i += rows + 1) out.push('<h5>Sets</h5>' + setsHtml(SETS.slice(i, i + rows + 1))); return out;
+    const S = G.S, ready = OBJECTS.filter(G.canLevel), got = OBJECTS.filter(G.level).length, out = [{ mark: 'intro', html: `<h5>Book of objects</h5><div class="facts"><p><b>${got} / ${OBJECTS.length}</b><span>found</span></p><p><b>${OBJECTS.reduce((t, r) => t + G.dups(r), 0)}</b><span>doubles</span></p><p><b>${S.bytes}</b><span>incense</span></p><p><b>${S.altar.length} / ${G.altarSlots()}</b><span>on the altar</span></p></div>${ready.length ? `<h6>Ready to upgrade</h6><div class="readyList">${ready.slice(0, 4).map((r) => `<button class="pill gold" data-raise="${r.file}">${esc(r.name)} · level ${G.level(r) + 1}</button>`).join('')}</div>` : ''}<p>Find an object again and you keep the double. Doubles upgrade the object, up to level ${MAX_LEVEL}.</p><p class="dim">Incense brings you a double of your choice. On the altar a bonus counts ${num1(G.altarBoost())} times.${G.nextSlotAt() ? ` The next place opens at ${G.nextSlotAt()} objects.` : ''}</p><button class="pill" data-candle="1" ${S.bytes < CANDLE.cost ? 'disabled' : ''}>Light a candle: x${CANDLE.mult} for ${CANDLE.sec / 60} min · ${CANDLE.cost} incense</button>` }];
+    for (const k of Object.keys(RARITY)) { const list = OBJECTS.filter((r) => r.r === k).sort((a, b) => (G.level(b) > 0) - (G.level(a) > 0)); for (let i = 0; i < list.length; i += rows) out.push({ mark: k, html: `<h5 style="--r:${RARITY[k].color}">${RARITY[k].label}</h5>` + list.slice(i, i + rows).map(objCard).join('') }); }
+    for (let i = 0; i < SETS.length; i += rows + 1) out.push({ mark: 'sets', html: '<h5>Sets</h5>' + setsHtml(SETS.slice(i, i + rows + 1)) }); return out;
   }
-  const book = buildBook({ pages: bookPages, onClose: () => H.closeBook(), sound: () => snd('ui', 1) });
+  const book = buildBook({ pages: bookPages, marks: Object.entries(bookMark).map(([k, n]) => [k, n, RARITY[k]?.color || (k === 'sets' ? '#4a9a86' : '#8a1c34'), { intro: '⌂', common: 'I', rare: 'II', epic: 'III', legendary: 'IV', sets: '✦' }[k]]), picture: H.picture, onClose: () => H.closeBook(), sound: () => snd('ui', 1) });
   function tabHtml() {
     const S = G.S;
     if (tab === 'shop') return amounts() + '<div class="shoplist">' + shopHtml() + '</div>';
@@ -264,22 +249,21 @@ export function startGame(H) {
       return amounts() + keeperHtml() + '<h4>Abilities</h4>' + skillsHtml() + `<h4>${G.room < 2 ? 'Anywhere' : ROOMS[G.room].n}</h4>` + (av.length ? '<div class="grid">' + av.map((u) => `<button class="card up ${S.signals < G.upCost(u) ? 'no' : ''}" data-up="${u.id}"><b>${u.n}</b>${u.d}<span class="c">${G.fmt(G.upCost(u))}</span></button>`).join('') + '</div>' : '<p class="dim">Nothing right now. Every room has its own.</p>');
     }
     if (tab === 'relics') {
-      const g = G.relicGain(), dc = G.discoverCost(), free = G.relicsFree(), mine = ARTIFACTS.filter((a) => G.art(a.id));
-      return `<p class="lead">Relics: <b>${G.fmt(free)}</b></p>
-        <div class="reboot"><div><b>Baba: +${G.fmt(g)} relics</b><br>Baba reboots everything. The higher the frequency, the more relics. You are at <b>${G.freq()}</b>, your best is ${S.best}.<br>Signals, keeper level, machines and upgrades start again. Rooms, objects and artifacts stay.<br>Next relic at ${G.fmt(G.nextRelicAt())} signals.</div><button class="pill ${g < 1 ? '' : 'gold'}" id="toHandBtn">Talk to Baba</button></div>
-        <div class="reboot find"><div><b>Artifacts ${mine.length} / ${ARTIFACTS.length}</b><br>${dc === undefined ? 'You found them all.' : 'Relics bring you a random new one.'} Trials against the keepers bring relics too. Every level of any artifact also gives +${Math.round(ART.all * 100)} % on everything, now +${Math.round(ART.all * 100 * G.artLevels())} %.</div>${dc === undefined ? '' : `<button class="pill ${free >= dc ? 'gold' : ''}" id="discoverBtn" ${free < dc ? 'disabled' : ''}>Discover · ${dc} ${dc === 1 ? 'relic' : 'relics'}</button>`}</div>
-        <div class="grid">` + mine.map((a) => { const l = G.art(a.id), full = G.artFull(a), c = G.artCost(a); return `<button class="card perk ${full ? 'full' : free < c ? 'no' : ''}" data-art="${a.id}" ${full ? 'disabled' : ''}><b>${a.n} · ${l}${a.max ? '/' + a.max : ''}</b>${a.d(G.artFx(a.id))}${full ? '' : `<em>next: ${a.d(G.artFx(a.id, l + 1))}</em>`}<span class="c">${full ? 'complete' : G.fmt(c) + (c === 1 ? ' relic' : ' relics')}</span></button>`; }).join('') + '</div>';
+      const g = G.riseLevels(), mine = ARTIFACTS.filter((a) => G.art(a.id));
+      return `<div class="reboot"><div><b>${g ? `Revive now: +${plural(g, 'level')}` : 'Revive at Baba'}</b><br>Every revival brings one random artifact. It is new or makes one you have stronger. The more signals you send before, the more levels it gets at once. If you get as far as last time, there is always something for you.<br>Signals, keeper level, machines and upgrades start again. Rooms, objects and artifacts stay.<br>${g ? 'One more level' : 'First level'} at ${G.fmt(G.nextRiseAt())} signals in one run, now ${G.fmt(S.run)}.</div><button class="pill ${g < 1 ? '' : 'gold'}" id="toHandBtn">Talk to Baba</button></div>
+        <h4>Artifacts ${mine.length} / ${ARTIFACTS.length}</h4><p>Every level of any artifact also makes everything ${ART.grow} times stronger, now x${num1(ART.grow ** G.artLevels())}.</p>
+        <div class="grid">` + mine.map((a) => { const l = G.art(a.id), full = G.artFull(a); return `<div class="card perk ${full ? 'full' : ''}"><b>${a.n} · ${l}${a.max ? '/' + a.max : ''}</b>${a.d(G.artFx(a.id))}${full ? '<span class="c">complete</span>' : `<em>next: ${a.d(G.artFx(a.id, l + 1))}</em>`}</div>`; }).join('') + '</div>' + (mine.length ? '' : '<p class="dim">No artifact yet.</p>');
     }
     if (tab === 'vows') {
-      const [i, r] = G.vowPrize(), list = G.vows();
-      return `<p class="lead">Three vows for today</p><p>Each brings ${plural(r, 'relic')} and ${i} incense. Keep all three and everything gets ${VOWS.perDay} % stronger forever${S.vowDays ? `, now +${S.vowDays * VOWS.perDay} %` : ''}. New ones come at midnight.</p>` + list.map(({ vow, have, done }) => `<div class="vow ${done ? 'done' : ''}" style="--p:${(have / vow.n).toFixed(3)}"><b>${vow.t}</b><i></i><span>${done ? 'kept' : G.fmt(have) + ' / ' + vow.n}</span>${done ? '' : `<button class="pill ${have >= vow.n ? 'gold' : ''}" data-vow="${vow.id}" ${have >= vow.n ? '' : 'disabled'}>Collect</button>`}</div>`).join('');
+      const [i, v] = G.vowPrize(), list = G.vows();
+      return `<p class="lead">Three quests for today</p><p>Each brings ${G.fmt(v)} signals and ${i} incense. Finish all three and everything gets ${VOWS.perDay} % stronger forever${S.vowDays ? `, now +${S.vowDays * VOWS.perDay} %` : ''}. New ones come at midnight.</p>` + list.map(({ vow, have, done }) => `<div class="vow ${done ? 'done' : ''}" style="--p:${(have / vow.n).toFixed(3)}"><b>${vow.t}</b><i></i><span>${done ? 'done' : G.fmt(have) + ' / ' + vow.n}</span>${done ? '' : `<button class="pill ${have >= vow.n ? 'gold' : ''}" data-vow="${vow.id}" ${have >= vow.n ? '' : 'disabled'}>Collect</button>`}</div>`).join('');
     }
     if (tab === 'ach') return `<p>${S.ach.length} / ${ACH.length} trophies, each gives +1 % on everything.</p><div class="grid">` + [...ACH].sort((a, b) => S.ach.includes(b.id) - S.ach.includes(a.id)).map((a) => `<div class="card cup ${S.ach.includes(a.id) ? '' : 'none'}"><i>${a.e}</i><b>${a.n}</b>${a.d}</div>`).join('') + '</div>';
     const P = api.pilot;
-    return `<h4>Autopilot</h4><p>Plays for you while the game is open: taps, buys, uses abilities and opens doors. It only spends signals. Touch the room and it waits.</p><div class="row left"><button class="pill ${P?.on ? 'gold' : ''}" id="oPilot">Autopilot: ${P?.on ? 'on' : 'off'}</button><button class="pill ${P?.reboots ? 'gold' : ''}" id="oPilotR">Reboots and relics too: ${P?.reboots ? 'on' : 'off'}</button></div><h4>Sound and saves</h4><div class="row left"><button class="pill" id="oSound">Sound: ${S.sound ? 'on' : 'off'}</button><button class="pill" id="oMusic">Ambient: ${S.music ? 'on' : 'off'}</button><button class="pill" id="oTut">Show tutorial</button><button class="pill" id="oSave">Save now</button><button class="pill warn" id="oWipe">Reset game</button></div><p>Back up your game as text or load it:</p><textarea id="saveTxt" spellcheck="false" aria-label="Save game as text"></textarea><div class="row left"><button class="pill" id="oExp">Export</button><button class="pill" id="oImp">Import</button></div><p class="dim">Big points: ${S.clicks} · Gifts from the hand: ${S.ghosts} · Small packages: ${S.packages} · Reboots: ${S.reboots} · Trials won: ${S.seals}</p>`;
+    return `<h4>Language</h4><div class="row left" data-lang>${Object.entries(LANGS).map(([k, n]) => `<button class="pill ${k === lang ? 'gold' : ''}" data-sprache="${k}" lang="${k}">${n}</button>`).join('')}</div><h4>Autopilot</h4><p>Plays for you while the game is open: taps, buys, uses abilities and opens doors. It only spends signals. Touch the room and it waits.</p><div class="row left"><button class="pill ${P?.on ? 'gold' : ''}" id="oPilot">Autopilot: ${P?.on ? 'on' : 'off'}</button><button class="pill ${P?.reboots ? 'gold' : ''}" id="oPilotR">Revivals too: ${P?.reboots ? 'on' : 'off'}</button></div><h4>Sound and saves</h4><div class="row left"><button class="pill" id="oSound">Sound: ${S.sound ? 'on' : 'off'}</button><button class="pill" id="oMusic">Ambient: ${S.music ? 'on' : 'off'}</button><button class="pill" id="oTut">Show tutorial</button><button class="pill" id="oSave">Save now</button><button class="pill warn" id="oWipe">Reset game</button></div><p>Back up your game as text or load it:</p><textarea id="saveTxt" spellcheck="false" aria-label="Save game as text"></textarea><div class="row left"><button class="pill" id="oExp">Export</button><button class="pill" id="oImp">Import</button></div><p class="dim">Big points: ${S.clicks} · Crosses: ${S.ghosts} · Atoms: ${S.packages} · Revivals: ${S.reboots} · Trials won: ${S.seals}</p>`;
   }
-  const TITLE = { shop: 'Machines', up: 'Upgrades', relics: 'Relics', vows: 'Vows', ach: 'Trophies', opt: 'Options' };
-  // Relics (bei Baba) hat keinen Reiter, deshalb ein eigener Knopf zum Schließen
+  const TITLE = { shop: 'Machines', up: 'Upgrades', relics: 'Artifacts', vows: 'Daily quests', ach: 'Trophies', opt: 'Options' };
+  // Artifacts (bei Baba) hat keinen Reiter, deshalb ein eigener Knopf zum Schließen
   const menuHtml = () => (tab === 'relics' ? '<button class="pill" id="tabClose">Close</button>' : '') + `<h4>${TITLE[tab]}</h4>` + tabHtml();
   function renderTab() {
     document.querySelectorAll('#tabs button').forEach((b) => { const look = 'menu' + ROOMS[G.room].look, small = innerWidth <= 900 ? 27 : G.room > 1 && innerWidth < 1560 ? 25 : 31; if (b.dataset.look !== look) { b.dataset.look = look; b.dataset.name ||= b.firstChild.textContent; setLetters(b.firstChild, b.dataset.name, look, { max: small < 26 ? 112 : 150, maxH: small, tall: 0.2, margin: 0 }); }
@@ -289,21 +273,29 @@ export function startGame(H) {
     const body = $('tabbody'), y = body.scrollTop; body.dataset.t = tab; if (!setHtml(body, menuHtml())) return;
     body.querySelectorAll('h4').forEach((h, i) => setLetters(h, h.textContent, 'menu' + ROOMS[G.room].look, { max: 290, maxH: i ? 32 : 42, tall: 0.2, margin: 90 }));
     body.scrollTop = y;                          // erst jetzt, die Überschriften sind als Bild höher als als Text. Sonst springt die Liste nach oben
-    bind('toHandBtn', () => { setTab(null); askHand(); }); bind('tabClose', () => setTab(null)); bind('discoverBtn', () => { const a = G.discover(); if (!a) return; snd('reveal', 1); renderAll(); modal(`<h3>New artifact!</h3><p class="big">${a.n}</p><p>${a.d(G.artFx(a.id))}</p><p>It stays with you through every reboot. Relics make it stronger.</p>`, [['Great', null, 'gold']]); });
+    bind('toHandBtn', () => { setTab(null); askHand(); }); bind('tabClose', () => setTab(null));
     bind('oPilot', () => { api.pilot.set(!api.pilot.on); if (api.pilot.on) setTab(null); else renderTab(); });
     bind('oPilotR', () => { api.pilot.setReboots(!api.pilot.reboots); renderTab(); });
     bind('oSound', () => { G.S.sound = !G.S.sound; G.save(); renderTab(); refreshSound(); snd('buy'); });
     bind('oMusic', () => { G.S.music = !G.S.music; G.save(); renderTab(); refreshSound(); });
+    body.querySelectorAll('[data-sprache]').forEach((b) => { b.onclick = () => { G.save(); setLang(b.dataset.sprache); }; });
     bind('oTut', () => { coach.restart(); setTab(null); if (document.body.dataset.mode === 'room') H.goRoom(0); });
     bind('oSave', () => { G.save(); toast('Saved'); });
-    bind('oWipe', () => modal('<h3>Reset the game?</h3><p>Signals, machines, rooms and relics are gone afterwards. Your objects stay.</p>', [['Cancel'], ['Reset', () => { G.wipe(); H.goRoom(0); tab = null; renderAll(true); }, 'warn']]));
+    bind('oWipe', () => modal('<h3>Reset the game?</h3><p>Signals, machines, rooms and artifacts are gone afterwards. Your objects stay.</p>', [['Cancel'], ['Reset', () => { G.wipe(); H.goRoom(0); tab = null; renderAll(true); }, 'warn']]));
     bind('oExp', () => { $('saveTxt').value = G.exportSave(); $('saveTxt').select(); });
     bind('oImp', () => { if (G.importSave($('saveTxt').value)) { H.collection(); H.reset(); tab = null; renderAll(true); toast('Game loaded'); } else toast('This does not look like a saved game.'); });
   }
+  /** Upgrades gibt es nur in den Räumen. Trophies, Bosses und Options nur in Kirche und Krypta */
+  const fits = (t) => (document.body.dataset.mode === 'room' ? !['ach', 'opt'].includes(t) : !['up', 'shop'].includes(t));
   const setTab = (t) => { tab = t; renderTab(); $('tabbody').scrollTop = 0; };
-  G.on('reboot', (path, g) => {
-    tab = null; renderTab(); H.rite(path, g, () => { if (api.pilot?.on) return; tab = 'relics'; renderAll(); toast(`${path === 'seal' ? 'Sealed' : 'Ignited'}. You have ${plural(g, 'relic')} more. Discover an artifact.`); });
+  G.on('reboot', (n, got) => {
+    tab = null; renderTab(); H.rite(n, () => { if (!api.pilot?.on) showArtifacts(got); }, got[0].a.n);
   });
+  /** Nach der Wiederbelebung: welches Artefakt es war und was es jetzt bringt */
+  function showArtifacts(got) {
+    snd('reveal', 2); renderAll();
+    modal(`<h3>${got[0].from ? 'Artifact stronger!' : 'New artifact!'}</h3>` + got.map(({ a, from, to }) => `<p class="big">${a.n}</p><p><b>${from ? `Level ${from} → ${to}` : `Level ${to}`}</b><br>${from ? `${a.d(G.artFx(a.id, from))} → ` : ''}<em>${a.d(G.artFx(a.id, to))}</em></p>`).join('') + '<p>It stays with you through every revival.</p>', [['Great', null, 'gold'], ['All artifacts', () => setTab('relics')]]);
+  }
   /* ---------- Das große Tor: Ziel des Spiels ---------- */
   function askLeave() {
     const ok = G.canLeave(); snd('door');
@@ -313,14 +305,14 @@ export function startGame(H) {
   /** Die Hand auf dem Altar: sagt, wie weit man ist */
   const HAND = [[0.05, 'Baba sleeps', 'Eleven faces, all eyes closed. One of them is smiling.'], [0.25, 'Baba dreams', '“I felt a door open. Was that you?”'], [0.5, 'Baba listens', '“You are late. Everybody is. Sit down.”'], [0.75, 'Baba wakes', '“I can see your face now. You look like the last one.”'], [0.999, 'Baba watches', '“Almost. Do not look away from me.”'], [2, 'Baba is open', '“The gate behind you is not locked. It never was.”']];
   function askHand() {
-    const p = G.progress(), [, name, line] = HAND.find(([x]) => p < x), g = G.relicGain(); snd('hand');
-    if (g < 1) { modal(`<div class="frame3d" data-emblem="hand" data-v="${p.toFixed(2)}">${handSvg(p)}</div><h3>${name}</h3><p class="speech">${line}</p><p>It is <b>${Math.floor(p * 100)} %</b> awake. Gather <b>${G.fmt(G.nextRelicAt())} signals</b> in one run, then Baba can reboot the church and give you the first relic.</p>${medals()}`, [['Relics', () => setTab('relics')], ['Close', null, 'gold']], 'handbox'); return; }
-    modal(`<div class="frame3d" data-emblem="hand" data-v="1">${handSvg(1)}</div><h3>Reboot</h3><p class="speech">“Give me everything. I will give it back, only stronger.”</p><p class="gabe"><b>+${plural(g, 'relic')}</b></p><div class="tausch"><p style="--q:#ff9a8a"><b>It takes</b>Signals, keeper level, machines, upgrades</p><p style="--q:#b8f08a"><b>You keep</b>Rooms, objects, artifacts, seals</p></div>`,
-      [['<svg viewBox="0 0 24 24"><path d="M5 11h14v10H5zM8 11V7a4 4 0 018 0v4M12 15v3"/></svg>Seal<small>+5 % on everything, more while away</small>', () => G.reboot('seal'), 'wahl seal'], ['<svg viewBox="0 0 24 24"><path d="M12 2c1 5 7 7 7 13a7 7 0 01-14 0c0-3 2-4 3-7 1 2 2 2 2 4 2-3 1-6 2-10z"/></svg>Ignite<small>+10 % tap strength, more gifts</small>', () => G.reboot('ignite'), 'wahl ignite'], ['Relics', () => setTab('relics')], ['Not yet']], 'handbox');
+    const p = G.progress(), [, name, line] = HAND.find(([x]) => p < x), g = G.riseLevels(); snd('hand');
+    if (g < 1) { modal(`<div class="frame3d" data-emblem="hand" data-v="${p.toFixed(2)}">${handSvg(p)}</div><h3>${name}</h3><p class="speech">${line}</p><p>It is <b>${Math.floor(p * 100)} %</b> awake. Gather <b>${G.fmt(G.nextRiseAt())} signals</b> in one run, then Baba can revive you and give you a random artifact.</p>${medals()}`, [['Artifacts', () => setTab('relics')], ['Close', null, 'gold']], 'handbox'); return; }
+    modal(`<div class="frame3d" data-emblem="hand" data-v="1">${handSvg(1)}</div><h3>Revive</h3><p class="speech">“Give me everything. I will give it back, only stronger.”</p><p class="gabe"><b>1 random artifact</b></p><p>It gets ${plural(g, 'level')} at once, and everything gets ${num1(ART.grow ** g)} times stronger forever. Next level at ${G.fmt(G.nextRiseAt())} signals.</p><div class="tausch"><p style="--q:#ff9a8a"><b>It takes</b>Signals, keeper level, machines, upgrades</p><p style="--q:#b8f08a"><b>You keep</b>Rooms, objects, artifacts</p></div>`,
+      [['Revive', () => G.reboot(), 'gold'], ['Artifacts', () => setTab('relics')], ['Not yet']], 'handbox');
   }
   /** Draußen: letzte Seite mit dem, was man geschafft hat. done = zurück in die Kirche */
   function theEnd(done) {
-    const S = G.S; modal(`<h3>Outside</h3><p class="big">You left the church</p><p>${S.clicks.toLocaleString('en')} big points, ${S.seals} trials, ${plural(S.reboots, 'reboot')}, ${G.fmt(S.allTime)} signals. All ${OBJECTS.length} objects stay in the crypt, where they belong.</p><p>${S.left > 1 ? `Pilgrimage ${S.left} is done.` : 'The story ends here. The game does not.'} From now on everything counts x${G.fmt(G.pilgrimGift())}. The gate closes behind you and waits for the next pilgrimage: ${GOAL.trials + GOAL.more * S.left} trials and ${GOAL.clean * S.left} clean wins, each one counting double again.</p>`, [['Go back inside', done, 'gold']]);
+    const S = G.S; modal(`<h3>Outside</h3><p class="big">You left the church</p><p>${S.clicks.toLocaleString('en')} big points, ${S.seals} trials, ${plural(S.reboots, 'revival')}, ${G.fmt(S.allTime)} signals. All ${OBJECTS.length} objects stay in the crypt, where they belong.</p><p>${S.left > 1 ? `Pilgrimage ${S.left} is done.` : 'The story ends here. The game does not.'} From now on everything counts x${G.fmt(G.pilgrimGift())}. The gate closes behind you and waits for the next pilgrimage: ${GOAL.trials + GOAL.more * S.left} trials and ${GOAL.clean * S.left} clean wins, each one counting double again.</p>`, [['Go back inside', done, 'gold']]);
   }
   G.on('bought', (i, form) => { stage.fed(i, form); if (form > 1) { snd('evolve', form); toast(`${MACHINES[i].n} evolves: ${FORMS[form - 1]}`); } });
   // Trophäen erscheinen nacheinander als goldene Plakette oben rechts. Kommen viele auf einmal, geht es schneller
@@ -335,19 +327,17 @@ export function startGame(H) {
 
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-    if (!d.buy && !d.up && !d.art && !d.cast && !d.keeper && !d.skill && !d.olv) snd('ui', d.room || b.classList.contains('gold') || b.classList.contains('fader') ? 2 : d.t || d.tw ? 1 : 0);      // jeder Knopf klingt, Käufe haben eigene Klänge
-    if (e.detail && (d.buy || d.up || d.room || d.art || d.cast || d.keeper || d.skill || d.olv || d.n || d.t)) b.blur();           // Leertaste soll danach wieder das Ziel treffen
+    if (!d.buy && !d.up && !d.cast && !d.keeper && !d.skill && !d.raise && !d.swap && !d.candle) snd('ui', d.room || b.classList.contains('gold') || b.classList.contains('fader') ? 2 : d.t ? 1 : 0);      // jeder Knopf klingt, Käufe haben eigene Klänge
+    if (e.detail && (d.buy || d.up || d.room || d.cast || d.keeper || d.skill || d.raise || d.swap || d.n || d.t)) b.blur();           // Leertaste soll danach wieder das Ziel treffen
     if (d.buy && G.buy(+d.buy, buyN || G.buyMost(+d.buy))) { snd('buy'); sync(); renderShop(); renderTop(); renderRooms(); }
     else if (d.buy) snd('no');
     if (d.up && G.buyUpgrade(d.up)) { snd('buy'); renderTab(); renderShop(); renderTop(); }
     if (d.keeper) { if (G.keeperUp(buyN || G.keeperMost())) { snd('buy'); renderTab(); renderTop(); renderAbilities(); } else snd('no'); }
     if (d.skill) { if (G.skillUp(d.skill)) { snd('bless'); renderTab(); renderTop(); renderAbilities(); } else snd('no'); }
-    if (d.art) { if (G.artUp(d.art)) { snd('bless'); renderTab(); renderShop(); renderTop(); } else snd('no'); }
-    if (d.vow) { const r = G.keepVow(d.vow); if (r) { snd(r.all ? 'reveal' : 'bless', 1); toast(r.all ? `All vows kept. Everything +${VOWS.perDay} % forever.` : 'Vow kept.'); renderAll(); } }
-    if (d.olv) { if (G.levelUp(OBJECTS.find((r) => r.file === d.olv))) { snd('buy'); renderTab(); renderTop(); book.refresh(); } else snd('no'); }
+    if (d.vow) { const r = G.keepVow(d.vow); if (r) { snd(r.all ? 'reveal' : 'bless', 1); toast(r.all ? `All quests done. Everything +${VOWS.perDay} % forever.` : 'Quest done.'); renderAll(); } }
+    if (d.raise) raise(d.raise); if (d.swap) swap(d.swap); if (d.candle) candle();
     if (d.n) { buyN = +d.n; renderShop(); renderTab(); }
     if (d.room) { const r = +d.room; if (r < G.openRooms()) { if (tab) setTab(null); H.goRoom(r); } else if (r <= G.S.rooms) askRoom(r); }
-    if (d.tw) twinAction(...d.tw.split(':'));
     if (d.t === 'boss') { setTab(null); askBosses(); } else if (d.t) setTab(tab === d.t ? null : d.t);
     if (d.obj) { setTab(null); H.openObject(d.obj); }
     if (d.cast) { const r = G.cast(d.cast); if (r) { snd(r.v ? 'special' : 'bless'); H.flash(0.35, r.k.color); stage.hit(3); H.knock(2); if (r.v) { const p = H.center(); float('THUNDER! ' + G.fmt(r.v), p.x, p.y - 60, 'gold'); } else { const p = H.center(); float(r.k.n.toUpperCase(), p.x, p.y - 60, 'gold'); } renderAbilities(); renderTop(); } else snd('no'); }
@@ -362,7 +352,7 @@ export function startGame(H) {
   // TEST: Kampf ansehen, jedes Mal ein anderer Wächter. Prestige ansehen oder wirklich auslösen
   let testN = 0;
   bind('testBoss', () => { const k = testN++, rooms = ROOMS.length - 2, n = (k % 3) * rooms + (Math.floor(k / 3) % rooms); H.goRoom(2, () => setTimeout(() => { if (!G.testTrial(n)) return; const B = trialBoss(n), r = B.r; snd('door'); setTimeout(() => snd('evolve', 5), 350); H.flash(0.5, ROOMS[r].color); stage.foe(r, false, B.v); stage.shake(1.6); show('trialBar', true); renderFight(); toast(`Test: ${B.name}, ${['keeper', 'second form', 'third form'][B.v]} of the ${ROOMS[r].n}. A win brings nothing here.`); }, 900)); });      // zeigt jeden Raum in allen drei Gestalten
-  bind('testPrestige', () => { const g = G.relicGain(), back = () => toast('That was only a look. Nothing changed.'); modal(`<h3>Test</h3><p>Watch the animations without losing anything, or really reboot, even without enough signals.</p>`, [['Watch Seal', () => H.rite('seal', 14, back)], ['Watch Ignite', () => H.rite('ignite', 14, back)], ['Watch the ending', () => H.leave()], [`Really reboot: +${plural(Math.max(1, g), 'relic')}`, () => G.reboot('seal', true), 'warn'], ['Cancel']]); });
+  bind('testPrestige', () => { const back = () => toast('That was only a look. Nothing changed.'); modal(`<h3>Test</h3><p>Watch the animations without losing anything, or really revive, even without enough signals.</p>`, [['Watch the revival', () => H.rite(14, back, 'Holy Finger')], ['Watch the ending', () => H.leave()], ['Really revive', () => G.reboot(true), 'warn'], ['Cancel']]); });
   $('modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { if (queue.length) closeModal(); else if (tab) setTab(null); else return; e.stopImmediatePropagation(); return; }
@@ -379,16 +369,16 @@ export function startGame(H) {
   function renderTop() {
     $('sig').textContent = G.fmt(G.S.signals); $('sps').textContent = G.fmt(G.sps(), 1);
     $('freq').textContent = G.freq(); $('dial').style.setProperty('--p', G.freqStep().toFixed(2));
-    setHtml($('minor'), `<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l7 8-7 12L5 10z" fill="#ffcf5a"/><path d="M12 2l7 8H5z" fill="#fff2b8"/></svg>Relics <b>${G.fmt(G.relicsFree())}</b></span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 5 6 7 6 13a6 6 0 01-12 0c0-4 4-6 6-13z" fill="#c88aff"/><path d="M12 11c.6 2.600 2.600 3.500 2.600 6a2.600 2.600 0 01-5.200 0c0-2 1.900-3 2.600-6z" fill="#fff"/></svg>Incense <b>${G.fmt(G.S.bytes)}</b></span>`);
+    setHtml($('minor'), `<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 5 6 7 6 13a6 6 0 01-12 0c0-4 4-6 6-13z" fill="#c88aff"/><path d="M12 11c.6 2.600 2.600 3.500 2.600 6a2.600 2.600 0 01-5.200 0c0-2 1.900-3 2.600-6z" fill="#fff"/></svg>Incense <b>${G.fmt(G.S.bytes)}</b></span>`);
     const now = Date.now(); setHtml($('buffs'), G.buffs.filter((b) => !b.id.startsWith('skill-')).map((b) => `<div class="buff">${b.n} · ${Math.max(1, Math.ceil((b.until - now) / 1000))} s</div>`).join(''));
     const ch = G.chapter();
     if (ch !== chapter) {
       if (chapter >= 0 && ch > chapter) modal(`<h3>Chapter ${CHAPTERS[ch].n}</h3><p class="big">${CHAPTERS[ch].s}</p><p>The signal changes its colour.</p>`, [['Continue']]);
       chapter = ch; stage.setChapter(ch); document.body.style.setProperty('--glow', CHAPTERS[ch].color);
     }
-    const n = UPGRADES.filter((u) => offered(u) && G.S.signals >= G.upCost(u)).length + SKILLS.filter((k) => !G.skillLevel(k) && G.S.keeper >= k.at && G.S.signals >= G.skillCost(k)).length; $('upBadge').textContent = n || ''; $('objBadge').textContent = G.S.doubles.length || Object.keys(TWINS.need).some((k) => G.S.twins[k] >= TWINS.need[k] && G.missing(k).length) ? '!' : '';
+    const n = UPGRADES.filter((u) => offered(u) && G.S.signals >= G.upCost(u)).length + SKILLS.filter((k) => !G.skillLevel(k) && G.S.keeper >= k.at && G.S.signals >= G.skillCost(k)).length; $('upBadge').textContent = n || ''; $('objBadge').textContent = OBJECTS.filter(G.canLevel).length || '';
     $('vowBadge').textContent = G.vows().filter((v) => !v.done && v.have >= v.vow.n).length || '';
-    $('relBadge').textContent = G.relicGain() >= Math.max(3, G.S.firmware * 0.3) || G.relicsFree() >= (G.discoverCost() ?? Infinity) ? '!' : '';
+    $('relBadge').textContent = G.riseLevels() >= Math.max(2, Math.min(G.riseBase(), Math.ceil(G.artLevels() * 0.08))) ? '!' : '';
   }
   // Raumname als Schriftzug: über der Maschinenliste und oben in der Mitte
   let named = -1;
@@ -397,24 +387,25 @@ export function startGame(H) {
   // Nahaufnahme in der Krypta: Bonus und Aufwerten
   function renderViewer() {
     if (!viewing) return;
-    const r = OBJECTS.find((o) => o.file === viewing.file), l = G.level(r), c = G.levelCost(r), lv = G.objLevel(r);
+    const r = OBJECTS.find((o) => o.file === viewing.file), l = G.level(r);
     const on = G.onAltar(r.file), q = SETS.find((s) => s.files.includes(r.file));
-    if (setHtml($('vBonus'), `<b>${stars(l)} · Level ${lv} / ${G.objCap(r)}</b><br>${shownBonus(r)}<br>${q ? `<small>Set: ${q.n} ${G.setCount(q)}/4</small><br>` : ""}<button class="pill ${on ? '' : 'gold'}" id="vAltar">${on ? 'Take off the altar' : 'Put on the altar'}</button>${lv < G.objCap(r) ? ` <button class="pill" id="vUp" ${G.S.bytes < c ? 'disabled' : ''}>Level up · ${c} incense</button>` : ''}`)) { bind('vAltar', () => { G.toggleAltar(r.file); snd(G.onAltar(r.file) ? 'bless' : 'drop'); renderAll(); }); bind('vUp', () => { if (G.levelUp(r)) { snd('buy'); renderAll(); } }); }
+    if (setHtml($('vBonus'), `<b>Level ${l} / ${MAX_LEVEL}</b>${pips(r)}<span>${shownBonus(r)}</span><br>${q ? `<small>Set: ${q.n} ${G.setCount(q)}/4</small><br>` : ""}<button class="pill ${on ? '' : 'gold'}" id="vAltar">${on ? 'Take off the altar' : 'Put on the altar'}</button>${raiseHtml(r)}`)) { bind('vAltar', () => { G.toggleAltar(r.file); snd(G.onAltar(r.file) ? 'bless' : 'drop'); renderAll(); }); }
   }
 
   /* ---------- Start ---------- */
   const away = G.load(); G.checkProgress(); H.collection(); renderAll(true);
   if (G.S.clicks === 0) modal('<h3>The package hums</h3><p>Twelve years after the accident at Morningstar-4 you return to the old church as its last keeper. Behind its doors something still sends signals.</p><p>Tap them awake, build machines and open every door. I will show you how.</p>', [['Start', null, 'gold']]);
   else if (away) modal(`<h3>While you were away</h3><p>The machines kept sending for ${Math.floor(away.away / 60)} minutes.</p><p class="big">+${G.fmt(away.g)} signals</p>`, [['Continue']]);
-  if (G.converted && G.S.clicks) modal(`<h3>New rules</h3><p>The values work differently now. Your rooms, machines and objects are still here, objects kept their strength.</p><p>All your <b>${G.fmt(G.converted.relics)} relics</b> are back in your hands. Use them to discover artifacts, they stay through every reboot.</p><p>New under Upgrades: your own keeper level and four abilities.</p>`, [['Continue', null, 'gold']]);
-  if (G.S.clicks) askDouble();
+  if (G.converted && G.S.clicks) modal(`<h3>New rules</h3><p>The values work differently now. Your rooms, machines and objects are still here, objects kept their strength.</p><p>New under Upgrades: your own keeper level and four abilities.</p>`, [['Continue', null, 'gold']]);
+  if (G.calmed && G.S.clicks && !G.changed) modal('<h3>New balance</h3><p>Your signals and artifacts were converted, you are as far from the next door as before.</p><p>Every artifact level now makes everything stronger. Seals are gone.</p>', [['Continue', null, 'gold']]);
+  if (G.changed && G.S.clicks) modal(`<h3>New rules</h3><p>There are no relics any more. Every revival at Baba now brings one random artifact, new or stronger than before.</p><p>Your artifacts keep their levels, and each level is worth more.${G.changed.incense ? ` Your unused relics became ${G.changed.incense} incense.` : ''}</p><p>Bosses give signals or leave a package with an object.</p>`, [['Continue', null, 'gold']]);
   addEventListener('pagehide', G.save); document.addEventListener('visibilitychange', () => { if (document.hidden) G.save(); }); setInterval(G.save, 15e3);
 
   const coach = startTutorial({ busy: () => queue.length > 0 }); let uiT = 0, slow = 0, last = Date.now();
   return Object.assign(api, {
     askLeave, askHand, theEnd,
     say: (text) => { const p = H.center(); float(text, p.x, p.y - 60, 'gold'); },
-    tapped, pointRules: () => (queue.length || tab ? null : G.pointRules()), askDouble, openDrop, takeHand, renderAll, modalOpen: () => queue.length > 0,
+    tapped, pointRules: () => (queue.length || tab ? null : G.pointRules()), tellDouble, takeAtom, takeCross, renderAll, modalOpen: () => queue.length > 0,
     door: () => snd('door'),
     view(item) { viewing = item; if (item) { drawn.delete($('vBonus')); renderViewer(); } },
     book, closeMenu() { if (tab) setTab(null); }, openMenu: (t) => { snd('ui', 1); setTab(t); },
@@ -423,12 +414,12 @@ export function startGame(H) {
       const now = Date.now(), real = Math.max(0, (now - last) / 1000); last = now;                     // echte Zeit, denn im Hintergrund stehen die Bilder still
       if (real > 60) { G.tick(0); G.gain(G.rawSps() * Math.min(real, 8 * 3600) * Math.min(1, G.offlineRate())); } else G.tick(real);
       if (playing && G.room !== CRYPT && !queue.length && !G.visiting() && !G.fight) {
-        if ((nextPkg -= dt) < 0) { if (!stage.dropOut) { stage.drop(); snd('drop'); } nextPkg = (55 + Math.random() * 50) / G.packageRate(); }
-        if ((nextGhost -= dt) < 0) { stage.showHand(); snd('hand'); toast('A hand is offering you something.'); nextGhost = (50 + Math.random() * 60) / G.eventRate(); }
+        if ((nextPkg -= dt) < 0) { if (!stage.atomOut) { stage.showAtom(); snd('drop'); } nextPkg = (55 + Math.random() * 50) / G.packageRate(); }
+        if ((nextGhost -= dt) < 0) { stage.showCross(); snd('hand'); toast('A cross appears. Touch it.'); nextGhost = (50 + Math.random() * 60) / G.eventRate(); }
         if ((nextEvt -= dt) < 0) { chaos(); nextEvt = 110 + Math.random() * 90; }
       }
       if ((uiT += dt) < 0.1) return;
-      { const b = document.body, away = b.dataset.mode === 'idle' && ['doors', 'aisle'].includes(b.dataset.place) ? tab : tab === 'relics' ? !(b.dataset.mode === 'idle' && b.dataset.place === 'baba') : false; if (away) setTab(null); }      // Menüs, die zu einem Ort gehören, schließen beim Weggehen
+      { const b = document.body, away = b.dataset.mode === 'idle' && ['doors', 'aisle'].includes(b.dataset.place) ? tab : tab === 'relics' ? !(b.dataset.mode === 'idle' && b.dataset.place === 'baba') : !!tab && ['room', 'idle', 'crypt'].includes(b.dataset.mode) && !fits(tab); if (away) setTab(null); }      // Menüs, die zu einem Ort gehören, schließen beim Weggehen
       uiT = 0; renderTop(); renderMeter(); renderCombo(); renderAbilities(); renderFight(); renderTrial(); coach.update();
       if (++slow % 5 === 0) { G.checkProgress(); renderRooms(); renderGate(); renderShop(); if (tab === 'up' || tab === 'relics' || tab === 'vows') renderTab(); }
     },

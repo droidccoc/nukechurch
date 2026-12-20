@@ -6,10 +6,8 @@ import { at, bboxUV, glowPoints, graded, lancetPath, mergeParts, pipe, shine, v3
 import { irisMaterial, veil } from '../raum/muster.js';
 import { FLOOR_Y, PAIR_Z } from '../raum/kirche.js';
 import { ROOMS, byRoom } from './daten.js';
-import { buildBack, moveBacks } from './rueckseiten.js';
 
 const W = 0.56, H = 1, SIZE = 2.5, DOOR_X = 2.05, TURN = 0.8;    // Maße einer Tür, ihre Größe im Raum, Abstand von der Mitte und wie weit ihre Wand zum Gang gedreht ist
-const ALTAR_FRONT = -32.3;                          // weiter hinten stünde man in Babas Altar
 export const STOPS = PAIR_Z.length;                 // so viele Türpaare; Station 0 ist das Päckchen
 // Portal: verschlossen dunkle Höhenlinien mit Siegel, offen der Blick in den Raum, dessen Rand wie Wasser zieht
 export const paneMaterial = (color, seed, uTime, shape) => new THREE.ShaderMaterial({
@@ -201,13 +199,6 @@ export function buildDoors(scene, state, { wallTex, front: mirrors, gleam }) {
     // Dach: Grat auf beiden Giebeln
     rails.chrome.push(turned(pipe([v3(-1.26, TOP, -0.1), v3(-0.6, TOP + 0.38, -0.1), v3(0, TOP + 0.8, -0.1)], 0.06, 10)), turned(pipe([v3(1.26, TOP, -0.1), v3(0.6, TOP + 0.38, -0.1), v3(0, TOP + 0.8, -0.1)], 0.06, 10)), pipe([v3(cx - wide / 2, FLOOR_Y + TOP - 0.5, zf), v3(cx, FLOOR_Y + TOP + 0.07, zf), v3(cx + wide / 2, FLOOR_Y + TOP - 0.5, zf)], 0.05, 16));
   }
-  // Rückseite: Schauwand, gespiegelt zur Vorderseite, damit sie in den Gang schaut, wenn man sich umdreht (rueckseiten.js)
-  const backs = []; addMesh.group = (g) => scene.add(g);
-  function buildRear({ r, side, home, z, ry, wide }) {
-    const color = ROOMS[r].color, other = ACCENT[r], DEPTH = 1.78, put = (o, a, x, y, zz) => (o.isObject3D ? (o.rotation.y = a, o.position.set(x, y, zz), o) : o.rotateY(a).translate(x, y, zz)), gable = (w, h, peak) => { const s = new THREE.Shape(); [[-w / 2, 0], [w / 2, 0], [w / 2, h], [0, h + peak], [-w / 2, h]].forEach(([x, y], n) => s[n ? 'lineTo' : 'moveTo'](x, y)); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: false }); };
-    const wall = graded(new THREE.MeshStandardMaterial({ ...wallTex, bumpScale: 3, roughness: 0.5, metalness: 0.2 }), 'y', [[FLOOR_Y, tint(other, 0.72, '#1a1040')], [FLOOR_Y + 1.4, tint(other, 0.35, '#3a1a6a')], [FLOOR_Y + 3.2, tint(color, 0.15, '#2a1a5a')], [FLOOR_Y + 5.5, tint(color, 0.02)]]);
-    backs.push(...buildBack({ look: ROOMS[r].look, color: tint(color, 0.06), other: tint(other, 0.1), side, wide, gable, wall, rails, addMesh, uTime, back: (o) => put(o, Math.PI - ry, home.x, FLOOR_Y, z - DEPTH), flat: (o) => put(o, Math.PI, side * (6 - wide / 2), FLOOR_Y, z - DEPTH * 1.5) }));
-  }
   const rails = { steel: [], oil: [], pearl: [], chrome: [], gold: [] };
   const list = ROOMS.map((R, r) => r).slice(2).map((r, i) => {
     const side = i % 2 ? 1 : -1, pair = i >> 1, z = PAIR_Z[pair], ry = -side * TURN, { g, pane, frame, leaves } = makePortal(r, uTime), { man, K, eyes, body, look, hands, aura } = makeKeeper(r, uTime), home = v3(side * DOOR_X, FLOOR_Y + 0.14 + (H / 2) * SIZE, z), front = home.clone().add(v3(Math.sin(ry) * 1.5, -0.1, Math.cos(ry) * 1.5)), hit = new THREE.Mesh(hitGeo, none); hit.visible = false; hit.position.z = 0.2;
@@ -216,7 +207,7 @@ export function buildDoors(scene, state, { wallTex, front: mirrors, gleam }) {
     g.position.copy(home); g.rotation.y = ry; g.scale.setScalar(SIZE); scene.add(g);
     // Schrägwand hinter der Tür und gerades Stück bis zur Außenwand, dazu Gesims, Pfosten und Perlen am Durchgang
     const turned = (geo) => geo.rotateY(ry).translate(home.x, FLOOR_Y, z), c = Math.cos(ry), s = Math.sin(ry), point = (x, y, d) => v3(home.x + x * c + d * s, FLOOR_Y + y, z - x * s + d * c), far = point(side * 1.2, 0, -0.2), wide = 6 - Math.abs(far.x);
-    buildWall({ r, side, turned, far, wide }); buildRear({ r, side, home, z, ry, wide });
+    buildWall({ r, side, turned, far, wide });
     rails.steel.push(turned(new THREE.CylinderGeometry(0.2, 0.28, 0.4, 14).translate(-side * 1.24, 0.2, -0.2)));
     rails.oil.push(turned(new THREE.CylinderGeometry(0.11, 0.11, 4.7, 12).translate(-side * 1.24, 2.35, -0.2)), pipe([far.clone().setY(FLOOR_Y), far.clone().setY(FLOOR_Y + 2), far.clone().setY(FLOOR_Y + 4.1)], 0.1, 8));
     for (let k = 0; k < 9; k++) rails.pearl.push(turned(new THREE.SphereGeometry(k % 4 === 2 ? 0.17 : 0.13, 10, 7).translate(-side * 1.24, 0.55 + k * 0.42, 0)));
@@ -248,16 +239,10 @@ export function buildDoors(scene, state, { wallTex, front: mirrors, gleam }) {
       const up = smoothstep(s, STOPS, STOPS + 1);
       return { pos: v3(0, lerp(lerp(0.3, 0.05, k), 0.75, up), lerp(5.2, lerp(a.z, b.z, f), k)), quat: q.copy(homeQuat).slerp(new THREE.Quaternion().setFromEuler(e.set(lerp(-0.03, 0.2, up), 0, 0)), k).clone(), fov: lerp(45, lerp(a.fov, b.fov, f), k) };
     },
-    /** Umgedreht: Station s zeigt die Rückseiten des Paars s - 2, so weit weg, dass beide ganz im Bild sind. Vor Station 3 steht man frei vor dem Tor */
-    poseBack(s, aspect) {
-      const { fov } = stopAt(1, aspect), half = Math.tan(degToRad(fov / 2)) * aspect, d = clamp(2.95 / half, 4.9, 6.7) + 2.6, at = (n) => (n >= 3 ? Math.max(PAIR_Z[Math.min(n, STOPS + 1) - 3] - d, ALTAR_FRONT) : n === 2 ? PAIR_Z[0] - 3.4 : stopAt(1, aspect).z), n = clamp(s, 1, STOPS + 1), f = n % 1;
-      return { pos: v3(0, 0.12, lerp(at(Math.floor(n)), at(Math.ceil(n)), f)), fov: fov + (aspect < 1 ? 3 : 0) };
-    },
     /** Bezahlt: Signale fliegen, Wächter schließt auf, danach done() */
     unlock(r, done) { const d = list.find((x) => x.r === r); d.anim = 0; d.done = done; },
     /** on = Beschriftung zeigen, s = Station, limit = Oberkante der Knöpfe in Bildpunkten */
     update(t, dt, on, camera, s, limit) {
-      moveBacks(backs, t);
       const busy = list.find((d) => d.anim !== null), w = innerWidth, h = innerHeight; uTime.value = t;
       if (busy && (busy.anim += dt) > T.end) { const f = busy.done; busy.anim = busy.done = null; coins.visible = false; f?.(); }
       if (on) camera.updateMatrixWorld();

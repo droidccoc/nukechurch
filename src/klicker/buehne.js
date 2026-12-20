@@ -1,4 +1,4 @@
-// Die Bühne des Spiels in 3D: Räume, Maschinen, Partikel, kleine Päckchen, die Hand (hand.js), Bildschirmwackeln.
+// Die Bühne des Spiels in 3D: Räume, Maschinen, Partikel, Atom und Kreuz zum Antippen (zeichen.js), Bildschirmwackeln.
 // Die Regeln stehen in spiel.js, die Kamera führt src/main.js.
 import * as THREE from '../raum/three-raum.js';
 import { CanvasTexture as LiveTexture } from 'three';
@@ -6,7 +6,7 @@ import { glowPoints, shine, v3 } from '../raum/formen.js';
 import { BUILD, CY, TZ, YC } from './raeume.js';
 import { buildPoints } from './punkte.js';
 import { buildMachines } from './maschinen.js';
-import { buildHand } from './hand.js';
+import { makeSigns } from './zeichen.js';
 import { CHAPTERS } from './daten.js';
 import { makeKeeper, moveParts } from './tueren.js';
 
@@ -15,7 +15,6 @@ const FEEL = {
   bits: 9,             // Pixel je Klick
   shards: 2,           // Chromsplitter je Klick
   shake: 0.05,         // Stärke des Wackelns in Metern
-  drop: 12,            // so viele Sekunden bleibt ein kleines Päckchen
 };
 /* ============================================================= */
 const { clamp, lerp } = THREE.MathUtils;
@@ -52,19 +51,17 @@ function makeBits() {
 }
 
 /** church, crypt = Szenen der Räume, front = Szene des Päckchens, shared = Texturen der Kirche, small = Promise mit dem Modell des Päckchens */
-export function buildStage({ church, crypt, front, shared, small }) {
+export function buildStage({ church, crypt, front, shared }) {
   const bits = makeBits();
-  // at = Mitte des Klickziels, drop = Boden für kleine Päckchen, wide = halbe Breite, in der etwas auftaucht
+  // at = Mitte des Klickziels, floor = Höhe des Bodens, wide = halbe Breite, in der etwas auftaucht
   const rooms = [{ scene: front, at: v3(0, 0, 0), floor: -1.15, z: 0.6, wide: 1.25, color: CHAPTERS[0].color, radius: 0.95 }, null];
   const machines = [];
   let cur = 0, pulse = 0, power = 0, shake = 0, sirenT = 0, lastSet = null, portrait = false;
 
-  /* kleines Päckchen */
-  const pkg = new THREE.Group(), pkgHit = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshBasicMaterial()); pkg.visible = pkgHit.visible = false; pkg.add(pkgHit);
-  small.then((m) => { const c = m.clone(true); c.scale.setScalar(0.3); pkg.add(c); }); glowPoints(pkg, [v3(0, 0, 0)], 0xffcf24, 1.7, 0.7);
-  let pkgT = 0, pkgX = 0;
-
-  const hand = buildHand();                           // hält ab und zu ein Geschenk hin, siehe hand.js
+  const { atom, cross } = makeSigns();                // tauchen ab und zu neben dem Klickziel auf
+  /** Platz neben dem Klickziel, unter den Punkten. side = -1 links, 1 rechts */
+  const beside = (r, side) => [side * r.wide * (portrait ? 0.5 : 0.95), r.floor + (portrait ? 0.62 : 0.8), r.at.z + (portrait ? 1.2 : 1.6)];
+  let lastSide = 1;
   const points = buildPoints();                       // auftauchende Punkte über dem Klickziel, siehe punkte.js
   const sparks = (list) => { list.forEach((e) => { if (e.type === 'node') { machines[cur]?.wave(0.2 + e.step * 0.15, e.pos); bits.burst(e.pos, e.gold ? 0xffd84a : rooms[cur].color, portrait ? 7 : 12, 1, 0, 0.1); } else if (e.type === 'finish') bits.burst(e.pos, e.gold ? 0xffd84a : 0xffffff, e.perfect ? 50 : 26, 1.4, e.perfect ? 5 : 2, 0.12); }); return list; };
 
@@ -80,8 +77,8 @@ export function buildStage({ church, crypt, front, shared, small }) {
   const wave = (color, size = 1) => { const w = waves.find((q) => q.userData.t > 1) || waves[0]; w.userData.t = 0; w.userData.size = size; w.material.color.set(color); };
   const siren = new THREE.PointLight(0xffa040, 0, 14, 1.2);
   const bare = (on) => { const q = rooms[cur]?.scene.userData.body; if (q) q.visible = !on; };      // in der Prüfung macht das Klickziel dem Wächter Platz
-  const reset = () => { if (foe) foe.man.visible = false; bare(false); foe = null; foeGone = 0; pkg.visible = false; hand.hide(); points.reset(); bits.clear(); };
-  function moveIn() { const r = rooms[cur]; if (!r) return; r.scene.add(bits.group, pkg, hand.root, siren, altar, points.group); siren.position.copy(r.at).add(v3(0, 1.6, 1.5)); reset(); }
+  const reset = () => { if (foe) foe.man.visible = false; bare(false); foe = null; foeGone = 0; atom.hide(); cross.hide(); points.reset(); bits.clear(); };
+  function moveIn() { const r = rooms[cur]; if (!r) return; r.scene.add(bits.group, atom.root, cross.root, siren, altar, points.group); siren.position.copy(r.at).add(v3(0, 1.6, 1.5)); reset(); }
   moveIn();
 
   return {
@@ -89,7 +86,7 @@ export function buildStage({ church, crypt, front, shared, small }) {
     get room() { return cur; },
     get scene() { return rooms[cur]?.scene; },
     get pulse() { return pulse; },
-    get dropOut() { return pkg.visible; }, get handOut() { return hand.out; },
+    get atomOut() { return atom.root.visible; }, get crossOut() { return cross.out; },
     reset,
     /** Raum wechseln. Räume ab Nummer 2 werden beim ersten Betreten gebaut */
     enter(i) {
@@ -125,10 +122,10 @@ export function buildStage({ church, crypt, front, shared, small }) {
     showPoints(rules, t, dt, free) { return points.update(t, dt, rules, rooms[cur], cur, portrait, free); },
     tap(x, y, mouse, camera, w, h) { return rooms[cur] ? sparks(points.tap(x, y, mouse, camera, w, h, rooms[cur])) : []; },
     wherePoints: points.where,
-    /** Was liegt unter dem Zeiger? 'drop' | 'hand' | null. Punkte: tap */
+    /** Was liegt unter dem Zeiger? 'atom' | 'cross' | null. Punkte: tap */
     pick(ray) {
-      if (hand.out && ray.intersectObject(hand.hit).length) return 'hand';
-      return pkg.visible && pkgT > 0.4 && ray.intersectObject(pkgHit).length ? 'drop' : null;
+      if (cross.out && ray.intersectObject(cross.hit).length) return 'cross';
+      return atom.out && ray.intersectObject(atom.hit).length ? 'atom' : null;
     },
     /** Klick auf das Ziel. strong: 0 = unsichtbare Hand, 1 = Klick, 2 = Volltreffer, 3 = Besonderheit des Raums */
     hit(strong = 1) {
@@ -149,10 +146,13 @@ export function buildStage({ church, crypt, front, shared, small }) {
     foeHit(p) { foeHurt = 1; foeP = p; if (foe && Math.random() < 0.35) bits.burst(foe.man.position.clone().add(v3((Math.random() - 0.5) * 0.8, 1 + Math.random(), 0.4)), rooms[cur]?.color ?? 0xffffff, 10, 0.8, 2, 0.2); },
     shake(k = 1) { shake = Math.max(shake, k); },
     siren(sec) { sirenT = sec; },
-    drop() { const r = rooms[cur]; if (!r) return; pkgX = (Math.random() < 0.5 ? -1 : 1) * r.wide * (portrait ? 0.62 : 0.9 + Math.random() * 0.4); pkgT = 0; pkg.visible = true; pkg.scale.setScalar(1); pkg.position.set(pkgX, r.floor + 4, r.z); },
-    takeDrop() { bits.burst(pkg.position, 0xffcf24, 70, 1.4, 8, 0.2); pkg.visible = false; },
-    showHand() { const r = rooms[cur]; if (r) hand.show((Math.random() < 0.5 ? -1 : 1) * r.wide * (portrait ? 0.4 : 1.05), r.floor - 0.3, r.at.z + (portrait ? 1.3 : 1.9), r.color); },
-    takeHand() { bits.burst(hand.place, 0xffe0a0, 90, 1.5, 6, 0.12); hand.take(); shake = Math.max(shake, 0.8); },
+    /** Wo Atom und Kreuz im Bild stehen: [links, oben, rechts, unten, true]. Dort sollen keine Punkte liegen */
+    signRects(camera, w, h) { return [atom, cross].filter((s) => s.root.visible).map((s) => { const p = s.place.clone().project(camera), q = s.place.clone(); q.x += 0.42; q.project(camera); const x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h, r = Math.abs((q.x - p.x) / 2 * w); return [x - r, y - r, x + r, y + r, true]; }); },
+    /** Atom und Kreuz nehmen immer verschiedene Seiten */
+    showAtom() { const r = rooms[cur]; if (!r) return; lastSide = cross.root.visible ? -lastSide : Math.random() < 0.5 ? -1 : 1; atom.show(...beside(r, lastSide)); bits.burst(atom.place, 0xffb04a, portrait ? 14 : 26, 0.9, 0, 0.1); },
+    takeAtom() { bits.burst(atom.place, 0xffb04a, 70, 1.5, 8, 0.2); atom.hide(); },
+    showCross() { const r = rooms[cur]; if (!r) return; lastSide = atom.root.visible ? -lastSide : Math.random() < 0.5 ? -1 : 1; cross.show(...beside(r, lastSide)); bits.burst(cross.place, 0xffe0a0, portrait ? 14 : 26, 0.9, 0, 0.1); },
+    takeCross() { bits.burst(cross.place, 0xffe0a0, 90, 1.6, 6, 0.15); cross.hide(); shake = Math.max(shake, 0.8); },
     update(t, dt, aspect) {
       portrait = aspect < 0.8; pulse = Math.max(0, pulse - dt * 4); bits.update(dt, t);
       const r = rooms[cur]; machines[cur]?.update(t, dt, power, portrait);
@@ -177,12 +177,7 @@ export function buildStage({ church, crypt, front, shared, small }) {
         waves.forEach((w) => { w.userData.t += dt * 1.4; const q = w.userData.t; w.visible = q < 1; if (q < 1) { w.position.set(r.at.x, r.floor + 0.03, r.at.z + 0.8); w.scale.setScalar(0.3 + q * 3.2 * (w.userData.size || 1)); w.material.opacity = (1 - q) ** 1.5 * 0.85; } });
         if (foeGone && foeGone > 2) { foe.man.visible = false; bare(false); foe.man.removeFromParent(); foe = null; foeGone = 0; }
       }
-      if (pkg.visible) {
-        pkgT += dt; const k = clamp(pkgT / 0.9, 0, 1), bounce = k < 1 ? 0 : Math.abs(Math.sin((pkgT - 0.9) * 9)) * Math.exp(-(pkgT - 0.9) * 5) * 0.25;
-        pkg.position.y = lerp(r.floor + 4, r.floor, k * k) + bounce; pkg.rotation.y = t; pkg.rotation.z = Math.sin(t * 5) * 0.08;
-        if (pkgT > FEEL.drop - 1) pkg.scale.setScalar(Math.max(0.001, FEEL.drop - pkgT)); if (pkgT > FEEL.drop) pkg.visible = false;
-      }
-      hand.update(t, dt);
+      atom.update(t, dt); cross.update(t, dt);
       sirenT = Math.max(0, sirenT - dt); siren.intensity = sirenT > 0 ? 3 + 13 * Math.max(0, Math.sin(t * 2.1)) ** 6 : 0;
     },
     /** Versatz der Kamera fürs Wackeln, wird nur fürs Zeichnen aufgeschlagen */

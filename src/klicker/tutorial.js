@@ -9,23 +9,23 @@ const $ = (id) => document.getElementById(id), mode = () => document.body.datase
 const owned = () => G.S.owned.reduce((a, n) => a + n, 0), pct = (k) => Math.round(TRIAL.fall[k] * 100) + ' %';
 // Weg zum Spielen: beim Päckchen der Knopf Play, bei den ersten Türen das Ossuary. Sonst geht man mit Wischen
 const place = () => document.body.dataset.place, first = () => place() === 'doors' && document.body.dataset.nave === '1', way = () => (place() === 'package' ? ['#playBtn'] : first() ? ['.door[data-room="2"]'] : []);
-const go = matchMedia('(hover: none)').matches ? ['Swipe down to walk the way you look, up to step back.', 'Swipe sideways to turn around.'] : ['Scroll up to walk the way you look, down to step back.', 'Drag sideways to turn around.'];
+const touch = matchMedia('(hover: none)').matches, go = touch ? 'down to walk into the church, up to step back.' : 'up to walk into the church, down to step back.';
 const machine = () => Math.min(...inRoom(G.room).map((i) => G.cost(i, 1)));
 const saving = (what, c) => `Keep tapping. ${what} costs ${G.fmt(c)} signals, you have ${G.fmt(G.S.signals)}.`;
 
 /* ============ HIER STEHEN DIE SCHRITTE ============ */
 // text und at (Ziele, das erste sichtbare wird umrandet) dürfen Funktionen sein. done(b) = erledigt, b = Werte zu Beginn des Schritts. room = nur im Raum
 const STEPS = [
-  { text: () => (place() === 'package' ? 'Press Play. It walks you to the first doors.' : first() ? 'This door is open for you. Step into the Ossuary.' : `${go.join(' ')} The Ossuary is behind the first door on the left.`), at: way, done: () => mode() === 'room' },
+  { text: () => (place() === 'package' ? 'Press Play. It walks you to the first doors.' : first() ? 'This door is open for you. Step into the Ossuary.' : `${touch ? 'Swipe' : 'Scroll'} ${go} The Ossuary is behind the first door on the left.`), at: way, done: () => mode() === 'room' },
   { room: true, text: 'Points appear here. Tap one before its ring runs out, that sends signals.', done: (b) => G.comboState().p > b.combo },
   { room: true, text: 'Every fifth point is a big one. Hits in a row build a combo, a tap beside a point breaks it.', done: (b) => G.S.clicks > b.clicks },
   { room: true, text: () => (G.S.signals < machine() ? saving('The first machine', machine()) : 'You can afford a machine. Machines send signals on their own, even while you are away.'), at: () => (G.S.signals < machine() ? [] : ['#tabbody [data-buy]:not(.no)', '#tabs [data-t="shop"]', '#shop [data-buy]:not(.no)']), done: (b) => owned() > b.owned },
   { room: true, text: () => (G.S.signals < G.keeperCost(1) ? saving('Your next level', G.keeperCost(1)) : 'Now raise yourself, the keeper. Every level makes your taps stronger.'), at: () => (G.S.signals < G.keeperCost(1) ? [] : ['#tabbody [data-keeper]:not(.no)', '#tabs [data-t="up"]']), done: (b) => G.S.keeper > b.keeper },
-  { text: `That is all you need. In the church: ${go.join(' ')} Further in, more doors open for signals.`, last: true, done: () => false },
+  { text: `That is all you need. In the church: ${touch ? 'swipe' : 'scroll'} ${go.replace(' into the church', '')} Further in, more doors open for signals.`, last: true, done: () => false },
 ];
 const TIPS = [
   { id: 'trial', when: () => mode() === 'room' && G.S.seals === 0 && G.trialReady(), text: () => `Your first boss is waiting. Careful with mistakes: the first one ends the fight with ${pct(0)}, the second with ${pct(1)}, the third always.`, at: ['#trialBtn'] },
-  { id: 'baba', when: () => ['room', 'idle'].includes(mode()) && G.S.reboots === 0 && G.relicGain() >= 1, text: 'Baba has relics for you. He stands at the far end of the church. You start over there, but relics make every new run stronger.', at: ['#relicBtn', '#homeBtn'] },
+  { id: 'baba', when: () => ['room', 'idle'].includes(mode()) && G.S.reboots === 0 && G.riseLevels() >= 2, text: 'Baba can revive you. He stands at the far end of the church. You start over there, but you get a random artifact that makes every new run stronger.', at: ['#relicBtn', '#homeBtn'] },
 ];
 /* ================================================== */
 

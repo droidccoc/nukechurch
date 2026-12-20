@@ -41,7 +41,7 @@ export function buildAltar(scene) {
   let open = 0, alive = -1, was = 0;
   return {
     hit,
-    /** Neustart: rite.play('seal' oder 'ignite', Reliquien), siehe ritus.js. Baba macht mit */
+    /** Neustart: rite.play(Zahl der Flammen), siehe ritus.js. Baba macht mit */
     rite, wide: false,
     get open() { return open; }, z: ALTAR.z,
     /** p = Fortschritt 0 bis 1, rooms = offene Räume (0 bis 8), near = wie nah man davorsteht (0 bis 1), ready = Neustart möglich */

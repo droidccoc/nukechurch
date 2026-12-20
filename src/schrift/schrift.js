@@ -3,6 +3,7 @@
 // art 'tube': gebogene Röhren, als Chrom, Streifen oder weiche Farbform (src/schrift/roehren.js).
 // art 'type': echte Schriften (Cinzel, IM Fell) mit Textur in den Buchstaben (src/schrift/typen.js).
 // Benutzung: setLetters(element, 'Text', 'stil', { max, maxH, tall })
+import { tr } from '../klicker/sprache.js';
 import { clamp01, distance, mix, rgb, smooth, soften } from '../grafik/feld.js';
 import { drawTubes } from './roehren.js';
 import { drawType } from './typen.js';
@@ -175,6 +176,8 @@ function paint(el, job) {
 }
 /** text darf "\n" enthalten; style = Name aus STYLES; opts: max (Breite), maxH (Höhe), tall (Anteil der Fensterhöhe), label */
 export function setLetters(el, text, style, opts = {}) {
+  if (text.includes('\n')) { const t = tr(text.replace(/\n/g, ' ')), k = t.lastIndexOf(' ', Math.ceil(t.length * 0.62)); if (t !== text.replace(/\n/g, ' ')) text = k > 0 ? t.slice(0, k) + '\n' + t.slice(k + 1) : t; } else text = tr(text);
+  if (opts.label) opts = { ...opts, label: tr(opts.label) };
   const job = { ...opts, style, lines: text.split('\n'), text: opts.label || text.replace(/\n/g, ' ') };
   if (active.size > 150) active.forEach((j, e) => { if (!e.isConnected) active.delete(e); });      // ersetzte Überschriften vergessen
   active.set(el, job); paint(el, job);

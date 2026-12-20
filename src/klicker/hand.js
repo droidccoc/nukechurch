@@ -45,28 +45,3 @@ export function makeEyeHandOld(skin) {
   face.add(ball, red, lash);
   return { ...hand, face, red, look: (t, shut = 0) => eye.update(t, shut) };
 }
-export function buildHand() {
-  const root = new THREE.Group(); root.visible = false;
-  const gold = shine('gold'), add = (to, geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); to.add(m); return m; };
-  const { arm, curl } = handShape(shine('pearl'), gold, shine('oil')); root.add(arm);
-  // Das Licht über der Handfläche: ein Stein mit zwei Reifen
-  const gift = new THREE.Group(), gem = add(gift, new THREE.OctahedronGeometry(0.085, 0), new THREE.MeshBasicMaterial({ color: 0xfff0c0 })), hoop = add(gift, mergeParts([new THREE.TorusGeometry(0.15, 0.008, 5, 30), new THREE.TorusGeometry(0.15, 0.008, 5, 30).rotateX(1.3)]), gold); arm.add(gift); gift.position.set(0, 0.36, 0.2);
-  const shine1 = glowPoints(gift, [v3(0, 0, 0)], '#ffe0a0', 0.75, 0.25), ring = new THREE.Mesh(mergeParts([0.3, 0.42].map((r) => new THREE.TorusGeometry(r, 0.012, 4, 40).rotateX(Math.PI / 2))), new THREE.MeshBasicMaterial({ color: '#ffd08a', transparent: true })); root.add(ring);
-  const hit = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), new THREE.MeshBasicMaterial()); hit.visible = false; hit.position.y = 0.95; root.add(hit);
-  let T = 0, took = 0, side = 1;
-  return {
-    root, hit, get out() { return root.visible && !took && T < HAND.stay; },
-    get place() { return gift.getWorldPosition(v3(0, 0, 0)); },
-    show(x, floor, z, color) { root.position.set(x, floor, z); side = Math.sign(x) || 1; root.visible = true; T = took = 0; gift.visible = true; gem.material.color.set(color).lerp(new THREE.Color(0xffffff), 0.5); ring.material.color.set(color); root.updateMatrixWorld(true); },
-    take() { took = 0.001; }, hide() { root.visible = false; },
-    update(t, dt) {
-      if (!root.visible) return; T += dt; if (took) took += dt;
-      const up = smoothstep(T, 0, HAND.rise), away = took ? smoothstep(took, 0.55, 1.2) : smoothstep(T, HAND.stay, HAND.stay + 0.9), lift = up * (1 - away), fist = took ? smoothstep(took, 0, 0.3) : smoothstep(T, HAND.stay - 0.3, HAND.stay + 0.2); if (away >= 1) { root.visible = false; return; }
-      arm.scale.setScalar(HAND.size); arm.position.set(Math.sin(t * 0.9) * 0.03, lerp(-0.75, 0.62, lift) + Math.sin(t * 1.4) * 0.025, 0); arm.rotation.set(0.28 + Math.sin(t * 1.1) * 0.06, -side * 0.45 + Math.sin(t * 0.7) * 0.15 + (took ? took * 2 : 0), -side * 0.12 + Math.sin(t * 0.8) * 0.05);
-      // Finger winken nacheinander, der Zeigefinger am deutlichsten
-      curl(fist, (n) => (0.06 + Math.max(0, Math.sin(t * 3.4 - n * 0.55)) * (n === 0 ? 0.55 : 0.28) * up) * (1 - fist));
-      gift.rotation.y = t * 1.6; hoop.rotation.x = t; gift.position.y = 0.3 + Math.sin(t * 2.2) * 0.025; gift.scale.setScalar(Math.max(0.001, up * (1 - fist))); shine1.material.opacity = (0.16 + 0.08 * Math.sin(t * 5)) * up * (1 - fist);
-      ring.scale.setScalar(0.6 + up * 0.5 + Math.sin(t * 2) * 0.04); ring.position.y = 0.03; ring.material.opacity = lift;
-    },
-  };
-}
