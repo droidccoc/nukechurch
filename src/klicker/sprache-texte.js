@@ -672,4 +672,8 @@ Swipe down to open the book|Nach unten wischen, um das Buch zu öffnen|Glisse ve
 Scroll up to open the book|Nach oben scrollen, um das Buch zu öffnen|Défile vers le haut pour ouvrir le livre
 Mary|Maria|Marie
 Her eyes are closed. Her lips move, as if she were counting.|Ihre Augen sind geschlossen. Ihre Lippen bewegen sich, als würde sie zählen.|Ses yeux sont fermés. Ses lèvres bougent, comme si elle comptait.
+Rooms open|Räume geöffnet|Salles ouvertes
+Trials won|Prüfungen gewonnen|Épreuves gagnées
+Objects found|Objekte gefunden|Objets trouvés
+Clean wins|Siege ohne Fehler|Victoires sans faute
 `;
