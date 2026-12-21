@@ -304,9 +304,9 @@ Come in. The first room is free.|Komm herein. Der erste Raum ist umsonst.|Entre.
 The machines in here keep sending {1#} signals per second.|Die Maschinen hier senden weiter {1} Signale pro Sekunde.|Les machines d’ici continuent d’émettre {1} signaux par seconde.
 The candles go out.|Die Kerzen gehen aus.|Les bougies s’éteignent.
 Baba takes everything.|Baba nimmt alles.|Baba prend tout.
-Baba burns everything.|Baba verbrennt alles.|Baba brûle tout.
+Baba breathes everything in.|Baba atmet alles ein.|Baba aspire tout.
 What was holy stays.|Was heilig war, bleibt.|Ce qui était sacré demeure.
-What was holy does not burn.|Was heilig war, brennt nicht.|Ce qui était sacré ne brûle pas.
+What was holy blooms again.|Was heilig war, blüht wieder auf.|Ce qui était sacré refleurit.
 The {1} is open|{1} ist offen|{1} est ouvert
 Press Play. It walks you to the first doors.|Drück auf Spielen. Dann gehst du zu den ersten Türen.|Appuie sur Jouer. Tu iras jusqu’aux premières portes.
 This door is open for you. Step into the Ossuary.|Diese Tür ist offen für dich. Geh ins Ossuary.|Cette porte est ouverte pour toi. Entre dans l’Ossuary.

@@ -19,6 +19,7 @@ import { snd } from './klicker/ton.js';
 import { buildDoors } from './klicker/tueren.js';
 import { buildLoader } from './klicker/laden.js';
 import { buildAltar } from './klicker/altar.js';
+import { RITE } from './klicker/ritus.js';
 import { buildAutopilot } from './klicker/autopilot.js';
 import { BYE, OBJECTS, OUTSIDE, ROOMS } from './klicker/daten.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -692,15 +693,15 @@ function endRite(then) {
   setTimeout(() => { $('blende').classList.remove('on'); moving = false; then?.(); setTimeout(() => $('blende').classList.remove('flash'), 300); }, 60);
 }
 /* Wiederbelebung: Baba macht sie am Altar (src/klicker/ritus.js). Solange sind alle Knöpfe weg */
-const RITE_TEXT = ['The candles go out.', 'Baba burns everything.', 'What was holy does not burn.'];
+const RITE_TEXT = ['The candles go out.', 'Baba breathes everything in.', 'What was holy blooms again.'];
 async function rebootRite(g, then, prize = '') {
   const until = async (ok, tries = 400) => { while (!ok() && tries-- > 0) await pauseFor(50); };
   if (mode === 'room' || mode === 'crypt') { goRoom(0); await until(() => mode === 'idle' && !moving); }               // der Autopilot startet auch aus einem Raum
   await until(() => mode === 'idle' && !moving); moving = true; faceFront(); document.body.classList.add('rite'); naveTo = doors.LAST; await until(() => Math.abs(naveTo - nave) < 0.05, 160);
   setLetters($('riteName'), 'Revived', 'headHot', innerWidth > 900 ? { max: 520, maxH: 92, tall: 0.12 } : { max: 310, maxH: 58, tall: 0.1 });
-  const cue = [[0, 0, 'rise'], [1.6, 1, 'stage'], [3, -1, 'drop'], [3.1, 2, 'reboot'], [4.5, 3, 'reveal']]; let n = 0;
+  const cue = [[0, 0, 'rise'], [1.7, 1, 'stage'], [RITE.pop - 0.03, -1, 'drop'], [RITE.pop + 0.1, 2, 'reboot'], [RITE.pop + 1.7, 3, 'reveal']]; let n = 0;
   const watch = setInterval(() => { const T = altar.rite.t; while (altar.rite.on && n < cue.length && T >= cue[n][0]) { const [, line, sound] = cue[n++]; if (line >= 0) { $('riteText').textContent = RITE_TEXT[line] || prize; $('riteText').classList.toggle('big', line === 3); $('ritus').classList.add('on'); } else flashLevel = calm.matches ? 0 : 0.75; snd(sound, 2); } }, 40);
-  snd('hand'); await altar.rite.play(g); clearInterval(watch); $('ritus').classList.remove('on'); document.body.classList.remove('rite'); moving = false; then?.();
+  altar.rite.high = camera.aspect > 1 ? 0.08 : 0.42; snd('hand'); await altar.rite.play(g); clearInterval(watch); $('ritus').classList.remove('on'); document.body.classList.remove('rite'); moving = false; then?.();
 }
 /** Das große Tor geht auf: hinaus ins Freie, dann die letzte Seite */
 async function leaveRite() {
@@ -1135,7 +1136,7 @@ renderer.setAnimationLoop((now) => {
   const below = mode === 'closeup' || (mode === 'crypt' && !(aisle < -0.02 && camera.position.y > -2.1)) || (mode === 'travel' && camera.position.y < -2.1);
   const climbing = ((mode === 'travel' && travel.dir < 0) || (mode === 'crypt' && aisle < -0.02)) && camera.position.z > -12;       // durch die Luke sieht man die Kirche von unten
   const drawChurch = USE_CHURCH && (!below || climbing), drawCrypt = below || hatch > 0 || warmUp > 0;
-  if (drawChurch) { if (turned() > 0.02 || climbing) church.setGoals(G.goals().map(([, a, b]) => a / b)); church.update(t, dt, glow); altar.wide = camera.aspect > 1; if (altar.update(t, dt, G.progress(), G.S.rooms - 2, Math.max(0, nave - doors.LAST + 1), G.riseLevels() > 0) && mode === 'idle' && nave > doors.LAST - 0.3 && facing() > 0) snd('ghost'); }
+  if (drawChurch) { if (turned() > 0.02 || climbing) church.setGoals(G.goals().map(([, a, b]) => a / b)); church.update(t, dt, glow); if (altar.update(t, dt, G.progress(), G.S.rooms - 2, Math.max(0, nave - doors.LAST + 1), G.riseLevels() > 0) && mode === 'idle' && nave > doors.LAST - 0.3 && facing() > 0) snd('ghost'); }
   if (drawCrypt) crypt.update(t, dt, aisle, closeup);
   renderer.setClearColor(0x020405, drawChurch || below || mode === 'travel' ? 1 : 0);
   { const inCrypt = drawCrypt && mode !== 'idle', first = inCrypt && !cryptSeen; cryptSeen = inCrypt; if (drawCrypt && (warmUp > 0 || first || (inCrypt && (!TOUCH || (mirrorTurn = !mirrorTurn))))) crypt.reflect(renderer, camera, closeup, warmUp > 0 || first); }

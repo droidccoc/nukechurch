@@ -52,7 +52,7 @@ button.card b svg{color:var(--hell)}
 /* ---- Buch und Einzelfälle ---- */
 #book .pill{min-height:34px;margin-top:4px;padding:7px 10px!important;font-size:.78rem!important;letter-spacing:0;--s:.8px}#book .pill::before,#book .pill::after{display:none}#book .card .pill{width:100%}#book .card>div{min-width:0}#book .card.obj{grid-template-columns:74px 1fr;gap:10px}#book .card .pic{width:74px;height:74px}
 #bookClose{min-height:44px;padding:9px 24px;font:900 1rem Cinzel,serif;letter-spacing:.04em;text-transform:uppercase;color:var(--hell);text-shadow:0 1px 0 #12061f}
-#modal .handbox .pill{white-space:nowrap;font-size:.86rem!important;padding:9px 18px!important}
+#modal .handbox .pill{white-space:nowrap;font-size:.78rem!important;padding:9px 17px 9px 21px!important}
 @media (max-width:560px){#modal .handbox .frame3d{width:min(150px,38vw)}}
 @media (max-width:900px){body[data-mode=room] #homeBtn{font-size:0!important;padding:0!important;width:48px;height:42px}body[data-mode=room] #homeBtn::before{left:0;right:0;width:auto;height:1em;font-size:1.7rem;line-height:.8;text-align:center;background:none;color:var(--hell)}body[data-mode=room] #homeBtn::after{display:none}}
 @media (hover:hover){:is(.pill,.buyAmt button,#coach button,.fader,.strip,#tabs button,#bookClose,.item:not(.no),button.card:not(.no)):hover:not(:disabled){filter:brightness(1.18)}}

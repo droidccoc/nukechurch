@@ -35,3 +35,19 @@
 @media (max-width:560px){#tabbody div.card{--s:.7px;padding:11px 15px}#tabbody .card.cup{padding-left:39px}#tabbody .card.cup i{left:15px;top:11px}.boss{padding:8px 8px 7px}}
 @media (max-width:900px) and (min-height:561px),(max-width:560px){body[data-mode=room] #meter{--s:.65px;padding:7px 15px 8px!important;line-height:1.1}body[data-mode=room] #combo{left:auto;right:calc(var(--in) + 6px);transform:scale(.8);transform-origin:100% 100%}body[data-mode=room] #combo.on{transform:none}}
 @media (max-width:700px){.vow{--s:.75px;grid-template-columns:1fr auto;padding:13px 17px}.vow b{grid-column:1/-1}.vow .pill{grid-row:3;grid-column:1/-1;justify-self:end}}
+
+/* ---- Kaufleiste rechts am Computer ---- */
+#shopPanel{--s:1px;padding:8px 9px 0 0!important;border:solid transparent!important;border-width:calc(11*var(--s)) calc(17*var(--s))!important;border-image:var(--rahmen) 44 80/calc(11*var(--s)) calc(20*var(--s)) round stretch!important;border-radius:0!important;-webkit-mask:none!important;mask:none!important;box-shadow:none!important;image-rendering:pixelated;background:repeating-linear-gradient(0deg,rgba(255,220,250,.03) 0 1px,transparent 1px 3px) padding-box,radial-gradient(90% 30% at 50% 0,rgba(150,80,170,.3),transparent) padding-box,linear-gradient(#1c0d38,#1c0d38) padding-box!important;scrollbar-color:#80607a #1c0d38}
+#shopPanel .buyAmt{padding:0 0 6px;gap:3px}#shopPanel .item{padding:14px 18px 13px!important}
+/* Mengenknöpfe: Lämpchen und Zahl brauchen Platz, darum schmalerer Rahmen und kleinere Schrift */
+.buyAmt button{--s:.62px!important;flex:1 1 0;min-width:0;letter-spacing:0;font-size:.72rem!important;padding:9px 6px 9px 17px!important}.buyAmt button::before{left:4px;width:11px;height:14px}
+.item .cnt{color:var(--an)!important;-webkit-text-fill-color:var(--an);background:none!important;filter:none!important;text-shadow:0 1px 0 #12061f,0 0 6px rgba(255,170,235,.5)}
+/* ---- Ladebildschirm und Start: Spruch und Balken in der Anzeige ---- */
+.ladeUnten{--s:1.1px;box-sizing:border-box;border:solid transparent!important;border-width:calc(11*var(--s)) calc(18*var(--s))!important;border-image:var(--rahmen) 44 80/calc(11*var(--s)) calc(20*var(--s)) round stretch!important;border-radius:0!important;image-rendering:pixelated;background:repeating-linear-gradient(0deg,rgba(255,220,250,.03) 0 1px,transparent 1px 3px) padding-box,linear-gradient(#1c0d38,#1c0d38) padding-box!important;padding:9px 10px!important}
+#ladeText,.spruch{color:#ffe6f4!important}#ladeRegel,#bootText{color:#c9a8c8!important}
+:is(#ladeZahl,#bootZahl){color:var(--an)!important;-webkit-text-fill-color:var(--an);background:none!important;filter:none!important;text-shadow:0 1px 0 #12061f,0 0 10px rgba(255,150,225,.7)!important}
+.ladeZeile i{height:13px;border:1px solid #80607a!important;border-radius:0!important;background:repeating-linear-gradient(90deg,transparent 0 7px,#0d0616 7px 9px),linear-gradient(#fff6ee,#f0a0dc 60%,#a04a9c) 0/var(--p) 100% no-repeat,#0d0616!important}
+body.outside .ladeUnten{border-image:none!important;background:none!important}
+/* ---- Seltenheit: Schild mit farbigem Lämpchen ---- */
+.rar{--s:.75px;position:relative;display:inline-block;clip-path:none!important;border:1px solid transparent!important;border-image:var(--platte) 44 80 fill/calc(11*var(--s)) calc(20*var(--s)) round stretch!important;background:none!important;image-rendering:pixelated;padding:9px 22px 10px 38px!important;font:700 1rem/1.15 Cinzel,serif!important;letter-spacing:.05em;color:color-mix(in srgb,var(--r,#cfd8e6) 62%,#fff)!important;text-shadow:0 1px 0 #12061f,0 0 8px color-mix(in srgb,var(--r,#cfd8e6) 70%,transparent)!important}
+.rar::before{content:'';position:absolute;left:19px;top:50%;width:9px;height:9px;border-radius:50%;translate:0 -50%;background:radial-gradient(circle at 35% 30%,#fff,var(--r,#cfd8e6) 55%);box-shadow:0 0 0 1.5px #0d0616,0 0 0 2.5px #a58490,0 0 9px 2px var(--r,#cfd8e6)}
