@@ -27,7 +27,7 @@ export async function life(P, DAYS, stop = () => false) {
   /** Wie viel schwächer wäre man ohne …? tap = Wert aller Treffer je Sekunde, gemessen in einfachen Tipps */
   const probe = (tap) => {
     const S = M.S, I = () => M.clickValue() * tap + M.rawSps(), full = I(), mult = D.MILE.mult, no = (o, fn) => { const save = {}; for (const k in o) { save[k] = S[k]; S[k] = o[k]; } fn?.(1); const v = I(); fn?.(0); for (const k in o) S[k] = save[k]; return full / Math.max(1e-300, v); };
-    return { waechter: no({ keeper: 1 }), spruenge: no({}, (on) => { D.MILE.mult = on ? 1 : mult; }), upgrades: no({ ups: [] }), artefakte: no({ art: {} }), objekte: no({ relics: {} }), trophaeen: no({ ach: [] }), quests: no({ vowDays: 0 }) };
+    return { waechter: no({ keeper: 1 }), spruenge: no({}, (on) => { D.MILE.mult = on ? 1 : mult; }), upgrades: no({ ups: [] }), artefakte: no({ art: {} }), objekte: no({ relics: {} }), trophaeen: no({ ach: [] }), quests: no({ vowDays: 0 }), tueren: no({ opened: 0 }) };
   }; G.load(); G.mergeCollection([]); G.enterRoom(2);
   let seenT = 0, lastU = 10, top = 0, act = 0, shop = 5, menu = 0, wall = 0, pk = 30, gh = 50, buyT = 0, last = { t: 0, n: 'Start' }, owned = new Set(); const t0 = clock;
   const out = { verlauf: [], preise: [], marken: {}, tueren: {}, zuerst: {}, pausen: [], kaeufe: {}, tage: [], neustarts: [], wartezeit: 0 };
@@ -52,11 +52,11 @@ export async function life(P, DAYS, stop = () => false) {
       if (!G.fight && G.canLeave()) { G.leaveChurch(); fresh('Pilgerfahrt ' + G.S.left); }      // Endspiel: durch das Tor und wieder hinein
       if (t % 2 === 0 && !no('faehigkeiten')) { const k = T.nextCast(G); if (k) G.cast(k.id); }
       if (buyNow) {
-        for (let n = 0; n < 250; n++) { const b = no('einkauf') ? T.cheapBuy(G) : T.nextBuy(G); if (!b || !b.go()) break; buyT = act; out.kaeufe[b.kind] = (out.kaeufe[b.kind] || 0) + 1; out.zuerst[b.name] ??= { akt: Math.round(act), tag: day() }; if (b.kind === 'room') { out.tueren[b.name] = { akt: Math.round(act), tag: day() }; fresh('Tür ' + b.name); G.enterRoom(G.S.rooms - 1); } else if (b.kind !== 'machine' && b.kind !== 'keeper') fresh(b.name); }
+        for (let n = 0; n < 250; n++) { const b = no('einkauf') ? T.cheapBuy(G) : T.nextBuy(G); if (!b || !b.go()) break; buyT = act; out.kaeufe[b.kind] = (out.kaeufe[b.kind] || 0) + 1; out.zuerst[b.name] ??= { akt: Math.round(act), tag: day() }; if (b.kind === 'room') { out.tueren[b.name] ??= { akt: Math.round(act), tag: day() }; fresh('Tür ' + b.name); G.enterRoom(G.S.rooms - 1); } else if (b.kind !== 'machine' && b.kind !== 'keeper') fresh(b.name); }
         if (act - buyT > 60) out.wartezeit += P.alle;
         if (!no('ziele')) for (const v of G.vows()) G.keepVow(v.vow.id);
       }
-      if (t % 10 === 0) { marks(); G.checkProgress(); if (!no('objekte')) T.tidyObjects(G); if (!no('neustart') && act >= (P.neustartAb || 0) && T.wantsReboot(G)) { out.neustarts.push({ akt: Math.round(act), tag: day(), freq: G.freq(), plus: G.riseLevels() }); const got = G.reboot(); if (no('artefakte')) G.S.art = {}; else for (const q of got) if (!q.from) { out.zuerst[q.a.n] ??= { akt: Math.round(act), tag: day() }; fresh('Artefakt ' + q.a.n); } owned.clear(); fresh('Neustart'); G.enterRoom(G.S.rooms - 1); buyT = act; } }
+      if (t % 10 === 0) { { const q = no('ziele') ? -1 : G.questRoom(), want = q >= 0 && q < G.S.rooms ? q : G.S.rooms - 1; if (G.room !== want) G.enterRoom(want); } marks(); G.checkProgress(); if (!no('objekte')) T.tidyObjects(G); if (!no('neustart') && act >= (P.neustartAb || 0) && T.wantsReboot(G)) { out.neustarts.push({ akt: Math.round(act), tag: day(), freq: G.freq(), plus: G.riseLevels() }); const got = G.reboot(); if (no('artefakte')) G.S.art = {}; else for (const q of got) if (!q.from) { out.zuerst[q.a.n] ??= { akt: Math.round(act), tag: day() }; fresh('Artefakt ' + q.a.n); } owned.clear(); fresh('Neustart'); G.enterRoom(G.S.rooms - 1); buyT = act; } }
     }
   };
   const packs = begin(0, false);                     // Päckchen nach Zeitplan, geöffnet wird am Anfang und am Ende jeder Sitzung
@@ -69,4 +69,10 @@ export async function life(P, DAYS, stop = () => false) {
   }
   out.proben = proben; out.nieGekauft = [...D.UPGRADES, ...D.SKILLS, ...D.ARTIFACTS, ...D.MACHINES].filter((q) => !out.zuerst[q.n]).map((q) => q.n); out.aktiv = act; out.tippen = { ...human.stats }; out.warteAnteil = +(out.wartezeit / act).toFixed(2); out.sek = (clock - t0) / 1000;
   return out;
+}
+/** Variante zum Ausprobieren: überschreibt Werte aus daten.js, z. B. { DOOR: { gift: 0.05 }, GOAL: { trials: 30 } }. Türpreise gehen dabei mit in ROOMS */
+export function apply(v = {}) {
+  for (const k in v) if (D[k] && typeof v[k] === 'object' && !Array.isArray(v[k])) Object.assign(D[k], v[k]);
+  if (v.sk) v.sk.forEach((f, i) => { if (f) D.SKILLS[i].power = (l) => f[0] + f[1] * (l - 1); });
+  D.ROOMS.forEach((R, r) => { if (r > 2) R.cost = D.DOOR.cost[r - 3]; });
 }

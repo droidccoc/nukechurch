@@ -2,8 +2,10 @@
 // p = { have: liegen bereit, step: wie viele schon angekommen sind, from: seit wann die Uhr für das nächste läuft }
 import { PACKAGES } from './objekte.js';
 
-/** Wartezeit bis zum nächsten Päckchen in Millisekunden. Nach dem letzten Eintrag bleibt es bei diesem */
-export const waitOf = (p) => PACKAGES.minutes[Math.min(p.step, PACKAGES.minutes.length - 1)] * 60000;
+/** Nächster Zeitpunkt daily Uhr nach t, in Ortszeit */
+export const nextDaily = (t) => { const d = new Date(t); d.setHours(PACKAGES.daily, 0, 0, 0); if (d.getTime() <= t) d.setDate(d.getDate() + 1); return d.getTime(); };
+/** Wartezeit bis zum nächsten Päckchen in Millisekunden. Nach dem Anfang kommt jeden Tag um PACKAGES.daily Uhr eins */
+export const waitOf = (p) => (p.step < PACKAGES.minutes.length ? PACKAGES.minutes[p.step] * 60000 : nextDaily(p.from) - p.from);
 export const isFull = (p) => p.have >= PACKAGES.stack;
 export const leftOf = (p, now) => Math.max(0, p.from + waitOf(p) - now);
 

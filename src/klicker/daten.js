@@ -43,10 +43,13 @@ export function byRoom(t) { const o = Array.isArray(t) ? [] : {}; for (const k o
 export const CRYPT = 1;
 
 /* ============ PREISE DER TÜREN ============ */
-// cost = Signale für den zweiten bis letzten Raum. Ausgemessen mit tester/zeitplan.mjs für 40 Minuten am Tag: Spielzeit bis dahin ungefähr 20 min, 70 min, 2,7 h, 5,7 h, 10 h, 17 h, 33 h, 60 h und 115 h (knapp sechs Monate).
+// cost = Signale für den zweiten bis letzten Raum. Nach einer Wiederbelebung geht man zurück in den ersten Raum und kauft die Türen neu.
+// Ausgemessen mit tester/anteile.mjs (21.12.2026, acht Leben, 40 Minuten am Tag): erstes Öffnen ungefähr nach 20 min, 1,4 h, 4 h, 9 h, 19 h, 40 h, 66 h, 96 h und 121 h Spielzeit,
+// also an Tag 0, 2, 6, 14, 28, 60, 99, 144 und 182 (sechs Monate). Schon kleine Änderungen verschieben alles stark, danach immer neu messen.
 // Die Preise oben in ROOMS gelten nicht mehr.
 // first und payback passen die Maschinen des neuen Raums an die eigene Stärke an: Die erste kostet first Sekunden Einnahmen und bezahlt sich in payback Sekunden ab.
-export const DOOR = { cost: [1.2e7, 2.5e14, 5e27, 3e40, 5e53, 5e71, 5e85, 2e100, 2e115], first: 60, payback: 800 };
+// gift: Jede geöffnete Tür macht alles für immer um gift stärker, auch wenn man sie nach einer Wiederbelebung noch einmal öffnet. Es multipliziert sich
+export const DOOR = { gift: 0.1, cost: [1.2e7, 2.5e14, 1e25, 2e35, 1e46, 1e60, 1e78, 1e100, 1e120], first: 60, payback: 800 };
 ROOMS.forEach((R, r) => { if (r > 2) R.cost = DOOR.cost[r - 3]; });
 
 /* ============ MASCHINEN ============ */
@@ -128,8 +131,9 @@ export const STAT = { all: (v) => `everything +${v} %`, swipe: (v) => `taps +${v
 /* ============ WÄCHTER (DU) ============ */
 // Der Spieler selbst. Stufe = Wischstärke, alle jump Stufen wird sie mult-mal so groß, und Wischer bekommen pct Prozent der Signale pro Sekunde dazu (höchstens pctMax).
 // Ab Stufe drive + jump treibt er auch die Maschinen an. damp: wie stark Kombo, Gold und Treffer auf diesen Anteil wirken (0 bis 1), tap: ebenso für Tipp-Boni aus Objekten, ghost: Wert eines unsichtbaren Tipps.
-// Ab dem offenen Raum late sinkt der Anteil je Raum auf das fade-Fache, damit am Ende die Maschinen mehr tragen
-export const KEEPER = { base: 80, step: 1.4, jump: 10, mult: 2, pct: 0.65, pctMax: 32, fade: 0.58, late: 9, damp: 0.2, drive: 30, tap: 0.4, ghost: 0.6 };
+// Ab dem offenen Raum late sinkt der Anteil je Raum auf das fade-Fache, damit am Ende die Maschinen mehr tragen.
+// Gemessen am 21.12.2026: Tippen bringt mit fade 0.25 und late 8 in der Mitte etwa 41 % und am Ende etwa 34 % der Signale, vorher (0.58 und 9) etwa 43 % und 43 %
+export const KEEPER = { base: 80, step: 1.4, jump: 10, mult: 2, pct: 0.65, pctMax: 32, fade: 0.25, late: 8, damp: 0.2, drive: 30, tap: 0.4, ghost: 0.6 };
 // Wer weg ist, bekommt rate der Einnahmen, und ab dem offenen Raum from je Raum per mehr. So tragen die Maschinen das späte Spiel
 export const AWAY = { rate: 0.5, from: 8, per: 1.5 };
 // Obergrenzen, damit hoch verbesserte Objekte nichts sprengen: Energie und Dauer der Fähigkeiten höchstens so viel mal, kritische Treffer höchstens so viel Prozent
@@ -197,9 +201,10 @@ export const ALTAR = { boost: 3, slots: [0, 8, 16], charge: { common: 6, rare: 7
 /* Wiederbelebung bei Baba: ab REBOOT_AT Signalen in einem Durchlauf. Jede bringt genau ein zufälliges Artefakt, ein neues oder ein schon gefundenes, das dann stärker wird.
    Es steigt um eine Stufe je RISE.per Frequenzen (also je Zehnfaches an Signalen) über der Marke der letzten Wiederbelebung, am Anfang ab RISE.from. Wer weiter kommt, bekommt mehr Stufen auf einmal.
    fresh = Wahrscheinlichkeit für ein neues, solange welche fehlen
-   steady: Wer wieder so weit kommt wie beim letzten Mal, bekommt immer mindestens eine Stufe je steady Zehnerpotenzen. Die Marke steigt dabei um push solcher Schritte je Stufe */
+   steady: Wer wieder so weit kommt wie beim letzten Mal, bekommt immer mindestens eine Stufe je steady Zehnerpotenzen. Die Marke steigt dabei um push solcher Schritte je Stufe.
+   push klein halten: Bei 0,8 kam man nach dem Zurücksetzen der Räume in einem Probelauf von Tag 61 bis 144 nicht zur nächsten Wiederbelebung (gemessen 20.12.2026) */
 export const REBOOT_AT = 1e8;
-export const RISE = { from: 35, per: 5, fresh: 0.65, steady: 20, push: 0.8 };
+export const RISE = { from: 35, per: 5, fresh: 0.65, steady: 20, push: 0.3 };
 /* Jede Stufe jedes Artefakts macht zusätzlich alles ART.grow-mal so stark. v = Wirkung je Stufe, max = höchste Stufe (ohne max endlos), first = kann schon das erste sein */
 // Dazu macht jede Stufe alles grow-mal so stark, und das multipliziert sich: So wird jede Wiederbelebung spürbar, ab der Mitte trägt sie das Spiel
 export const ART = { grow: 1.4 };
@@ -238,11 +243,12 @@ export const ARTIFACTS = [
 // Ab der Prüfung soft wächst die Kraft nur noch um growSoft, damit der Übergang zu deep keine Wand ist.
 // Ab soft wächst der Boss mit deiner Stärke mit: blend = Anteil, der sich nach dir richtet (0 fest, 1 ganz nach dir), aim = Siegchance, auf die er sich einstellt.
 // Der feste Anteil folgt ab soft einer ruhigen Kurve (refGrow je Prüfung, ab calm nur noch refCalm, damit die Pilgerfahrten endlos weitergehen) statt der steilen Kurve oben.
-// rest = Sekunden Pause nach einem Sieg ab soft, damit ein starker Moment nicht zu vielen Siegen auf einmal führt.
+// rest = Sekunden Pause nach einem Sieg ab soft, damit ein starker Moment nicht zu vielen Siegen auf einmal führt. Die Uhr läuft auch, wenn man nicht spielt. Bei 1200 schaffte man mit einer
+// Sitzung von 40 Minuten am Tag nur rund zwei Siege und erreichte das Tor in 420 Tagen nicht, darum 480 (gemessen 21.12.2026).
 // Ab der Prüfung late wächst die Kraft um growLate je Sieg, sonst laufen die Siege nach dem letzten Raum davon.
 // Ein Sieg bringt mit der Wahrscheinlichkeit box ein Päckchen mit einem Objekt, das oben in der Kirche wartet, sonst loot Sekunden Einnahmen.
 // from = Frequenz, ab der die erste Prüfung wartet, wait = Pause in Sekunden nach einer Niederlage
-export const TRIAL = { sec: 90, pace: 6, even: 11, fall: [0.1, 0.3, 1], heal: 0.002, slip: 0.012, rage: 0.85, round: 0.1, life: 3.4, cap: 0.035, graze: 0.009, hp: 4e3, grow: 8, after: 2, mercy: 0.5, soft: 24, growSoft: 5, blend: 0.9, aim: 2.6, rest: 1200, refGrow: 2.5, calm: 90, refCalm: 1.3, deep: 32, growDeep: 2.2, late: 50, growLate: 5, from: 25, wait: 45, box: 0.2, loot: 600 };
+export const TRIAL = { sec: 90, pace: 6, even: 11, fall: [0.1, 0.3, 1], heal: 0.002, slip: 0.012, rage: 0.85, round: 0.1, life: 3.4, cap: 0.035, graze: 0.009, hp: 4e3, grow: 8, after: 2, mercy: 0.5, soft: 24, growSoft: 5, blend: 0.9, aim: 2.6, rest: 480, refGrow: 2.5, calm: 90, refCalm: 1.3, deep: 32, growDeep: 2.2, late: 50, growLate: 5, from: 25, wait: 45, box: 0.2, loot: 600 };
 export const trialPower = (n) => TRIAL.hp * TRIAL.grow ** Math.min(n, TRIAL.soft) * TRIAL.growSoft ** Math.max(0, Math.min(n, TRIAL.deep) - TRIAL.soft) * TRIAL.growDeep ** Math.max(0, Math.min(n, TRIAL.late) - TRIAL.deep) * TRIAL.growLate ** Math.max(0, n - TRIAL.late);
 export const trialRoom = (n) => 2 + (n % (ROOMS.length - 2));                                     // welcher Wächter zur wievielten Prüfung kommt
 export const TAUNT = byRoom({ 2: 'Breathe with me, if you can keep up.', 3: 'My arches turn faster than your finger.', 4: 'Play louder than me. Nobody has.', 5: 'I will simply divide.', 6: 'Careful. I am still hot.', 7: 'Dance until the light gives in.', 8: 'Hold still. It only hurts for twelve years.', 9: 'I have watched you since before you were born.', 10: 'Ring me, little bell. Ring me harder.', 11: 'Hold your breath. I can hold mine forever.' });
@@ -266,18 +272,20 @@ export const BYE = byRoom({ 2: 'The ribs will hold your place.', 3: 'I will keep
 
 /* ============ GELÜBDE: DREI AUFGABEN AM TAG ============ */
 // key = Zähler im Spielstand, n = wie oft, from = ab so vielen gewonnenen Prüfungen möglich. Jede gibt Weihrauch und Reliquien, alle drei zusammen für immer perDay Prozent auf alles
+// Ab dem dritten offenen Raum ist jeden Tag eine Quest in einem anderen Raum dabei als dem hintersten (room: true)
 export const VOWS = { count: 3, incense: 20, sec: 300, perDay: 3 };      // Belohnung je Quest: Weihrauch und sec Sekunden Einnahmen, perDay = Prozent für immer, wenn alle drei geschafft sind
 export const VOW_LIST = [
   { id: 'lines', key: 'clicks', n: 90, t: 'Hit 90 big points' }, { id: 'gold', key: 'sweets', n: 10, t: 'Hit 10 big golden points' }, { id: 'hand', key: 'ghosts', n: 3, t: 'Touch 3 crosses' },
   { id: 'cast', key: 'casts', n: 12, t: 'Use 12 abilities' }, { id: 'buy', key: 'bought', n: 200, t: 'Buy 200 machines' }, { id: 'trance', key: 'trances', n: 8, t: 'Reach a full combo 8 times' },
-  { id: 'pack', key: 'packages', n: 6, t: 'Catch 6 atoms' }, { id: 'trial', key: 'seals', n: 1, from: 1, t: 'Win a trial' }, { id: 'reboot', key: 'reboots', n: 1, from: 2, t: 'Revive once' },
+  { id: 'pack', key: 'packages', n: 6, t: 'Catch 6 atoms' }, { id: 'room', key: 'roomHits', n: 60, room: true, t: 'Hit 60 big points in another room' }, { id: 'trial', key: 'seals', n: 1, from: 1, t: 'Win a trial' }, { id: 'reboot', key: 'reboots', n: 1, from: 2, t: 'Revive once' },
 ];
 
 /* ============ DAS ENDE ============ */
 // Was das große Tor verlangt: alle Räume offen, so viele gewonnene Prüfungen, alle Objekte gefunden. gift = Faktor auf alles, wenn man einmal draußen war
 // Endspiel: Nach jedem Verlassen der Kirche (Pilgerfahrt) schließt sich das Tor wieder mit höheren Zielen.
 // trials = Prüfungen fürs erste Mal, more = so viele mehr je Pilgerfahrt, clean = fehlerfreie Siege je Pilgerfahrt, gift = alles zählt so oft mehr je Pilgerfahrt
-export const GOAL = { trials: 24, more: 16, clean: 5, gift: 2, giftMax: 12 };
+// trials: Ab etwa 90 Tagen gewinnt man mit 40 Minuten 4 bis 5 Prüfungen am Tag (Pause rest nach jedem Sieg). 960 ergibt ungefähr Tag 270, also rund drei Monate nach dem letzten Raum (gemessen 21.12.2026)
+export const GOAL = { trials: 960, more: 16, clean: 5, gift: 2, giftMax: 12 };
 export const OUTSIDE = [
   'The gate was never locked. It was only heavy.', 'Outside it smells of rain and cold metal.', 'Behind you every letter is still burning.',
   'Ten keepers stand in the doorway. They do not follow. They wave.', 'For the first time in twelve years you hear nothing hum.', 'The light stays on. Somebody has to open the package tomorrow.',
@@ -339,9 +347,10 @@ export const ACH = [
   { id: 'own300', e: '🦾', n: 'Final Form', d: '300 of one machine', t: (s) => most(s) >= 300 },
   { id: 'buy1k', e: '🧾', n: 'Regular Customer', d: 'Buy 1,000 machines', t: (s) => s.bought >= 1000 },
   { id: 'buy20k', e: '🏭', n: 'Heavy Industry', d: 'Buy 20,000 machines', t: (s) => s.bought >= 20000 },
-  { id: 'raum2', e: '🚪', n: 'Behind the Wall', d: 'Open the server room', t: (s) => s.rooms >= 4 },
-  { id: 'raum3', e: '🗝️', n: 'Key Ring', d: 'Open four rooms', t: (s) => s.rooms >= 6 },
-  { id: 'raum4', e: '🧹', n: 'Caretaker', d: 'Open every room', t: (s) => s.rooms >= ROOMS.length },
+  { id: 'raum2', e: '🚪', n: 'Behind the Wall', d: 'Open the server room', t: (s) => s.top >= 4 },
+  { id: 'raum3', e: '🗝️', n: 'Key Ring', d: 'Open four rooms', t: (s) => s.top >= 6 },
+  { id: 'raum4', e: '🧹', n: 'Caretaker', d: 'Open every room', t: (s) => s.top >= ROOMS.length },
+  { id: 'doors50', e: '🚪', n: 'Revolving Door', d: 'Open 50 doors', t: (s) => s.opened >= 50 },
   // Signale
   { id: 'sps1k', e: '💡', n: 'Faint Glow', d: '1,000 signals per second', t: (s, g) => g.sps() >= 1000 },
   { id: 'sps1m', e: '☢️', n: 'Cherenkov', d: '1 million signals per second', t: (s, g) => g.sps() >= 1e6 },

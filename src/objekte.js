@@ -45,7 +45,8 @@ export const RARITIES = {
   epic:      { label: 'Epic',      color: '#e571c4', dark: '#5b2a9e', weight: 10 },
   legendary: { label: 'Legendary', color: '#ffcf24', dark: '#a87412', weight: 5 },
 };
-// Wartezeit vor jedem Päckchen in Minuten: das erste 5 min nach dem Start, das nächste 10 min später und so weiter. Der letzte Wert gilt für alle weiteren
+// Wartezeit vor jedem Päckchen in Minuten: das erste 5 min nach dem Start, das nächste 10 min später und so weiter.
+// Danach kommt jeden Tag um daily Uhr (Ortszeit des Geräts) ein neues
 // stack = so viele können bereitliegen, dann steht die Uhr, bis man eins öffnet
-export const PACKAGES = { minutes: [5, 10, 30, 60, 3 * 60, 6 * 60, 24 * 60], stack: 2 };
+export const PACKAGES = { minutes: [5, 10, 30, 60, 3 * 60, 6 * 60], daily: 9, stack: 2 };
 /* ======================================================== */

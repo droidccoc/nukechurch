@@ -99,8 +99,10 @@ export function buildCrypt({ glassTex, wallTex, floorTex }, items, rarities, env
     for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.04 + uv.getX(i) * 0.92, 0.244 + uv.getY(i) * 0.46);
     add(at(g, 0, YC, Z1 - 0.25), glassMaterial(fx, glassTex.main, 1.2, 1)); }
   // Pult mit offenem Buch ganz hinten: hier verwaltet man die Objekte
-  const DESK = Z1 + 1.35; steels.push(at(new THREE.CylinderGeometry(0.5, 0.62, 0.14, 8), 0, YC + 0.07, DESK), at(new THREE.CylinderGeometry(0.13, 0.22, 0.95, 8), 0, YC + 0.6, DESK), at(new THREE.SphereGeometry(0.19, 14, 10), 0, YC + 0.62, DESK)); oils.push(at(new THREE.BoxGeometry(1.25, 0.07, 0.8).rotateX(0.5), 0, YC + 1.14, DESK));
-  [-1, 1].forEach((s) => { const page = new THREE.BoxGeometry(0.52, 0.05, 0.62, 6, 1, 1), p = page.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + 0.07 * Math.sin((0.5 - s * p.getX(i) / 0.52) * Math.PI * 0.8)); page.computeVertexNormals(); pearls.push(at(page.translate(s * 0.27, 0, 0).rotateX(0.5), 0, YC + 1.2, DESK + 0.02)); });
+  const DESK = Z1 + 1.35; steels.push(at(new THREE.CylinderGeometry(0.5, 0.62, 0.14, 8), 0, YC + 0.07, DESK), at(new THREE.CylinderGeometry(0.13, 0.22, 0.95, 8), 0, YC + 0.6, DESK), at(new THREE.SphereGeometry(0.19, 14, 10), 0, YC + 0.62, DESK)); oils.push(at(new THREE.BoxGeometry(1.2, 0.07, 0.98).rotateX(0.5), 0, YC + 1.14, DESK));
+  [-1, 1].forEach((s) => { const page = new THREE.BoxGeometry(0.5, 0.05, 0.8, 6, 1, 1), p = page.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + 0.05 * Math.sin((0.5 - s * p.getX(i) / 0.5) * Math.PI * 0.8)); page.computeVertexNormals(); pearls.push(at(page.translate(s * 0.26, 0, 0).rotateX(0.5), 0, YC + 1.2, DESK + 0.02)); });
+  // Lage der Seiten für die Lesekamera: Mitte, Normale und Richtung zum Leser. both / one = Bereich in x für beide Seiten oder nur die rechte
+  var BOOK = { c: v3(0, YC + 1.2 + 0.06 * Math.cos(0.5), DESK + 0.02 + 0.06 * Math.sin(0.5)), n: v3(0, Math.cos(0.5), Math.sin(0.5)), v: v3(0, -Math.sin(0.5), Math.cos(0.5)), both: [-0.51, 0.51], one: [0.01, 0.51], d: 0.4 };
   const deskGlow = glowPoints(scene, [v3(0, YC + 1.5, DESK + 0.2)], '#ffe0a0', 2.6, 0.3), desk = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.9, 1.3), new THREE.MeshBasicMaterial()); desk.visible = false; desk.position.set(0, YC + 0.95, DESK); scene.add(desk);
   const gem = jewel(0.46); gem.position.set(0, YC + ROSE.y, Z1 + 0.5); scene.add(gem);
   steels.push(at(new THREE.CapsuleGeometry(0.36, 2.2, 8, 20).rotateZ(Math.PI / 2), 0, YC + 0.55, Z1 + 0.6));
@@ -230,12 +232,20 @@ export function buildCrypt({ glassTex, wallTex, floorTex }, items, rarities, env
     /* Treppe als Teil des Ganges: s von 0 (Fuß der Treppe) bis -STAIRS (oben in der Kirche). turn = 0 Blick nach hinten in die Krypta, 1 umgedreht */
     STAIRS: 5,
     walk(s, aspect, turn, yaw, t) {
+      deskGlow.visible = true;
       const base = this.pose(Math.max(0, s), aspect), pos = base.pos; if (s < 0) { const key = aspect.toFixed(3); if (key !== climbKey) { climbKey = key; climb = this.path(this.pose(0, aspect).pos); } const u = clamp(1 + s / this.STAIRS, 0, 1); climb.getPointAt(u, pos); pos.y += Math.sin(u * 46) * 0.035 * smoothstep(u, 0.12, 0.3) * (1 - smoothstep(u, 0.75, 0.95)); pos.x += Math.sin(t * 0.25) * 0.1 * smoothstep(pos.z, 3, 5.2); }
       return { pos, quat: q.setFromEuler(e.set(lerp(this.pitchAt(pos.z), this.climbAt(pos.z), turn), yaw, 0, 'YXZ')).clone(), fov: s < 0 ? this.fovAt(pos.z, aspect) : base.fov };
     },
-    /** Über das offene Buch gebeugt */
-    reading(aspect) {
-      const fov = 45, half = Math.tan(THREE.MathUtils.degToRad(fov / 2)), d = clamp(0.66 / (half * aspect), 1, 1.75), c = v3(0, YC + 1.24, DESK), pos = c.clone().add(v3(0, Math.cos(0.5) * d, Math.sin(0.5) * d)); m4.lookAt(pos, c, UP); return { pos, quat: new THREE.Quaternion().setFromRotationMatrix(m4), fov };
+    /** Seiten des Buchs auf dem Pult als vier Punkte (oben links, oben rechts, unten rechts, unten links). spread = beide Seiten, sonst nur die rechte */
+    pageQuad(spread) {
+      const [a, b] = spread ? BOOK.both : BOOK.one, d = BOOK.d;
+      return [[a, -d], [b, -d], [b, d], [a, d]].map(([x, z]) => BOOK.c.clone().add(v3(x, 0, 0)).addScaledVector(BOOK.v, z));
+    },
+    /** Senkrecht über dem offenen Buch, so nah, dass die Seiten den Bildschirm füllen. fillH = Anteil der Höhe, den die Seiten haben dürfen */
+    reading(aspect, spread, fillH = 0.8) {
+      const fov = 45, half = Math.tan(THREE.MathUtils.degToRad(fov / 2)), [a, b] = spread ? BOOK.both : BOOK.one, w = b - a, h = BOOK.d * 2; deskGlow.visible = false;
+      const d = Math.max(w / (0.94 * 2 * half * aspect), h / (fillH * 2 * half)), c = BOOK.c.clone().add(v3((a + b) / 2, 0, 0)), pos = c.clone().addScaledVector(BOOK.n, d);
+      m4.lookAt(pos, c, UP); return { pos, quat: new THREE.Quaternion().setFromRotationMatrix(m4), fov };
     },
     // Nahaufnahme eines Objekts
     closeup(slot, aspect) {

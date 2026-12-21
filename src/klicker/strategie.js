@@ -31,8 +31,9 @@ export function cheapBuy(G) {
 export const nextCast = (G) => (G.S.energy < 60 ? null : SKILLS.filter((k) => G.skillLevel(k) && G.S.energy >= k.energy && !G.buffs.some((b) => b.id === 'skill-' + k.id)).pop() || null);
 /** Prüfung nur, wenn die Kraft ungefähr reicht */
 export const wantsTrial = (G) => G.trialReady() && G.trialOdds() >= 1.35;
-/** Lohnt sich eine Wiederbelebung? Erst wenn der Durchlauf zäh wird und das Artefakt einen spürbaren Sprung macht */
-export const wantsReboot = (G) => G.riseLevels() >= Math.max(2, Math.min(G.riseBase(), Math.ceil(G.artLevels() * 0.08))) && G.S.run / Math.max(1, G.sps()) > 900;
+/** Lohnt sich eine Wiederbelebung? Erst wenn der Durchlauf zäh wird und das Artefakt einen spürbaren Sprung macht.
+ Nicht, wenn die nächste Tür in einer halben Stunde Einnahmen erreichbar ist: Die Räume gehen beim Wiederbeleben zurück auf Anfang, jede Tür schenkt vorher noch DOOR.gift */
+export const wantsReboot = (G) => !(ROOMS[G.S.rooms] && ROOMS[G.S.rooms].cost <= G.S.signals + G.sps() * 1800) && G.riseLevels() >= Math.max(2, Math.min(G.riseBase(), Math.ceil(G.artLevels() * 0.08))) && G.S.run / Math.max(1, G.sps()) > 900;
 /** Objekte verbessern. Nur für die Simulation, im echten Spiel entscheidet das der Mensch. Weihrauch geht in das Doppelte, das gerade zu einer Stufe fehlt */
 export function tidyObjects(G) {
   for (const r of OBJECTS) while (G.levelUp(r));

@@ -216,7 +216,6 @@ Set: {1}|Set: {1}|Série : {1}
 Take off the altar|Vom Altar nehmen|Retirer de l’autel
 Put on the altar|Auf den Altar legen|Poser sur l’autel
 , your best is {1#}.|, dein Bestwert ist {1}.|, ton record est {1}.
-Signals, keeper level, machines and upgrades start again. Rooms, objects and artifacts stay.|Signale, Wächterstufe, Maschinen und Upgrades beginnen von vorn. Räume, Objekte und Artefakte bleiben.|Signaux, niveau du gardien, machines et améliorations repartent de zéro. Salles, objets et artefacts restent.
 Talk to Baba|Mit Baba sprechen|Parler à Baba
 Artifacts {1#} / {2#}|Artefakte {1} / {2}|Artefacts {1} / {2}
 complete|vollständig|complet
@@ -276,7 +275,6 @@ awake. Gather|wach. Sammle|. Rassemble
 Give me everything. I will give it back, only stronger.|Gib mir alles. Ich gebe es dir zurück, nur stärker.|Donne-moi tout. Je te le rendrai, en plus fort.
 +{1}|+{1}|+{1}
 It takes|Das nimmt er|Il prend
-Signals, keeper level, machines, upgrades|Signale, Wächterstufe, Maschinen, Upgrades|Signaux, niveau du gardien, machines, améliorations
 You keep|Das behältst du|Tu gardes
 +10 % tap strength, more gifts|+10 % Tippstärke, mehr Geschenke|+10 % de force de frappe, plus de cadeaux
 Outside|Draußen|Dehors
@@ -662,8 +660,14 @@ VICTORY|SIEG|VICTOIRE
 {1} falls: +{2#} signals|{1} fällt: +{2} Signale|{1} tombe : +{2} signaux
 Revived|Wiederbelebt|Ressuscité
 Watch the revival|Wiederbelebung ansehen|Voir la résurrection
-Rooms, objects, artifacts|Räume, Objekte, Artefakte|Salles, objets, artefacts
 New balance|Neues Gleichgewicht|Nouvel équilibre
 Your signals and artifacts were converted, you are as far from the next door as before.|Deine Signale und Artefakte wurden umgerechnet. Du bist genauso weit von der nächsten Tür entfernt wie vorher.|Tes signaux et artefacts ont été convertis, tu es aussi loin de la prochaine porte qu’avant.
 Every artifact level now makes everything stronger. Seals are gone.|Jede Artefaktstufe macht jetzt alles stärker. Siegel gibt es nicht mehr.|Chaque niveau d’artefact rend maintenant tout plus fort. Les sceaux ont disparu.
+Hit {1#} big points in the {2}|Triff {1} große Punkte im Raum {2}|Touche {1} gros points dans la salle {2}
+Open 50 doors|Öffne 50 Türen|Ouvre 50 portes
+Revolving Door|Drehtür|Porte tournante
+Hit 60 big points in another room|Triff 60 große Punkte in einem anderen Raum|Touche 60 gros points dans une autre salle
+Signals, keeper level, machines, upgrades and rooms start again. Objects and artifacts stay. Every door you open makes everything 10 % stronger forever, even if you opened it before.|Signale, Wächterstufe, Maschinen, Upgrades und Räume beginnen von vorn. Objekte und Artefakte bleiben. Jede Tür, die du öffnest, macht für immer alles 10 % stärker, auch wenn du sie schon einmal geöffnet hast.|Signaux, niveau du gardien, machines, améliorations et salles recommencent. Les objets et artefacts restent. Chaque porte ouverte rend tout 10 % plus fort pour toujours, même si tu l’avais déjà ouverte.
+Signals, keeper level, machines, upgrades, rooms|Signale, Wächterstufe, Maschinen, Upgrades, Räume|Signaux, niveau du gardien, machines, améliorations, salles
+Objects, artifacts, door bonus|Objekte, Artefakte, Türbonus|Objets, artefacts, bonus des portes
 `;

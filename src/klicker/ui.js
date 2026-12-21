@@ -137,16 +137,10 @@ export function startGame(H) {
   function takeCross(x, y) { stage.takeCross(); snd('bless'); H.flash(0.3, '#ffe0a0'); toast(G.takeHand()); float('BLESSED', x, y, 'gold'); renderAll(); }
   function chaos() {
     const r = Math.random(), fx = $('fx');
-    if (r < 0.35) {                                                     // Ein Auge geht auf und schaut sich um, antippen schließt es
+    if (r < 0.55) {                                                     // Ein Auge geht auf und schaut sich um, antippen schließt es
       snd('ghost');
       const e = document.createElement('button'); e.className = 'event watcher'; e.setAttribute('aria-label', 'Close the eye'); e.innerHTML = '<svg viewBox="0 0 120 84" aria-hidden="true"><g class="strahl">' + Array.from({ length: 12 }, (_, i) => `<path d="M60 42l0-40" transform="rotate(${i * 30} 60 42)"/>`).join('') + '</g><path class="weiss" d="M8 42Q60-6 112 42Q60 90 8 42Z"/><g class="iris"><circle cx="60" cy="42" r="19"/><circle cx="60" cy="42" r="8" class="pupille"/><circle cx="54" cy="35" r="4" class="glanz"/></g><path class="lid" d="M8 42Q60-6 112 42Q60 90 8 42Z"/><path class="rand" d="M8 42Q60-6 112 42Q60 90 8 42Z"/></svg>'; e.style.left = 15 + Math.random() * 60 + '%'; e.style.top = 30 + Math.random() * 35 + '%';
       e.onclick = () => { G.S.glitches++; G.addBuff('glitch', 'Stare x5', 20, { click: 5 }); toast('The eye closes. Taps count 5 times for 20 s.'); snd('open'); e.classList.add('zu'); setTimeout(() => e.remove(), 450); }; fx.append(e); setTimeout(() => e.remove(), 6e3);
-    } else if (r < 0.75) {                                              // Das Fenster weint: schillernde Tränen fallen
-      toast('The window is weeping. Catch the tears.');
-      for (let i = 0; i < 14; i++) setTimeout(() => {
-        const d = document.createElement('button'); d.className = 'event bead'; d.setAttribute('aria-label', 'Tear'); d.style.left = 8 + Math.random() * 80 + '%'; d.style.animationDuration = 3 + Math.random() * 2 + 's';
-        d.onpointerdown = (ev) => { const g = Math.max(G.rawSps() * 8, G.clickValue() * 4); G.gain(g); float('+' + G.fmt(g), ev.clientX, ev.clientY, 'gold'); snd('buy'); d.remove(); }; fx.append(d); setTimeout(() => d.remove(), 5500);
-      }, i * 420);
     } else if (G.S.allTime > 500) {
       G.addBuff('siren', 'Bell: taps x3, machines stop', 12, { click: 3, stop: true }); stage.siren(12); stage.shake(1.5); snd('siren');
       document.body.classList.add('siren'); setTimeout(() => document.body.classList.remove('siren'), 12e3); toast('The bell tolls. The machines listen, taps count 3 times.');
@@ -250,14 +244,15 @@ export function startGame(H) {
     }
     if (tab === 'relics') {
       const g = G.riseLevels(), mine = ARTIFACTS.filter((a) => G.art(a.id));
-      return `<div class="reboot"><div><b>${g ? `Revive now: +${plural(g, 'level')}` : 'Revive at Baba'}</b><br>Every revival brings one random artifact. It is new or makes one you have stronger. The more signals you send before, the more levels it gets at once. If you get as far as last time, there is always something for you.<br>Signals, keeper level, machines and upgrades start again. Rooms, objects and artifacts stay.<br>${g ? 'One more level' : 'First level'} at ${G.fmt(G.nextRiseAt())} signals in one run, now ${G.fmt(S.run)}.</div><button class="pill ${g < 1 ? '' : 'gold'}" id="toHandBtn">Talk to Baba</button></div>
+      return `<div class="reboot"><div><b>${g ? `Revive now: +${plural(g, 'level')}` : 'Revive at Baba'}</b><br>Every revival brings one random artifact. It is new or makes one you have stronger. The more signals you send before, the more levels it gets at once. If you get as far as last time, there is always something for you.<br>Signals, keeper level, machines, upgrades and rooms start again. Objects and artifacts stay. Every door you open makes everything 10 % stronger forever, even if you opened it before.<br>${g ? 'One more level' : 'First level'} at ${G.fmt(G.nextRiseAt())} signals in one run, now ${G.fmt(S.run)}.</div><button class="pill ${g < 1 ? '' : 'gold'}" id="toHandBtn">Talk to Baba</button></div>
         <h4>Artifacts ${mine.length} / ${ARTIFACTS.length}</h4><p>Every level of any artifact also makes everything ${ART.grow} times stronger, now x${num1(ART.grow ** G.artLevels())}.</p>
         <div class="grid">` + mine.map((a) => { const l = G.art(a.id), full = G.artFull(a); return `<div class="card perk ${full ? 'full' : ''}"><b>${a.n} · ${l}${a.max ? '/' + a.max : ''}</b>${a.d(G.artFx(a.id))}${full ? '<span class="c">complete</span>' : `<em>next: ${a.d(G.artFx(a.id, l + 1))}</em>`}</div>`; }).join('') + '</div>' + (mine.length ? '' : '<p class="dim">No artifact yet.</p>');
     }
     if (tab === 'vows') {
       const [i, v] = G.vowPrize(), list = G.vows();
-      return `<p class="lead">Three quests for today</p><p>Each brings ${G.fmt(v)} signals and ${i} incense. Finish all three and everything gets ${VOWS.perDay} % stronger forever${S.vowDays ? `, now +${S.vowDays * VOWS.perDay} %` : ''}. New ones come at midnight.</p>` + list.map(({ vow, have, done }) => `<div class="vow ${done ? 'done' : ''}" style="--p:${(have / vow.n).toFixed(3)}"><b>${vow.t}</b><i></i><span>${done ? 'done' : G.fmt(have) + ' / ' + vow.n}</span>${done ? '' : `<button class="pill ${have >= vow.n ? 'gold' : ''}" data-vow="${vow.id}" ${have >= vow.n ? '' : 'disabled'}>Collect</button>`}</div>`).join('');
+      return `<p class="lead">Three quests for today</p><p>Each brings ${G.fmt(v)} signals and ${i} incense. Finish all three and everything gets ${VOWS.perDay} % stronger forever${S.vowDays ? `, now +${S.vowDays * VOWS.perDay} %` : ''}. New ones come at midnight.</p>` + list.map(({ vow, room: vr, have, done }) => `<div class="vow ${done ? 'done' : ''}" style="--p:${(have / vow.n).toFixed(3)}"><b>${vow.room ? `Hit ${vow.n} big points in the ${ROOMS[vr].n}` : vow.t}</b><i></i><span>${done ? 'done' : G.fmt(have) + ' / ' + vow.n}</span>${done ? '' : `<button class="pill ${have >= vow.n ? 'gold' : ''}" data-vow="${vow.id}" ${have >= vow.n ? '' : 'disabled'}>Collect</button>`}</div>`).join('');
     }
+    if (tab === 'ach') { cupNew = 0; cupDot(); }
     if (tab === 'ach') return `<p>${S.ach.length} / ${ACH.length} trophies, each gives +1 % on everything.</p><div class="grid">` + [...ACH].sort((a, b) => S.ach.includes(b.id) - S.ach.includes(a.id)).map((a) => `<div class="card cup ${S.ach.includes(a.id) ? '' : 'none'}"><i>${a.e}</i><b>${a.n}</b>${a.d}</div>`).join('') + '</div>';
     const P = api.pilot;
     return `<h4>Language</h4><div class="row left" data-lang>${Object.entries(LANGS).map(([k, n]) => `<button class="pill ${k === lang ? 'gold' : ''}" data-sprache="${k}" lang="${k}">${n}</button>`).join('')}</div><h4>Autopilot</h4><p>Plays for you while the game is open: taps, buys, uses abilities and opens doors. It only spends signals. Touch the room and it waits.</p><div class="row left"><button class="pill ${P?.on ? 'gold' : ''}" id="oPilot">Autopilot: ${P?.on ? 'on' : 'off'}</button><button class="pill ${P?.reboots ? 'gold' : ''}" id="oPilotR">Revivals too: ${P?.reboots ? 'on' : 'off'}</button></div><h4>Sound and saves</h4><div class="row left"><button class="pill" id="oSound">Sound: ${S.sound ? 'on' : 'off'}</button><button class="pill" id="oMusic">Ambient: ${S.music ? 'on' : 'off'}</button><button class="pill" id="oTut">Show tutorial</button><button class="pill" id="oSave">Save now</button><button class="pill warn" id="oWipe">Reset game</button></div><p>Back up your game as text or load it:</p><textarea id="saveTxt" spellcheck="false" aria-label="Save game as text"></textarea><div class="row left"><button class="pill" id="oExp">Export</button><button class="pill" id="oImp">Import</button></div><p class="dim">Big points: ${S.clicks} · Crosses: ${S.ghosts} · Atoms: ${S.packages} · Revivals: ${S.reboots} · Trials won: ${S.seals}</p>`;
@@ -307,7 +302,7 @@ export function startGame(H) {
   function askHand() {
     const p = G.progress(), [, name, line] = HAND.find(([x]) => p < x), g = G.riseLevels(); snd('hand');
     if (g < 1) { modal(`<div class="frame3d" data-emblem="hand" data-v="${p.toFixed(2)}">${handSvg(p)}</div><h3>${name}</h3><p class="speech">${line}</p><p>It is <b>${Math.floor(p * 100)} %</b> awake. Gather <b>${G.fmt(G.nextRiseAt())} signals</b> in one run, then Baba can revive you and give you a random artifact.</p>${medals()}`, [['Artifacts', () => setTab('relics')], ['Close', null, 'gold']], 'handbox'); return; }
-    modal(`<div class="frame3d" data-emblem="hand" data-v="1">${handSvg(1)}</div><h3>Revive</h3><p class="speech">“Give me everything. I will give it back, only stronger.”</p><p class="gabe"><b>1 random artifact</b></p><p>It gets ${plural(g, 'level')} at once, and everything gets ${num1(ART.grow ** g)} times stronger forever. Next level at ${G.fmt(G.nextRiseAt())} signals.</p><div class="tausch"><p style="--q:#ff9a8a"><b>It takes</b>Signals, keeper level, machines, upgrades</p><p style="--q:#b8f08a"><b>You keep</b>Rooms, objects, artifacts</p></div>`,
+    modal(`<div class="frame3d" data-emblem="hand" data-v="1">${handSvg(1)}</div><h3>Revive</h3><p class="speech">“Give me everything. I will give it back, only stronger.”</p><p class="gabe"><b>1 random artifact</b></p><p>It gets ${plural(g, 'level')} at once, and everything gets ${num1(ART.grow ** g)} times stronger forever. Next level at ${G.fmt(G.nextRiseAt())} signals.</p><div class="tausch"><p style="--q:#ff9a8a"><b>It takes</b>Signals, keeper level, machines, upgrades, rooms</p><p style="--q:#b8f08a"><b>You keep</b>Objects, artifacts, door bonus</p></div>`,
       [['Revive', () => G.reboot(), 'gold'], ['Artifacts', () => setTab('relics')], ['Not yet']], 'handbox');
   }
   /** Draußen: letzte Seite mit dem, was man geschafft hat. done = zurück in die Kirche */
@@ -323,7 +318,10 @@ export function startGame(H) {
     cupOn = true; e.querySelector('i').textContent = a.e; e.querySelector('b').textContent = a.n; e.querySelector('span').textContent = a.d + ' · +1 % on everything';
     e.setAttribute('aria-hidden', 'false'); e.classList.add('on'); snd('trophy'); setTimeout(() => { e.classList.remove('on'); e.setAttribute('aria-hidden', 'true'); setTimeout(nextCup, 420); }, cups.length > 1 ? 1700 : 4200);
   }
-  G.on('achievement', (a) => { cups.push(a); if (!cupOn) nextCup(); });
+  // Am Anfang kommen viele Trophäen auf einmal. Gezeigt wird höchstens eine alle CUP_GAP Sekunden und keine während des Tutorials, die übrigen landen still bei „Trophies“
+  const CUP_GAP = 180; let cupLast = -1e9, cupNew = 0;
+  const cupDot = () => { const d = document.querySelector('#tabs [data-t="ach"]'); if (!d) return; let i = d.querySelector('i'); if (!i) { i = document.createElement('i'); d.append(i); } i.textContent = cupNew ? String(cupNew) : ''; };
+  G.on('achievement', (a) => { const now = performance.now() / 1000; if (G.S.tut < 99 || now - cupLast < CUP_GAP || cups.length || cupOn) { cupNew++; cupDot(); return; } cupLast = now; cups.push(a); nextCup(); });
 
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;

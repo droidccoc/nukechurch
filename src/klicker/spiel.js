@@ -19,7 +19,8 @@ export const fresh = () => ({
   mark: RISE.from, boxes: 0,                        // Frequenz, ab der die nächste Wiederbelebung Stufen bringt, Päckchen von Bossen, die oben warten
   reboots: 0, ach: [], packages: 0, glitches: 0, ghosts: 0,
   peak: 0, peakMult: 1, scale: {},                  // beste Einnahmen und ihr Faktor, Anpassung der Räume an die eigene Stärke
-  rooms: 3,                                         // Zahl der offenen Räume. Kirche, Krypta und Ossuary sind immer offen
+  rooms: 3,                                         // Zahl der offenen Räume in diesem Durchlauf. Kirche, Krypta und Ossuary sind immer offen
+  top: 3, opened: 0, roomHits: {},                  // meiste je offene Räume, wie oft insgesamt eine Tür geöffnet wurde, große Treffer je Raum
   last: Date.now(), sound: true, music: true,
   tut: 0, tips: [],                                 // Schritt im Tutorial (99 = fertig) und schon gezeigte Hinweise, siehe tutorial.js
   altar: null,                                      // Objekte auf dem Altar (Dateinamen). null = noch nie belegt
@@ -60,7 +61,7 @@ export function stat(k) {
 }
 const buffMult = () => buffs.reduce((m, b) => m * (b.mult || 1), 1);
 /** Faktor auf wirklich alles */
-const allMult = () => (1 + stat('all') / 100) * (1 + artFx('coin')) * ART.grow ** artLevels() * (1 + 0.01 * S.ach.length) * pilgrimGift() * (1 + (VOWS.perDay * S.vowDays) / 100);
+const allMult = () => (1 + DOOR.gift) ** S.opened * (1 + stat('all') / 100) * (1 + artFx('coin')) * ART.grow ** artLevels() * (1 + 0.01 * S.ach.length) * pilgrimGift() * (1 + (VOWS.perDay * S.vowDays) / 100);
 export const globalMult = () => keeperDrive() * allMult() * (1 + bonus('sps') / 100) * (1 + stat('mach') / 100) * (1 + artFx('flame')) * buffMult() * buffs.reduce((m, b) => m * (b.mach || 1), 1);
 const UPS_OF = MACHINES.map((m, i) => UPGRADES.filter((u) => u.fx.room === m.room));
 const NEXT_TO = MACHINES.map((m, i) => { const l = inRoom(m.room), k = l.indexOf(i); return [l[k - 1], l[k + 1]].filter((q) => q !== undefined); });
@@ -200,7 +201,7 @@ export function buyRoom() {
   if (!R || S.signals < doorPrice()) return false;
   const l = inRoom(S.rooms), first = MACHINES[l[0]], rate = Math.max(1, S.peak);
   S.scale[S.rooms] = { c: (rate * DOOR.first) / first.c, p: (rate * DOOR.first) / DOOR.payback / (first.p * Math.max(1, S.peakMult)) };
-  S.signals -= doorPrice(); S.rooms++; save();
+  S.signals -= doorPrice(); S.rooms++; S.opened++; S.top = Math.max(S.top, S.rooms); save();
   return true;
 }
 // wendet die Besonderheit des Raums auf einen Klick an
@@ -279,18 +280,27 @@ export function swipeFinish({ gold, perfect, size = 8 } = {}) {
   const crit = Math.random() * 100 < critChance(); if (crit) m *= critPower();
   if (gold) { m *= goldPower(); if (!visiting()) S.sweets++; }
   const v = clickValue(m) * base + plus;
-  if (!visiting()) { gain(v); strike(v); S.clicks++; S.energy = Math.min(ENERGY.max, S.energy + ENERGY.perSwipe * energyRate()); chargeAltar(gold ? 2 : 1); }
+  if (!visiting()) { gain(v); strike(v); S.clicks++; S.roomHits[room] = (S.roomHits[room] || 0) + 1; S.energy = Math.min(ENERGY.max, S.energy + ENERGY.perSwipe * energyRate()); chargeAltar(gold ? 2 : 1); }
   return { v, crit, special, sweet: gold, jackpot };
 }
 
 /* ---------- Tägliche Quests: drei Aufgaben, jeden Tag neue. Im Code heißen sie noch vow, der Name stammt aus alten Spielständen ---------- */
 const today = () => { const d = new Date(Date.now()); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
 /** Aufgaben von heute: [{ vow, have, done }]. Der Tag bestimmt, welche es sind */
+/** Raum der Raum-Quest von heute: zufällig aus den je geöffneten, aber nie der hinterste */
+const pickRoom = (day) => { const from = CRYPT + 1, to = S.top - 2; return to < from ? -1 : from + (day * 7 + 3) % (to - from + 1); };
+const countOf = (v, r) => (v.room ? S.roomHits[r] || 0 : S[v.key] || 0);
 export function vows() {
   const day = today();
-  if (S.vows?.day !== day) { const pool = VOW_LIST.filter((v) => S.seals >= (v.from || 0)), list = []; let x = day; while (list.length < VOWS.count) { x = (x * 1103515245 + 12345) % 2147483648; list.push(pool.splice(Math.floor((x / 2147483648) * pool.length), 1)[0].id); } S.vows = { day, list, base: Object.fromEntries(VOW_LIST.map((v) => [v.key, S[v.key] || 0])), done: [] }; }
-  return S.vows.list.map((id) => { const vow = VOW_LIST.find((v) => v.id === id); return { vow, have: Math.min(vow.n, Math.max(0, (S[vow.key] || 0) - (S.vows.base[vow.key] || 0))), done: S.vows.done.includes(id) }; });
+  if (S.vows?.day !== day) {
+    const r = pickRoom(day), pool = VOW_LIST.filter((v) => S.seals >= (v.from || 0) && !v.room), list = r < 0 ? [] : [VOW_LIST.find((v) => v.room).id]; let x = day;
+    while (list.length < VOWS.count) { x = (x * 1103515245 + 12345) % 2147483648; list.push(pool.splice(Math.floor((x / 2147483648) * pool.length), 1)[0].id); }
+    S.vows = { day, list, room: r, base: Object.fromEntries(VOW_LIST.map((v) => [v.key, countOf(v, r)])), done: [] };
+  }
+  return S.vows.list.map((id) => { const vow = VOW_LIST.find((v) => v.id === id); return { vow, room: vow.room ? S.vows.room : -1, have: Math.min(vow.n, Math.max(0, countOf(vow, S.vows.room) - (S.vows.base[vow.key] || 0))), done: S.vows.done.includes(id) }; });
 }
+/** Raum, in dem heute noch eine Quest wartet, sonst -1 */
+export const questRoom = () => { const q = vows().find((v) => v.room >= 0 && !v.done && v.have < v.vow.n); return q ? q.room : -1; };
 export const vowPrize = () => [VOWS.incense, Math.max(rawSps() * VOWS.sec, clickValue() * 100)];
 /** Belohnung abholen. Ergebnis: null oder { all } */
 export function keepVow(id) {
@@ -300,8 +310,8 @@ export function keepVow(id) {
 
 /* ---------- Das große Tor ---------- */
 /** Bedingungen fürs Verlassen der Kirche: [Text, erreicht, nötig] */
-export const goals = () => { const L = S.left; if (!L) return [['Rooms open', S.rooms - 2, ROOMS.length - 2], ['Trials won', Math.min(S.seals, GOAL.trials), GOAL.trials], ['Objects found', OBJECTS.filter((r) => level(r)).length, OBJECTS.length]];
-  const t = GOAL.trials + GOAL.more * L, c = GOAL.clean * L; return [['Rooms open', S.rooms - 2, ROOMS.length - 2], ['Trials won', Math.min(S.seals, t), t], ['Clean wins', Math.min(S.clean, c), c]]; };      // ab der ersten Pilgerfahrt: mehr Prüfungen und fehlerfreie Siege
+export const goals = () => { const L = S.left; if (!L) return [['Rooms open', S.top - 2, ROOMS.length - 2], ['Trials won', Math.min(S.seals, GOAL.trials), GOAL.trials], ['Objects found', OBJECTS.filter((r) => level(r)).length, OBJECTS.length]];
+  const t = GOAL.trials + GOAL.more * L, c = GOAL.clean * L; return [['Rooms open', S.top - 2, ROOMS.length - 2], ['Trials won', Math.min(S.seals, t), t], ['Clean wins', Math.min(S.clean, c), c]]; };      // ab der ersten Pilgerfahrt: mehr Prüfungen und fehlerfreie Siege
 /** Faktor auf alles durch Pilgerfahrten */
 export const pilgrimGift = () => GOAL.gift ** Math.min(S.left, GOAL.giftMax);
 /** Fortschritt im ganzen Spiel, 0 bis 1: Mittel aus den Bedingungen fürs große Tor. Danach richtet sich die Hand auf dem Altar */
@@ -402,7 +412,7 @@ export function reboot(test = false) {
   const n = Math.max(riseLevels(), test ? 1 : 0); if (n < 1) return null;
   if (riseLevels()) S.mark += Math.max(riseNew(), riseBase() * RISE.push) * RISE.per; S.reboots++; const got = grant(n);
   S.signals = art('grave') ? 10 ** (3 + art('grave')) : 0;
-  S.run = 0; S.freq = 0; S.keeper = 1; S.skills = {}; S.energy = ENERGY.max; S.owned = MACHINES.map(() => 0); S.ups = []; buffs = buffs.filter((b) => b.id === 'candle'); streak = heat = melt = combo = 0; full = false; S.called = false;
+  S.run = 0; S.freq = 0; S.keeper = 1; S.skills = {}; S.energy = ENERGY.max; S.owned = MACHINES.map(() => 0); S.ups = []; S.rooms = CRYPT + 2; S.scale = {}; S.peak = 0; S.peakMult = 1; room = Math.min(room, CRYPT + 1); buffs = buffs.filter((b) => b.id === 'candle'); streak = heat = melt = combo = 0; full = false; S.called = false;
   save(); emit('reboot', n, got);
   return got;
 }
@@ -477,6 +487,7 @@ function adopt(d, old = false) {
   if (d.order !== 2 && !old) reorder(d); S.order = 2;
   S.tut = d.tut === undefined ? (S.clicks ? 99 : 0) : num(d.tut); S.tips = Array.isArray(d.tips) ? d.tips : [];      // wer schon spielt, bekommt kein Tutorial
   S.rooms = Math.min(Math.max(CRYPT + 2, S.rooms | 0), ROOMS.length);
+  S.top = Math.max(S.rooms, num(d.top)); S.opened = d.opened === undefined ? S.top - CRYPT - 2 : num(d.opened); S.roomHits = { ...d.roomHits };      // vor dem 20.12.2026 gab es top und opened nicht
   fight = null; delete S.room; delete S.scan; room = 0; streak = heat = melt = combo = 0;
 }
 /* Am 18.12.2026 kamen Halo Chapel und Star Vault ans Ende (LOOKS in daten.js). Ältere Spielstände mit mehr als 7 offenen Räumen

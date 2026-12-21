@@ -11,13 +11,17 @@ const SAINT = { faces: 11, crown: 0.3, spin: 0.25 };           // Zahl der Gesic
 const { lerp, smoothstep: smooth } = THREE.MathUtils;
 /** Wärmebild-Haut: weich und fast weiß. Wo die Geometrie Wärme trägt (Attribut heat, siehe warm), leuchtet sie von innen nach außen
     blau, grün, gelb, rot. Der Rand schimmert leicht. shift und core färben die Gesichter (core = 0: überall bunt) */
-export function thermalMaterial(uTime, uHot = { value: 0 }, shift = 0.1, core = 1) {
-  return new THREE.ShaderMaterial({
+export function thermalMaterial(uTime, uHot = { value: 0 }, shift = 0.1, core = 1, flat = false) {
+  return new THREE.ShaderMaterial({ defines: flat ? { FLAT: 1 } : {},      // flat = harte Flächen wie auf der PS2
     uniforms: { uTime, uHot, uShift: { value: shift }, uCore: { value: core } },
     vertexShader: 'attribute float heat; varying vec3 vV, vN, vP; varying float vH; void main(){ vP = position; vH = heat; vec4 mv = modelViewMatrix * vec4(position, 1.); vV = mv.xyz; vN = normalMatrix * normal; gl_Position = projectionMatrix * mv; }',
     fragmentShader: `uniform float uTime, uHot, uShift, uCore; varying vec3 vV, vN, vP; varying float vH;
       vec3 ramp(float h){ vec3 c = mix(vec3(.64, .65, .80), vec3(.95, .52, .78), smoothstep(.02, .2, h)); c = mix(c, vec3(.96, .22, .14), smoothstep(.16, .34, h)); c = mix(c, vec3(1., .80, .10), smoothstep(.32, .48, h)); c = mix(c, vec3(.16, .72, .30), smoothstep(.48, .64, h)); c = mix(c, vec3(.10, .62, .90), smoothstep(.64, .8, h)); return mix(c, vec3(.10, .14, .62), smoothstep(.8, 1., h)); }
-      void main(){ vec3 n = normalize(vN), v = normalize(-vV); float f = 1. - abs(dot(n, v));
+      void main(){ vec3 n = normalize(vN), v = normalize(-vV);
+        #ifdef FLAT
+        n = normalize(cross(dFdx(vV), dFdy(vV)));
+        #endif
+        float f = 1. - abs(dot(n, v));
         float band = sin(vP.y * 9. + vP.x * 5. - uTime * .8) * .05 + sin(vP.x * 13. + vP.z * 7. + uTime * .5) * .03;
         vec3 rain = .5 + .5 * cos(6.283 * (f * 1.6 + band * 2. + vP.y * .35 + uShift + vec3(0., .33, .67)));
         vec3 c = mix(rain, ramp(clamp(vH + band * smoothstep(.0, .3, vH) + smoothstep(.62, 1., f) * .2, 0., 1.)), uCore);
@@ -64,25 +68,25 @@ export function softArm(points, side, elbow = 0.5) {
 export function makeSaint() {
   const uTime = { value: 0 }, uHot = { value: 0 }, skin = thermalMaterial(uTime, uHot), arm = new THREE.Group(), body = new THREE.Group(), add = (to, geo, mat = skin) => { const m = new THREE.Mesh(geo, mat); to.add(m); return m; };
   arm.add(body); body.position.y = 0.12; body.scale.setScalar(0.88);      // höher, damit der Körper über dem Altartisch steht
-  // Körper in einem Stück: breite Hüfte, schmale Taille, Brustkorb, runde Schultern, kurzer Hals bis in den Kranz
-  const RINGS = [[-1.02, 0.2, 0.15], [-0.88, 0.205, 0.155], [-0.72, 0.172, 0.13], [-0.56, 0.118, 0.094, 0.004], [-0.43, 0.128, 0.098, 0.01], [-0.29, 0.168, 0.118, 0.012], [-0.15, 0.196, 0.122, 0.008], [-0.05, 0.194, 0.104], [0.03, 0.13, 0.084], [0.09, 0.07, 0.064], [0.17, 0.062, 0.058], [0.24, 0.06, 0.056]];
-  const bump = (x, y) => 0.05 * Math.exp(-(((Math.abs(x) - 0.088) / 0.06) ** 2) - ((y + 0.17) / 0.062) ** 2) - 0.012 * Math.exp(-((x / 0.02) ** 2) - ((y + 0.2) / 0.12) ** 2) - 0.012 * Math.exp(-((x / 0.016) ** 2) - ((y + 0.62) / 0.02) ** 2);
+  // Körper in einem Stück: dicker, runder Oberkörper mit großem Bauch und breiter Brust, schwere Schultern, kurzer Hals bis in den Kranz
+  const RINGS = [[-1.02, 0.2, 0.15], [-0.88, 0.22, 0.17], [-0.74, 0.25, 0.2], [-0.6, 0.29, 0.25, 0.006], [-0.46, 0.32, 0.29, 0.012], [-0.32, 0.33, 0.29, 0.012], [-0.18, 0.32, 0.26, 0.008], [-0.07, 0.29, 0.21], [0.02, 0.21, 0.15], [0.09, 0.11, 0.095], [0.17, 0.075, 0.07], [0.24, 0.065, 0.06]];
+  const bump = (x, y) => 0.06 * Math.exp(-(((Math.abs(x) - 0.13) / 0.08) ** 2) - ((y + 0.17) / 0.07) ** 2) + 0.05 * Math.exp(-((x / 0.2) ** 2) - ((y + 0.45) / 0.14) ** 2) - 0.012 * Math.exp(-((x / 0.02) ** 2) - ((y + 0.2) / 0.12) ** 2) - 0.012 * Math.exp(-((x / 0.016) ** 2) - ((y + 0.62) / 0.02) ** 2);
   add(body, warm(loft(RINGS, 60, 40, bump), (x, y, z) => { if (z < -0.02) return Math.max(0, 0.55 - Math.abs(x) * 5) * smooth(y, -0.7, -0.2); const chest = Math.max(spot(x, y, 0, -0.08, -0.09, 0, 0.13), spot(x, y, 0, 0.08, -0.09, 0, 0.13), spot(x, y, 0, 0, -0.02, 0, 0.15)), belly = spot(x, y * 0.7, 0, 0, -0.44, 0, 0.11) * 0.8, hip = spot(Math.abs(x), y, 0, 0.17, -0.82, 0, 0.17) * 0.62; return Math.max(chest * 1.15, belly, hip); }));
   // vier Arme: Oberarm nach außen unten, Ellbogen, Unterarm wieder hinauf, die Hände offen auf beiden Seiten
-  const UP = [[0.16, -0.05, 0, 0.088], [0.28, -0.14, 0.02, 0.084], [0.4, -0.34, 0.06, 0.066], [0.5, -0.16, 0.1, 0.06], [0.545, 0.08, 0.08, 0.038]], DOWN = [[0.1, -0.33, 0, 0.07], [0.27, -0.52, 0.04, 0.07], [0.45, -0.74, 0.1, 0.058], [0.6, -0.54, 0.14, 0.053], [0.655, -0.3, 0.12, 0.034]];
+  const UP = [[0.25, -0.07, 0, 0.11], [0.38, -0.16, 0.02, 0.105], [0.5, -0.36, 0.06, 0.082], [0.6, -0.17, 0.1, 0.072], [0.645, 0.08, 0.08, 0.044]], DOWN = [[0.26, -0.36, 0, 0.095], [0.42, -0.56, 0.05, 0.088], [0.58, -0.78, 0.11, 0.07], [0.72, -0.57, 0.15, 0.062], [0.775, -0.32, 0.13, 0.04]];
   const limbs = [[1, UP, 0.15], [1, DOWN, 0.135], [-1, UP, 0.15], [-1, DOWN, 0.135]].map(([s, pts, size], n) => {
     const g = new THREE.Group(), [bx, by, bz] = pts[0]; g.position.set(s * bx, by, bz); body.add(g); const local = pts.map(([x, y, z, r]) => [x - bx, y - by, z - bz, r]); add(g, softArm(local, s)); add(g, warm(new THREE.SphereGeometry(pts[0][3] * 1.02, 18, 12), () => 0));
     const [tx, ty, tz] = local.at(-1), hand = softHand(skin, -s); hand.g.position.set(s * (tx + 0.008), ty + size * 0.5, tz); hand.g.scale.setScalar(size); g.add(hand.g); return { g, hand, s, low: n % 2, tilt: -s * 0.22 };
   });
   // Kranz aus Gesichtern statt eines Kopfes
-  const crown = new THREE.Group(); crown.position.y = 0.2; body.add(crown); const faces = [], faceSkin = thermalMaterial(uTime, uHot, 0.62, 0), white = new THREE.MeshBasicMaterial({ color: '#ffffff' }), ink = new THREE.MeshBasicMaterial({ color: '#0a0a12' });
+  const crown = new THREE.Group(); crown.position.y = 0.2; body.add(crown); const faces = [], faceSkin = thermalMaterial(uTime, uHot, 0.62, 0, true), white = new THREE.MeshBasicMaterial({ color: '#ffffff' }), ink = new THREE.MeshBasicMaterial({ color: '#0a0a12' });
   for (let i = 0; i < SAINT.faces; i++) { const a = (i / SAINT.faces) * Math.PI * 2, pod = new THREE.Group(); pod.position.set(Math.sin(a) * SAINT.crown, 0, Math.cos(a) * SAINT.crown); pod.rotation.y = a; crown.add(pod);
-    add(pod, new THREE.SphereGeometry(0.095, 16, 12).scale(0.95, 1.2, 0.8)); add(pod, new THREE.ConeGeometry(0.035, 0.11, 8).translate(0, 0.14, -0.01));
-    const k = i % 6, f = new THREE.Group(); f.position.set(0, 0, 0.05); pod.add(f); add(f, new THREE.SphereGeometry(0.072, 18, 14).scale(0.92, 1, 0.55), faceSkin);
-    add(f, new THREE.SphereGeometry(0.012, 8, 6).scale(1, 1.3, 1).translate(0, -0.006, 0.04), faceSkin);                     // Nase
-    const eyes = [-1, 1].map((q) => { const e = new THREE.Group(); e.position.set(q * 0.027, 0.016, 0.033); f.add(e); add(e, new THREE.SphereGeometry(0.017, 12, 10), white); const p = add(e, new THREE.SphereGeometry(0.0085, 10, 8), ink); p.position.set([0, 0.005, -0.005, 0.003][k % 4], 0.002, 0.012); return e; });
-    [-1, 1].forEach((q) => { const tilt = [0.5, -0.4, 0.8, 0.1, -0.7, 0.3][k] * q, b = add(f, new THREE.CapsuleGeometry(0.004, 0.026, 3, 6).rotateZ(Math.PI / 2 + tilt), ink); b.position.set(q * 0.028, 0.043, 0.036); });
-    add(f, k % 3 === 2 ? new THREE.TorusGeometry(0.01, 0.0038, 6, 16).translate(0, -0.03, 0.036) : new THREE.TorusGeometry(0.02, 0.0038, 6, 18, Math.PI * 0.8).rotateZ(Math.PI * 1.1).translate(0, -0.018, 0.036), ink);      // Mund
+    add(pod, new THREE.SphereGeometry(0.095, 7, 5).scale(0.95, 1.2, 0.8)); add(pod, new THREE.ConeGeometry(0.035, 0.11, 4).translate(0, 0.14, -0.01));
+    const k = i % 6, f = new THREE.Group(); f.position.set(0, 0, 0.05); pod.add(f); add(f, new THREE.SphereGeometry(0.072, 8, 6).scale(0.92, 1, 0.55), faceSkin);
+    add(f, new THREE.TetrahedronGeometry(0.014).scale(1, 1.3, 1).translate(0, -0.006, 0.04), faceSkin);                     // Nase
+    const eyes = [-1, 1].map((q) => { const e = new THREE.Group(); e.position.set(q * 0.027, 0.016, 0.033); f.add(e); add(e, new THREE.SphereGeometry(0.017, 6, 4), white); const p = add(e, new THREE.OctahedronGeometry(0.009), ink); p.position.set([0, 0.005, -0.005, 0.003][k % 4], 0.002, 0.012); return e; });
+    [-1, 1].forEach((q) => { const tilt = [0.5, -0.4, 0.8, 0.1, -0.7, 0.3][k] * q, b = add(f, new THREE.BoxGeometry(0.03, 0.007, 0.005).rotateZ(tilt), ink); b.position.set(q * 0.028, 0.043, 0.036); });
+    add(f, k % 3 === 2 ? new THREE.TorusGeometry(0.01, 0.004, 3, 5).translate(0, -0.03, 0.036) : new THREE.TorusGeometry(0.02, 0.004, 3, 5, Math.PI * 0.8).rotateZ(Math.PI * 1.1).translate(0, -0.018, 0.036), ink);      // Mund
     faces.push({ eyes, k }); }
   add(crown, new THREE.TorusGeometry(SAINT.crown, 0.05, 10, 40).rotateX(Math.PI / 2).translate(0, -0.06, 0));
   const red = add(crown, new THREE.TorusGeometry(SAINT.crown * 0.8, 0.012, 6, 40).rotateX(Math.PI / 2).translate(0, 0.02, 0), new THREE.MeshBasicMaterial({ color: '#e0202c' }));
