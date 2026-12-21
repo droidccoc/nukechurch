@@ -249,11 +249,11 @@ const altar = buildAltar(church.scene);     // Hand mit Auge ganz hinten
 let nave = 0, naveTo = 0;                   // Station im Gang der Kirche: 0 = Päckchen, umgedreht das große Tor, dann die Türpaare, zuletzt Baba
 /* Gehen und Umdrehen nur mit Wischen, in der Kirche und in der Krypta gleich: nach unten ziehen geht in Blickrichtung, nach oben rückwärts,
    Umdrehen kann man sich nur beim Päckchen, dort steht hinter einem das große Tor. yaw = Blickwinkel, 0 = nach vorn, PI = umgedreht */
-const WALK = { px: 0.008, flick: 22, turn: 0.2 };              // Stationen je Bildpunkt, kürzester Wisch für eine Station, Anteil der Drehung, ab dem sie zu Ende läuft
+const WALK = { px: 0.008, flick: 22, turn: 0.2, touch: 0.016, fling: 1.8, far: 5 };              // Stationen je Bildpunkt, kürzester Wisch für eine Station, Anteil der Drehung, ab dem sie zu Ende läuft. In der Krypta mit dem Finger: Stationen je Bildpunkt, Schwung beim Loslassen (Stationen je Bildpunkt und Millisekunde), höchstens so viele
 let yaw = 0, yawTo = 0, settle = null, reading = false, lastWalk = -99;      // settle = weicher Übergang nach der Treppe, reading = über das Buch gebeugt
 const facing = () => (Math.abs(Math.round(yawTo / Math.PI)) % 2 ? -1 : 1), turned = () => (1 - Math.cos(yaw)) / 2;
 const faceFront = () => { yawTo = Math.round(yawTo / (2 * Math.PI)) * 2 * Math.PI; }, canTurn = () => mode === 'idle' && Math.round(naveTo) <= 0, turnRound = (d = 1) => { if (!canTurn()) return; yawTo = (Math.round(yawTo / Math.PI) + d) * Math.PI; lastWalk = clock.elapsedTime; };
-const span = () => (mode === 'crypt' ? [-crypt.STAIRS, DESK] : [0, doors.LAST]);
+const span = () => (mode === 'crypt' ? [-crypt.STAIRS, LAST] : [0, doors.LAST]);
 /** Geht um d Stationen weiter, gemessen in Gangrichtung. raw = frei, sonst auf die nächste Station. Auf der Treppe bleibt man stehen, wo man ist */
 function walk(d, raw = false) {
   if (facing() < 0) return;                   // vor dem Tor geht es nicht weiter, erst wieder umdrehen
@@ -741,10 +741,12 @@ $('collBtn').addEventListener('click', goCrypt);
 // Play geht nur vor die Tür des zuletzt besuchten Raums, hinein geht man selbst
 $('playBtn').addEventListener('click', () => { if (mode !== 'idle' || moving) return; faceFront(); naveTo = doors.pairOf(THREE.MathUtils.clamp(store.get('lastRoom', 2) | 0, 2, G.S.rooms - 1)) + 1; });
 $('relicBtn').addEventListener('click', () => game.openMenu('relics')); $('objBtn').addEventListener('click', openBook);
+// Beim letzten Objektpaar führt der nächste Wisch nach vorn direkt ins Buch, das Pult ist keine eigene Station
+const atLast = (from) => mode === 'crypt' && !reading && facing() > 0 && Math.round(from) >= LAST;
 // Das Buch: Die Seiten liegen schon beim Hingehen auf dem Buch auf dem Pult (placeBook). Zum Lesen beugt sich die Kamera darüber und behält es dabei im Blick, leanU = 0 am Pult, 1 über den Seiten
 let leanU = 0;
-function openBook() { if (mode !== 'crypt' || reading) return; reading = true; aisleTo = DESK; faceFront(); document.body.classList.add('reading'); }
-function closeBook() { if (!reading) return; reading = false; document.body.classList.remove('reading'); game.book.close(); }
+function openBook() { if (mode !== 'crypt' || reading) return; reading = true; drag = null; aisleTo = DESK; faceFront(); document.body.classList.add('reading'); }
+function closeBook() { if (!reading) return; reading = false; aisleTo = LAST; document.body.classList.remove('reading'); game.book.close(); }
 const bookSpread = () => innerWidth > 720, bookFill = () => (innerHeight < 560 ? 0.76 : 1 - 150 / innerHeight), bookZoom = () => (innerHeight < 560 ? 1.5 : 1);      // Handy quer: Seiten größer gesetzt und verkleinert gezeigt, sonst passt keine Karte darauf
 function placeBook() {
   if (mode !== 'crypt' || aisle < DESK - 3 || turned() > 0.4) { game.book.hide(); return; }
@@ -757,29 +759,33 @@ $('resetTimer').addEventListener('click', () => {
 });
 addEventListener('keydown', (ev) => {
   if (((mode === 'idle' && !moving) || (mode === 'crypt' && !reading)) && !game.modalOpen() && !/TEXTAREA/.test(ev.target.tagName)) {
-    if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { ev.preventDefault(); walk((ev.key === 'ArrowUp' ? 1 : -1) * facing()); } else if (ev.key === 'ArrowLeft') turnRound(1); else if (ev.key === 'ArrowRight') turnRound(-1);
+    if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { ev.preventDefault(); if (ev.key === 'ArrowUp' && atLast(aisleTo)) openBook(); else walk((ev.key === 'ArrowUp' ? 1 : -1) * facing()); } else if (ev.key === 'ArrowLeft') turnRound(1); else if (ev.key === 'ArrowRight') turnRound(-1);
     else if (ev.key === 'Escape' && mode === 'crypt') leaveCrypt();
   } else if (mode === 'closeup' && ev.key === 'Escape') leaveCloseup(true);
 });
 
 // Wischen und Scrollen bewegen durch den Gang, in der Nahaufnahme dreht Ziehen das Objekt
-let drag = null, wheelTimer = null, wheelTurn = -9;
+let drag = null, wheelTimer = null, wheelTurn = -9, wheelAt = -999, wheelFrom = 0, wheelSum = 0;
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 function aimAt(ev) { mouse.set((ev.clientX / innerWidth) * 2 - 1, 1 - (ev.clientY / innerHeight) * 2); ray.setFromCamera(mouse, camera); return ray; }
 canvas.addEventListener('pointerdown', (ev) => {
   if ((mode !== 'crypt' && mode !== 'closeup' && mode !== 'idle') || moving || reading || drag) return;
-  drag = { x: ev.clientX, y: ev.clientY, moved: 0, x0: ev.clientX, y0: ev.clientY, axis: '', from: mode === 'crypt' ? aisleTo : naveTo, yaw: yawTo };
+  drag = { x: ev.clientX, y: ev.clientY, moved: 0, x0: ev.clientX, y0: ev.clientY, axis: '', from: mode === 'crypt' ? aisleTo : naveTo, yaw: yawTo, t: ev.timeStamp, v: 0 };
   canvas.setPointerCapture(ev.pointerId);
 });
 // Berührung irgendwo im Bild klingt, außer beim Wischen und beim Öffnen des Päckchens, die haben eigene Klänge
 canvas.addEventListener('pointerup', (ev) => { if (!moving && ['idle', 'crypt', 'closeup', 'reveal'].includes(mode) && !(drag?.moved > 12)) snd('touch', 0, { high: 1 - ev.clientY / innerHeight, side: (ev.clientX / innerWidth) * 2 - 1 }); });
+/** Ein schneller Wisch zurück endet beim ersten Objektpaar. Die Treppe hinauf geht es erst mit dem nächsten */
+const stayDown = (from) => { if (Math.round(from) >= 1) aisleTo = Math.max(0, aisleTo); };
 canvas.addEventListener('pointermove', (ev) => {
   if (!drag) return;
   const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+  const ms = Math.max(1, ev.timeStamp - drag.t); drag.v += (dy / ms - drag.v) * Math.min(1, ms / 60); drag.t = ev.timeStamp;      // Tempo des Fingers, geglättet
   drag.x = ev.clientX; drag.y = ev.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
   if (mode === 'crypt' || mode === 'idle') {
     if (moving) return; const ax = ev.clientX - drag.x0, ay = ev.clientY - drag.y0; if (!drag.axis && Math.hypot(ax, ay) > 9) drag.axis = Math.abs(ax) > Math.abs(ay) * 1.15 ? 'turn' : 'walk';
-    if (drag.axis === 'walk') walk(dy * WALK.px * facing(), true); else if (drag.axis === 'turn' && canTurn()) { yawTo = drag.yaw + THREE.MathUtils.clamp(ax / Math.min(innerWidth * 0.75, 620), -1, 1) * Math.PI; lastWalk = clock.elapsedTime; }
+    if (drag.axis === 'walk' && ay > WALK.flick * 1.5 && atLast(drag.from)) { openBook(); return; }
+    if (drag.axis === 'walk') walk(dy * (mode === 'crypt' && ev.pointerType === 'touch' ? WALK.touch : WALK.px) * facing(), true); if (mode === 'crypt' && ev.pointerType === 'touch') stayDown(drag.from); else if (drag.axis === 'turn' && canTurn()) { yawTo = drag.yaw + THREE.MathUtils.clamp(ax / Math.min(innerWidth * 0.75, 620), -1, 1) * Math.PI; lastWalk = clock.elapsedTime; }
   }
   else if (closeup) {
     closeup.pivot.rotation.y += dx * 0.011;
@@ -793,7 +799,7 @@ const endDrag = (ev) => {
   if (mode === 'idle' || mode === 'crypt') {
     // Loslassen: Drehung zu Ende führen oder zurück, beim Gehen zur nächsten Station. Ein kurzer Wisch reicht für eine
     if (was.axis === 'turn') { const k = (yawTo - was.yaw) / Math.PI; yawTo = was.yaw; if (Math.abs(k) > WALK.turn) turnRound(Math.sign(k)); }
-    else if (was.axis === 'walk' && !moving) { const far = (ev.clientY - was.y0) * facing(), now = mode === 'crypt' ? aisleTo : naveTo; if (Math.abs(far) > WALK.flick && Math.round(now) === Math.round(was.from) && !(mode === 'crypt' && now < -0.3)) { if (mode === 'crypt') aisleTo = Math.round(was.from); else naveTo = Math.round(was.from); walk(Math.sign(far)); } else walk(0); }
+    else if (was.axis === 'walk' && !moving) { if (mode === 'crypt' && ev.pointerType === 'touch' && ev.type === 'pointerup' && ev.timeStamp - was.t < 80 && aisleTo > -0.3) walk(THREE.MathUtils.clamp(was.v * WALK.fling, -WALK.far, WALK.far), true); if (mode === 'crypt' && ev.pointerType === 'touch') stayDown(was.from); const far = (ev.clientY - was.y0) * facing(), now = mode === 'crypt' ? aisleTo : naveTo; if (Math.abs(far) > WALK.flick && Math.round(now) === Math.round(was.from) && !(mode === 'crypt' && now < -0.3)) { if (mode === 'crypt') aisleTo = Math.round(was.from); else naveTo = Math.round(was.from); walk(Math.sign(far)); } else walk(0); }
   }
   if (mode === 'idle') {
     if (!tap || moving) return;
@@ -817,6 +823,9 @@ canvas.addEventListener('wheel', (ev) => {
   if ((mode !== 'idle' && mode !== 'crypt') || moving || reading) return;
   ev.preventDefault();
   if (Math.abs(ev.deltaX) > Math.abs(ev.deltaY) * 1.5) { if (canTurn() && Math.abs(ev.deltaX) > 14 && clock.elapsedTime - wheelTurn > 1) { wheelTurn = clock.elapsedTime; turnRound(ev.deltaX > 0 ? -1 : 1); } return; }
+  // Beim letzten Paar öffnet erst eine neue Scrollbewegung das Buch, nicht der Schwung, mit dem man dort angekommen ist
+  if (ev.timeStamp - wheelAt > 160) { wheelFrom = mode === 'crypt' ? aisleTo : naveTo; wheelSum = 0; } wheelAt = ev.timeStamp; wheelSum -= ev.deltaY;
+  if (wheelSum > 40 && atLast(wheelFrom)) { clearTimeout(wheelTimer); openBook(); return; }
   walk(-ev.deltaY * 0.0046 * facing(), true);                                                              // nach oben scrollen geht in Blickrichtung
   clearTimeout(wheelTimer); wheelTimer = setTimeout(() => walk(0), 160);
 }, { passive: false });
@@ -936,8 +945,8 @@ let hinted = '';
 function walkHint(t) {
   const place = mode === 'crypt' ? 'crypt-' + document.body.dataset.crypt : mode === 'idle' ? document.body.dataset.place : '', free = place && !moving && !reading && !drag && !game.modalOpen() && !document.body.classList.contains('drawer') && !$('coach').classList.contains('on');
   const walkIt = TOUCH ? 'Swipe down to walk' : 'Scroll up to walk', back = TOUCH ? 'Swipe up to go back' : 'Scroll down to go back', turn = TOUCH ? 'Swipe sideways to turn around' : 'Drag sideways to turn around';
-  const text = { package: walkIt, doors: walkIt, baba: back, gate: turn, 'crypt-entry': walkIt + ' · ' + back, 'crypt-aisle': walkIt, 'crypt-stairs': back, 'crypt-desk': back }[place] || '';
-  const on = !!(free && text && t - lastWalk > (place === 'crypt-entry' || place === 'gate' ? 1.6 : 5)), key = on ? text : ''; if (key === hinted) return; hinted = key; if (on) $('walkHint').textContent = text; $('walkHint').classList.toggle('on', on);
+  const text = { package: walkIt, doors: walkIt, baba: back, gate: turn, 'crypt-entry': walkIt + ' · ' + back, 'crypt-aisle': walkIt, 'crypt-stairs': back, 'crypt-desk': (TOUCH ? 'Swipe down to open the book' : 'Scroll up to open the book') + ' · ' + back }[place] || '';
+  const on = !!(free && text && t - lastWalk > (['crypt-entry', 'crypt-desk', 'gate'].includes(place) ? 1.6 : 5)), key = on ? text : ''; if (key === hinted) return; hinted = key; if (on) $('walkHint').textContent = text; $('walkHint').classList.toggle('on', on);
 }
 let topY = 0, topFor = '';
 const naveTop = () => { const key = innerWidth + 'x' + innerHeight + document.body.dataset.nave; if (topFor !== key) { topFor = key; topY = innerHeight - (innerHeight > 560 ? 118 : 34); } return topY; };
@@ -1052,9 +1061,9 @@ renderer.setAnimationLoop((now) => {
   }
   if (mode === 'crypt' || mode === 'closeup') {
     const f = calm.matches ? 1 : 1 - Math.exp(-dt * 4.2);
-    aisle += (aisleTo - aisle) * f;
+    aisle += (aisleTo - aisle) * (calm.matches ? 1 : 1 - Math.exp(-dt * (TOUCH ? 7 : 4.2)));
     if (Math.round(aisleTo) !== nearPair) { nearPair = Math.round(aisleTo); loadNear(); }
-    if (closeup) leanU = 0; else if (reading ? aisle > DESK - 0.3 : leanU > 0) leanU = calm.matches ? +reading : THREE.MathUtils.clamp(leanU + (reading ? dt : -dt) / 1.1, 0, 1);
+    if (closeup) leanU = 0; else if (reading ? aisle > DESK - 0.6 : leanU > 0) leanU = calm.matches ? +reading : THREE.MathUtils.clamp(leanU + (reading ? dt : -dt) / 1.1, 0, 1);
     const walkPose = closeup ? null : crypt.walk(aisle, camera.aspect, turned(), yaw, t), goal = closeup ? crypt.closeup(closeup, camera.aspect) : leanU ? crypt.lean(leanU, walkPose, camera.aspect, bookSpread(), bookFill()) : walkPose, near = !closeup && camera.position.distanceTo(goal.pos) < 0.9;
     if (leanU) { camera.position.copy(goal.pos); camera.quaternion.copy(goal.quat); setFov(goal.fov); }
     else { camera.position.lerp(goal.pos, near ? Math.min(1, f * 4) : f); camera.quaternion.slerp(goal.quat, near ? Math.min(1, f * 6) : f); }
@@ -1064,7 +1073,7 @@ renderer.setAnimationLoop((now) => {
     if (mode === 'crypt') {
       camera.updateMatrixWorld();
       placeTags();
-      hatchTo = 1; const last = Math.round(aisleTo) >= DESK && facing() > 0; if (document.body.classList.contains('atDesk') !== last) document.body.classList.toggle('atDesk', last);
+      hatchTo = 1; const last = Math.round(aisleTo) >= LAST && facing() > 0; if (document.body.classList.contains('atDesk') !== last) document.body.classList.toggle('atDesk', last);
       { const at = last ? 'desk' : aisleTo < -0.3 ? 'stairs' : Math.round(aisleTo) <= 0 ? 'entry' : 'aisle'; if (document.body.dataset.crypt !== at) document.body.dataset.crypt = at; }
       if (aisle < -crypt.STAIRS + 0.12 && !drag) climbedOut();
     }

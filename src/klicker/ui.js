@@ -266,7 +266,7 @@ export function startGame(H) {
     document.body.classList.toggle('drawer', !!tab); show('tabbody', !!tab);
     if (!tab) { drawn.delete($('tabbody')); return; }
     const body = $('tabbody'), y = body.scrollTop; body.dataset.t = tab; if (!setHtml(body, menuHtml())) return;
-    body.querySelectorAll('h4').forEach((h, i) => setLetters(h, h.textContent, 'menu' + ROOMS[G.room].look, { max: 290, maxH: i ? 32 : 42, tall: 0.2, margin: 90 }));
+    body.querySelectorAll('h4').forEach((h, i) => setLetters(h, h.textContent, 'head', { max: 290, maxH: i ? 32 : 42, tall: 0.2, margin: 90 }));
     body.scrollTop = y;                          // erst jetzt, die Überschriften sind als Bild höher als als Text. Sonst springt die Liste nach oben
     bind('toHandBtn', () => { setTab(null); askHand(); }); bind('tabClose', () => setTab(null));
     bind('oPilot', () => { api.pilot.set(!api.pilot.on); if (api.pilot.on) setTab(null); else renderTab(); });

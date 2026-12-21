@@ -670,4 +670,6 @@ Hit 60 big points in another room|Triff 60 große Punkte in einem anderen Raum|T
 Signals, keeper level, machines, upgrades and rooms start again. Objects and artifacts stay. Every door you open makes everything 10 % stronger forever, even if you opened it before.|Signale, Wächterstufe, Maschinen, Upgrades und Räume beginnen von vorn. Objekte und Artefakte bleiben. Jede Tür, die du öffnest, macht für immer alles 10 % stärker, auch wenn du sie schon einmal geöffnet hast.|Signaux, niveau du gardien, machines, améliorations et salles recommencent. Les objets et artefacts restent. Chaque porte ouverte rend tout 10 % plus fort pour toujours, même si tu l’avais déjà ouverte.
 Signals, keeper level, machines, upgrades, rooms|Signale, Wächterstufe, Maschinen, Upgrades, Räume|Signaux, niveau du gardien, machines, améliorations, salles
 Objects, artifacts, door bonus|Objekte, Artefakte, Türbonus|Objets, artefacts, bonus des portes
+Swipe down to open the book|Nach unten wischen, um das Buch zu öffnen|Glisse vers le bas pour ouvrir le livre
+Scroll up to open the book|Nach oben scrollen, um das Buch zu öffnen|Défile vers le haut pour ouvrir le livre
 `;

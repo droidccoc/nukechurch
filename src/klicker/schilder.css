@@ -1,0 +1,37 @@
+/* Fenster und Schilder aus demselben Material wie die Knöpfe: Knochenrahmen und violette Anzeige. Bilder aus knochen.js, Farben und Knöpfe in knoepfe.css */
+/* ---- Große Fenster: echter Rahmen, dahinter die Anzeige. --s = Größe eines gemalten Pixels ---- */
+#tabbody,#modal .box,#modal .box:is(.handbox,.gatebox,.bossbox){--s:1px;--t:#b590ac;--l:#b590ac;border:solid transparent!important;border-width:calc(11*var(--s)) calc(18*var(--s))!important;border-image:var(--rahmen) 44 80/calc(11*var(--s)) calc(20*var(--s)) round stretch!important;border-radius:0!important;-webkit-mask:none!important;mask:none!important;box-shadow:none!important;image-rendering:pixelated;
+  background:repeating-linear-gradient(0deg,rgba(255,220,250,.03) 0 1px,transparent 1px 3px) padding-box,radial-gradient(60% 45% at 50% 12%,rgba(150,80,170,.3),transparent) padding-box,linear-gradient(#1c0d38,#1c0d38) padding-box!important;scrollbar-color:#80607a #1a0b36}
+#tabbody{padding:10px 8px}#modal .box{padding:14px 14px}
+@media (min-width:901px){#tabbody,#modal .box,#modal .box:is(.handbox,.gatebox,.bossbox){--s:1.6px}#tabbody{padding:12px 14px}}
+/* ---- Felder in Fenstern: Trophäen, Artefakte, Quests, Wiederbeleben, Bosse ---- */
+:is(#tabbody div.card,.vow,.reboot,.boss){--s:.9px;border:1px solid transparent!important;border-image:var(--platte) 44 80 fill/calc(11*var(--s)) calc(20*var(--s)) round stretch!important;border-radius:0!important;background:none!important;-webkit-mask:none!important;mask:none!important;box-shadow:none!important;image-rendering:pixelated;color:#d8c4d0;text-shadow:0 1px 0 #12061f}
+#tabbody div.card{padding:14px 20px 13px}#tabbody div.card b{color:var(--hell);font:700 1.05rem/1.15 Cinzel,serif;text-shadow:0 1px 0 #12061f}#tabbody div.card em{color:#b79ab8}
+#tabbody .card.cup{padding-left:46px}#tabbody .card.cup i{left:20px;top:14px}
+#tabbody div.card:is(.none,.locked){opacity:1;filter:saturate(.45) brightness(.6)}
+.vow{padding:15px 20px;gap:7px 12px}.vow b{color:var(--hell)}.vow.done{--bild:var(--platteAn);opacity:1;border-image-source:var(--platteAn)!important}
+.reboot{padding:17px 22px}.reboot b{color:var(--an)}
+.boss{--s:.65px;padding:10px 12px 9px}.boss i{border-radius:0;box-shadow:0 0 0 1px #0d0616}.boss small{color:#b79ab8}.boss:not(.won):not(.next){filter:saturate(.5) brightness(.7)}
+.boss:is(.next,.on){border-image-source:var(--platteAn)!important}.boss.on{filter:brightness(1.12)}.bosses h5{color:var(--hell)}
+/* Balken in der Anzeige */
+:is(.vow i,.mile i,#meter i){border:1px solid #80607a!important;background:linear-gradient(#fff6ee,#f0a0dc 60%,#a04a9c) 0/calc(100%*var(--p)) 100% no-repeat,#0d0616!important}
+/* Bildnisse von Baba, Tor und Bossen: Ring aus Rippenschlauch */
+.frame3d{padding:10px;background:repeating-conic-gradient(#fff4ec 0 1.4deg,#c6a8a8 1.4deg 2.6deg,#5d4068 2.6deg 4deg);box-shadow:0 0 0 2px #0d0616,0 0 0 4px #80607a,0 0 0 5px #0d0616,0 0 20px rgba(200,120,210,.35)}.frame3d::after{inset:10px;box-shadow:0 0 0 2px #0d0616}
+#modal .speech{color:#ffd9ee}
+
+/* ---- Kleine Schilder ---- */
+:is(.sub,#gateState,#handState,.door>span,#walkHint,.tag,.buff,#meter,#toast){--s:.8px;border:1px solid transparent!important;border-image:var(--platte) 44 80 fill/calc(11*var(--s)) calc(20*var(--s)) round stretch!important;border-radius:0!important;background:none!important;box-shadow:none!important;clip-path:none;-webkit-mask:none!important;mask:none!important;image-rendering:pixelated;color:var(--hell)!important;text-shadow:0 1px 0 #12061f,0 0 4px #12061f}
+:is(.sub,#walkHint,#toast){padding:11px 21px 12px!important;font-size:.95rem;line-height:1.3}
+:is(#gateState,#handState,.door>span){padding:9px 18px 10px!important}.door>span{--s:.7px;font-size:.88rem}.door.ready>span,#gateSign.ready #gateState{border-image-source:var(--platteAn)!important;color:var(--an)!important}
+.door.unknown>span{color:#b79ab8!important}
+.tag{padding:12px 20px 12px}.tag b{color:var(--hell)}.tag i{filter:brightness(1.15)}.tag.locked b{color:var(--matt)}
+.buff{border-image-source:var(--platteAn)!important;color:var(--an)!important;padding:9px 18px}
+#meter{padding:11px 20px 13px!important}body[data-mode=room] #meter{height:auto!important}
+/* Kombo: Die Anzeige füllt sich von links */
+#combo{clip-path:none!important;border:solid transparent!important;border-width:8px 14px!important;border-image:var(--platte) 44 80/9px 16px round!important;image-rendering:pixelated;color:var(--an)!important;text-shadow:0 1px 0 #2a0c3c,0 0 5px #2a0c3c;padding:4px 10px 5px!important;background:linear-gradient(90deg,#c860b8,#ff9ae0) 0/calc(100%*var(--p)) 100% no-repeat padding-box,linear-gradient(#3d2566,#210f42) padding-box!important}
+#combo.full{background:linear-gradient(90deg,#ff9ae0,#fff0fa,#ff9ae0) padding-box!important;color:#3a0c40!important;text-shadow:none}
+@media (max-width:900px){:is(.sub,#walkHint,#toast){font-size:.92rem}}
+#modal .box{max-height:88vh}.bosses{max-height:min(34vh,calc(88vh - 400px))}
+@media (max-width:560px){#tabbody div.card{--s:.7px;padding:11px 15px}#tabbody .card.cup{padding-left:39px}#tabbody .card.cup i{left:15px;top:11px}.boss{padding:8px 8px 7px}}
+@media (max-width:900px) and (min-height:561px),(max-width:560px){body[data-mode=room] #meter{--s:.65px;padding:7px 15px 8px!important;line-height:1.1}body[data-mode=room] #combo{left:auto;right:calc(var(--in) + 6px);transform:scale(.8);transform-origin:100% 100%}body[data-mode=room] #combo.on{transform:none}}
+@media (max-width:700px){.vow{--s:.75px;grid-template-columns:1fr auto;padding:13px 17px}.vow b{grid-column:1/-1}.vow .pill{grid-row:3;grid-column:1/-1;justify-self:end}}

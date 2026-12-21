@@ -32,7 +32,7 @@ const STYLES = {
   room10: { art: 'type', font: '900 % Cinzel, serif', texture: 'ember', colors: [[0, '#fff0c8'], [0.45, '#ffb070'], [1, '#c8582a']], line: '#1a0604', lit: '#3a6a7a', base: '#10242e', dark: '#060c12', halo: 0.34 },
   room11: { art: 'type', font: 'italic 400 % "IM Fell DW Pica", serif', texture: 'waves', colors: [[0, '#f0fff8'], [0.5, '#6af0d8'], [1, '#1a8aa0']], line: '#02141a', lit: '#2a3aa0', base: '#0a1040', dark: '#04061a', halo: 0.33, rim: 0.07, wide: 1.1 },
   // Überschriften in Fenstern, am Altar und am Tor. headHot = in Glut
-  head: { art: 'type', font: '800 % Cinzel, serif', texture: 'marble', colors: [[0, '#fffdf2'], [0.5, '#d8c8f4'], [1, '#7a68c8']], line: '#120c26', lit: '#8a2a4a', base: '#2a0c1e', dark: '#0d0810', halo: 0.32 },
+  head: { art: 'type', font: '800 % Cinzel, serif', texture: 'bone', colors: [[0, '#fff8f2'], [0.5, '#e4cdc6'], [1, '#a58490']], line: '#160824', lit: '#80607a', base: '#3b2456', dark: '#0d0616', halo: 0.32 },
   headHot: { art: 'type', font: '900 % Cinzel, serif', texture: 'ember', colors: [[0, '#fff2a8'], [0.45, '#ff9a3a'], [1, '#d8281a']], line: '#160406', lit: '#5a6a80', base: '#1c222e', dark: '#0a0c12', halo: 0.32 },
   sealed: { art: 'type', font: '400 % "IM Fell English SC", serif', texture: 'stone', colors: [[0, '#a8adc0'], [1, '#5a5f74']], line: '#0c0c16', lit: '#3a3f54', base: '#181a28', dark: '#0a0a12', halo: 0.3, rim: 0.05 },
   // Objektnamen je Seltenheit
@@ -47,7 +47,6 @@ const STYLES = {
 // Leiste unten: Knochenschrift auf violetter Anzeige wie die Knöpfe (knoepfe.css), gewählt heller
 STYLES.knochen = { art: 'type', font: '900 % Cinzel, serif', texture: 'bone', colors: [[0, '#fff4ec'], [0.5, '#dcc0bc'], [1, '#a5809a']], line: '#1a0a2a', lit: '#5d4068', base: '#22123a', dark: '#0d0616', halo: 0.16 };
 STYLES.knochenAn = { ...STYLES.knochen, colors: [[0, '#ffffff'], [0.5, '#ffeaf6'], [1, '#ffb8e8']], line: '#3a0c40', lit: '#a05aa0', base: '#4a1f70' };
-for (let r = 0; r < 12; r++) STYLES['menu' + r] = { ...STYLES['room' + r], halo: 0.2 };
 
 /* ---------- Alphabet ----------
    Feld: Höhe 100. [Breite, Mittellinien, Serifen oben/unten: "x:o" / "x:u", Serifen an Armen: "x:von-bis"] */

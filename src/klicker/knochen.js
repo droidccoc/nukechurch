@@ -1,5 +1,5 @@
 // Haut der Knöpfe: Knochen und Metall mit Rippenschläuchen und violetter Anzeige, gemalt in grober Pixelgrafik (Vorbild: ein altes Winamp-Design). Alles wird hier gerechnet, es gibt keine Bilddateien.
-// Das Ergebnis sind Bilder als CSS-Variablen für knoepfe.css: --platte (Rahmen zum Strecken, SLICE), dazu --platteAn (gewählt) und --platteRot, --niete und --nieteAn (Lämpchen links), --wirbel (Verbinder rechts)
+// Das Ergebnis sind Bilder als CSS-Variablen für knoepfe.css: --platte (Rahmen zum Strecken, SLICE), dazu --platteAn (gewählt), --platteRot und --rahmen (für große Fenster), --niete und --nieteAn (Lämpchen links), --wirbel (Verbinder rechts)
 import { clamp01, mix, rgb, smooth } from '../grafik/feld.js';
 
 const ZOOM = 4;                                                  // jedes gemalte Pixel wird so groß gespeichert, damit nichts verschwimmt
@@ -40,4 +40,4 @@ const stud = (on) => paint(14, 18, (x, y) => { const r = Math.hypot(x - 7, y - 9
 const spine = () => paint(12, 24, (x, y) => { const k = (y - 0.5) % 8, w = k < 1 ? 2.5 : k > 6.6 ? 3.2 : 5.4, q = Math.abs(x - 6); if (q > w) return null; const r = Math.hypot(x - 6, k - 4); return r < 1.4 ? 0.9 : r < 2.6 ? 0.05 : 0.4 + 0.5 * Math.cos((q / w) * 1.4) * Math.sin((k / 8) * Math.PI); });
 
 const root = document.documentElement.style;
-for (const [k, v] of Object.entries({ platte: plate(['#3d2566', '#210f42', '#a88cb4']), platteAn: plate(['#8a4a9c', '#4a1f70', '#ffe6f4']), platteRot: plate(['#7a2444', '#3c0c26', '#ffb0b4']), niete: stud(false), nieteAn: stud(true), wirbel: spine() })) root.setProperty('--' + k, v);
+for (const [k, v] of Object.entries({ platte: plate(['#3d2566', '#210f42', '#a88cb4']), platteAn: plate(['#8a4a9c', '#4a1f70', '#ffe6f4']), rahmen: plate(['#1c0d38', '#1c0d38', '#1c0d38']), platteRot: plate(['#7a2444', '#3c0c26', '#ffb0b4']), niete: stud(false), nieteAn: stud(true), wirbel: spine() })) root.setProperty('--' + k, v);

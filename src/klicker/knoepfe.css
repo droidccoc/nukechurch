@@ -3,7 +3,7 @@
 :root{--hell:#ecd6d0;--matt:#9a7f98;--an:#fff6ee}
 /* Rahmen: --s = Größe eines gemalten Pixels */
 :is(.pill,.buyAmt button,#coach button,.fader,.strip,#tabs button,#bookClose,.item,button.card){--s:1px;--bild:var(--platte);
-  border:1px solid transparent!important;border-image:var(--bild) 44 80 fill/calc(11*var(--s)) calc(20*var(--s)) round!important;border-radius:0!important;background:none!important;box-shadow:none!important;clip-path:none!important;-webkit-mask:none!important;mask:none!important;image-rendering:pixelated;transition:filter .15s,translate .1s}
+  border:1px solid transparent!important;border-image:var(--bild) 44 80 fill/calc(11*var(--s)) calc(20*var(--s)) round stretch!important;border-radius:0!important;background:none!important;box-shadow:none!important;clip-path:none!important;-webkit-mask:none!important;mask:none!important;image-rendering:pixelated;transition:filter .15s,translate .1s}
 :is(.pill.gold,.buyAmt button.sel,#coach #coachNext,#tabs button.sel,#playBtn){--bild:var(--platteAn)}.pill.warn{--bild:var(--platteRot)}
 
 /* ---- Kleine Knöpfe ---- */
