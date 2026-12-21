@@ -1,0 +1,67 @@
+/* Alle Knöpfe im Stil des Startmenüs: Chrom-Schrift in Blau und Silber (Vorbild: The Mystic Dragoons), davor ein goldener Pfeil bei der wichtigsten Wahl (Vorbild: Titelbild von Death Brade). Keine Kapseln.
+   Diese Datei liegt über style.css und klicker.css. Zurück zu den alten Knöpfen: den Commit „Alle Knöpfe im Stil des Startmenüs“ mit git revert rückgängig machen */
+:root{
+  --chrom:linear-gradient(180deg,#fff 0%,#d4e2ff 26%,#8aa6f6 47%,#3a4fb0 53%,#6f94f2 70%,#dfeaff 92%,#fff 100%);
+  --chromKlein:linear-gradient(180deg,#fff 12%,#dfe9ff 42%,#8fb0ff 62%,#d3e0ff 88%);      /* kleine Schrift ohne dunkles Band, sonst schlecht lesbar */
+  --goldKlein:linear-gradient(180deg,#fffbe2 12%,#ffe596 42%,#f2ac2e 64%,#ffe9a8 88%);
+  --band:linear-gradient(90deg,rgba(6,8,34,.25),rgba(8,10,44,.9) 14% 86%,rgba(6,8,34,.25));
+  --linie:linear-gradient(90deg,transparent,#8fa9ff 18% 82%,transparent);
+  --pfeil:linear-gradient(#fff2a0,#f6b21e 55%,#c86a0a);--pfeilForm:polygon(0 30%,50% 30%,50% 0,100% 50%,50% 100%,50% 70%,0 70%)}
+@keyframes zeiger{50%{opacity:.3}}
+
+/* ---- Kleine Knöpfe: Zeile mit feiner Stahllinie oben und unten ---- */
+:is(.pill,.buyAmt button,#coach button){font:700 .95rem/1.2 Cinzel,serif!important;letter-spacing:.02em;min-height:38px;padding:7px 16px;color:transparent!important;text-shadow:none!important;border:solid transparent!important;border-width:1.5px 0!important;border-radius:0!important;border-image:var(--linie) 1!important;clip-path:none!important;box-shadow:none!important;background:var(--k,var(--chromKlein)) text,var(--band) border-box!important;-webkit-background-clip:text,border-box!important;background-clip:text,border-box!important;transition:filter .15s,translate .1s}
+:is(.pill.gold,.buyAmt button.sel,#coach #coachNext){--k:var(--goldKlein);--linie:linear-gradient(90deg,transparent,#ffcf5a 18% 82%,transparent)}
+.pill.warn{--k:linear-gradient(180deg,#fff0e8 12%,#ffb8a0 45%,#ff6a4a 66%,#ffd0c0 88%);--linie:linear-gradient(90deg,transparent,#ff7a5a 18% 82%,transparent)}
+:is(.pill.gold,.buyAmt button.sel,#coach #coachNext)::before{content:'';display:inline-block;width:.95em;height:.72em;margin-right:.45em;vertical-align:-.02em;background:var(--pfeil);clip-path:var(--pfeilForm)}
+.pill.gold:not(:disabled)::before{animation:zeiger 1s steps(2,jump-none) infinite}
+:is(.pill,.buyAmt button,#coach button):active:not(:disabled){translate:2px 2px}
+.pill:disabled{opacity:.5;animation:none}
+.buyAmt button{min-width:44px;white-space:nowrap;padding:6px 9px}#modal .pill{min-height:44px;font-size:1rem!important}
+#hud .pill{font-size:.88rem!important}
+
+/* ---- Große Knöpfe: Startmenü, Zurück, Sammlung, Objekte, Artefakte ---- */
+:is(.fader,.strip){position:relative;display:flex;flex-direction:column;align-items:flex-start!important;justify-content:center!important;width:auto!important;min-width:0!important;height:auto!important;min-height:44px;padding:4px 14px 4px 44px!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;text-align:left;transform:none!important}
+.fader .knob{display:none!important}
+:is(.fader .txt,.strip){font:900 1.6rem/1.04 Cinzel,serif!important;letter-spacing:.05em!important;text-transform:uppercase!important;text-align:left!important;white-space:nowrap;color:transparent!important;text-shadow:none!important;background:var(--chrom)!important;-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-stroke:1.3px #090b2c!important;filter:drop-shadow(0 3px 0 #04051a) drop-shadow(0 0 12px rgba(110,150,255,.4))}
+.fader .txt{padding:0!important}#playBtn .txt{font-size:2.15rem!important}
+.fader :is(small,time){display:block;margin:3px 0 0;font:700 .8rem/1.2 ui-monospace,"Courier New",monospace!important;letter-spacing:.12em;-webkit-text-fill-color:#fff3c4;-webkit-text-stroke:0!important;text-shadow:2px 2px 0 #000}
+:is(.fader,.strip)::after{content:'';position:absolute;left:6px;top:50%;width:28px;height:20px;translate:0 -50%;background:var(--pfeil);clip-path:var(--pfeilForm);opacity:0}
+:is(.fader,.strip):is(:hover,:focus-visible,:active)::after,:is(#relicBtn,#objBtn,#vBack)::after,#bottom:not(:has(:is(#openBtn,#collBtn):is(:hover,:focus-visible))) #playBtn::after{opacity:1;animation:zeiger .9s steps(2,jump-none) infinite}
+:is(.fader,.strip):active{translate:2px 2px}.fader:disabled{opacity:.6}
+.strip i{right:-14px!important;top:-4px!important;-webkit-text-fill-color:#3a1400;-webkit-text-stroke:0}
+.fader.wait::before{display:none!important}
+/* Päckchen antippen: Balken unter der Schrift */
+.fader.tipp{padding-bottom:18px!important}.fader.tipp::before{left:44px!important;right:14px!important;bottom:4px!important;height:8px!important;border-radius:0!important;background:linear-gradient(#fff2a0,#f6b21e 60%,#c86a0a) 0/calc(100%*var(--p)) 100% no-repeat,#05060c!important;box-shadow:0 0 0 1.5px #8fa9ff!important}
+
+/* ---- Anordnung im Startmenü ---- */
+body[data-mode=idle].play[data-place=package] #bottom{flex-flow:column nowrap!important;align-items:center;gap:2px;left:0;right:0;padding:0 0 calc(max(var(--in),env(safe-area-inset-bottom)) + 64px)!important;background:radial-gradient(70% 48% at 50% 78%,rgba(4,4,20,.62),transparent 75%)}
+body[data-mode=idle].play[data-place=package] :is(#playBtn,#openBtn,#naveRow){width:min(350px,90vw)!important;margin:0}#naveRow{display:block}
+@media (min-width:561px) and (max-height:700px){#playBtn .txt{font-size:1.55rem!important}:is(.fader .txt,.strip){font-size:1.25rem!important}}
+@media (min-width:561px) and (max-height:560px){body[data-mode=idle].play[data-place=package] #bottom{left:auto;right:calc(var(--in) + 6px);width:auto;padding:0 0 calc(var(--in) + 52px)!important}body[data-mode=idle].play[data-place=package] :is(#playBtn,#openBtn,#naveRow){width:290px!important}:is(.fader,.strip){min-height:36px;padding-top:2px!important;padding-bottom:2px!important}}
+@media (max-width:560px) and (max-height:620px){#playBtn .txt{font-size:1.6rem!important}:is(.fader .txt,.strip){font-size:1.25rem!important}}
+
+/* ---- Leiste unten: gleiche Stahlplatte in jedem Raum, gewählt = Gold ---- */
+#tabs button{--t:#8fa9ff!important;clip-path:none!important;border-radius:0!important;background:linear-gradient(#dfe9ff,#5f78d8 40%,#141c58)!important}
+#tabs button::before{inset:1.5px 1.5px 0!important;border-radius:0!important;background:linear-gradient(180deg,#1c2668,#080a2c 70%)!important}
+#tabs button::after{display:none!important}
+#tabs button.sel{background:linear-gradient(#fff6c8,#f6b21e 40%,#5a2c04)!important}#tabs button.sel::before{background:linear-gradient(180deg,#5a3a10,#180c08 75%)!important}
+
+/* ---- Karten zum Kaufen: Name in Chrom, Pfeil am Preis, sobald man sie bezahlen kann ---- */
+:is(.item .n,button.card b){color:transparent!important;text-shadow:none!important;font:700 1.08rem/1.15 Cinzel,serif!important;background:var(--chromKlein) text!important;-webkit-background-clip:text!important;background-clip:text!important}
+:is(.item,button.card):not(.no):not(.locked) .c::before{content:'';display:inline-block;width:.95em;height:.72em;margin-right:.4em;background:var(--pfeil);clip-path:var(--pfeilForm)}
+
+/* ---- Im Buch: dieselbe Schrift in dunkler Tinte, sonst wäre sie auf Papier nicht zu lesen ---- */
+#book .pill{--k:linear-gradient(180deg,#33479e 10%,#1a2670 50%,#4058b8 90%);--band:linear-gradient(90deg,transparent,rgba(60,80,170,.14) 14% 86%,transparent);--linie:linear-gradient(90deg,transparent,#33479e 18% 82%,transparent);min-height:36px;margin-top:4px;padding:5px 2px;font-size:.8rem!important;letter-spacing:0}#book .card .pill{width:100%}#book .card>div{min-width:0}#book .card.obj{grid-template-columns:74px 1fr;gap:10px}#book .card .pic{width:74px;height:74px}
+#book .pill.gold{--k:linear-gradient(180deg,#b8304c 10%,#7a1430 55%,#a82a44 90%);--linie:linear-gradient(90deg,transparent,#a82a44 18% 82%,transparent)}
+#bookClose{clip-path:none;min-height:42px;padding:6px 16px;font:900 1.15rem Cinzel,serif;letter-spacing:.04em;text-transform:uppercase;color:transparent;background:var(--chromKlein) text;-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 0 #04051a) drop-shadow(0 0 6px #04051a)}
+
+/* ---- Einzelfälle ---- */
+button.card b svg{color:#dfe9ff}
+@media (max-width:900px){body[data-mode=room] #homeBtn{font-size:0!important}body[data-mode=room] #homeBtn::before{color:#dfe9ff}}
+#modal .handbox .pill{padding:8px 6px;min-height:42px;white-space:nowrap;font-size:.92rem!important}
+#book .pill{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+@media (max-width:560px){#modal .handbox .frame3d{width:min(168px,42vw);height:min(168px,42vw)}}
+@media (max-height:560px){#book .pill{white-space:normal}}
+.fader.tipp{padding-left:14px!important;align-items:center!important;max-width:86vw}.fader.tipp .txt{font-size:1.1rem!important;white-space:normal;text-align:center!important;-webkit-text-stroke:.6px #090b2c!important;background:var(--chromKlein) text!important}.fader.tipp::before{left:14px!important}.fader.tipp::after{display:none}
+.fader.tipp:disabled{opacity:1}.fader.tipp .txt{-webkit-text-stroke:0!important;filter:drop-shadow(0 2px 0 #04051a) drop-shadow(0 0 6px #04051a)!important}

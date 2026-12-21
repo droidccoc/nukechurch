@@ -44,6 +44,9 @@ const STYLES = {
 /* ========================================================= */
 
 // Menüs unten und ihre Überschriften: Schrift und Textur des Raums, in dem man steht, mit schmalerer Wulst
+// Leiste unten: Chrom wie die Knöpfe (knoepfe.css), gewählt in Gold
+STYLES.chrom = { art: 'type', font: '900 % Cinzel, serif', texture: 'brushed', colors: [[0, '#ffffff'], [0.3, '#d4e2ff'], [0.55, '#7d9cf2'], [1, '#eef4ff']], line: '#090b2c', lit: '#4a62c0', base: '#0c1140', dark: '#04051a', halo: 0.2 };
+STYLES.chromGold = { ...STYLES.chrom, colors: [[0, '#fffbe2'], [0.3, '#ffe596'], [0.6, '#f2ac2e'], [1, '#fff0b8']], line: '#2a1000', lit: '#c8782a', base: '#3a1a08', dark: '#140803' };
 for (let r = 0; r < 12; r++) STYLES['menu' + r] = { ...STYLES['room' + r], halo: 0.2 };
 
 /* ---------- Alphabet ----------
