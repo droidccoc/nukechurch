@@ -740,17 +740,16 @@ $('collBtn').addEventListener('click', goCrypt);
 // Play geht nur vor die Tür des zuletzt besuchten Raums, hinein geht man selbst
 $('playBtn').addEventListener('click', () => { if (mode !== 'idle' || moving) return; faceFront(); naveTo = doors.pairOf(THREE.MathUtils.clamp(store.get('lastRoom', 2) | 0, 2, G.S.rooms - 1)) + 1; });
 $('relicBtn').addEventListener('click', () => game.openMenu('relics')); $('objBtn').addEventListener('click', openBook);
-/** Die Kamera beugt sich über das Buch, dann erscheinen die Seiten */
-// Erst zum Pult gehen, dann beugt sich die Kamera senkrecht über das Buch. Die Seiten liegen dann genau auf dem Buch im Bild (placeBook), es gibt nur dieses eine Buch
-let bookShown = false, leanAt = 0, leanDone = false;      // Über das Buch beugen: kurz abblenden, dann steht die Kamera schon darüber, so fährt sie nicht durch das Pult
-function openBook() { if (mode !== 'crypt' || reading) return; reading = true; bookShown = false; leanAt = 0; leanDone = false; aisleTo = DESK; faceFront(); document.body.classList.add('reading'); }
-const bookSpread = () => innerWidth > 720;
+// Das Buch: Die Seiten liegen schon beim Hingehen auf dem Buch auf dem Pult (placeBook). Zum Lesen beugt sich die Kamera darüber und behält es dabei im Blick, leanU = 0 am Pult, 1 über den Seiten
+let leanU = 0;
+function openBook() { if (mode !== 'crypt' || reading) return; reading = true; aisleTo = DESK; faceFront(); document.body.classList.add('reading'); }
+function closeBook() { if (!reading) return; reading = false; document.body.classList.remove('reading'); game.book.close(); }
+const bookSpread = () => innerWidth > 720, bookFill = () => (innerHeight < 560 ? 0.76 : 1 - 150 / innerHeight), bookZoom = () => (innerHeight < 560 ? 1.5 : 1);      // Handy quer: Seiten größer gesetzt und verkleinert gezeigt, sonst passt keine Karte darauf
 function placeBook() {
-  const q = crypt.pageQuad(bookSpread()).map((p) => p.project(camera)), xs = q.map((p) => (p.x + 1) / 2 * innerWidth), ys = q.map((p) => (1 - p.y) / 2 * innerHeight), el = $('book').style;
-  el.setProperty('--bx', Math.min(...xs).toFixed(1) + 'px'); el.setProperty('--by', Math.min(...ys).toFixed(1) + 'px'); el.setProperty('--bw', (Math.max(...xs) - Math.min(...xs)).toFixed(1) + 'px'); el.setProperty('--bh', (Math.max(...ys) - Math.min(...ys)).toFixed(1) + 'px');
+  if (mode !== 'crypt' || aisle < DESK - 3 || turned() > 0.4) { game.book.hide(); return; }
+  const quad = crypt.pageQuad().map((p) => p.project(camera)).map((p) => [((p.x + 1) / 2) * innerWidth, ((1 - p.y) / 2) * innerHeight]), [w, h] = crypt.pageSize(camera.aspect, bookSpread(), bookFill()).map((x) => x * innerHeight * bookZoom());
+  $('book').style.opacity = Math.min(1, aisle - DESK + 3).toFixed(2); game.book.place(w, h, quad, bookSpread());
 }
-function closeBook() { if (!reading) return; game.book.close(); $('blendeText').replaceChildren(); $('blende').classList.add('on'); setTimeout(() => { reading = false; bookShown = false; leanDone = false; document.body.classList.remove('reading'); snapCam = true; setTimeout(() => $('blende').classList.remove('on'), 60); }, calm.matches ? 0 : 260); }
-let snapCam = false;
 $('vBack').addEventListener('click', (ev) => leaveCloseup(ev.detail === 0));
 $('resetTimer').addEventListener('click', () => {
   if (!isFull(packs)) { packs.from = Date.now() - waitOf(packs); updateButton(); }        // das nächste kommt sofort
@@ -1054,14 +1053,13 @@ renderer.setAnimationLoop((now) => {
     const f = calm.matches ? 1 : 1 - Math.exp(-dt * 4.2);
     aisle += (aisleTo - aisle) * f;
     if (Math.round(aisleTo) !== nearPair) { nearPair = Math.round(aisleTo); loadNear(); }
-    const lean = reading && Math.abs(aisle - DESK) < 0.35, goal = closeup ? crypt.closeup(closeup, camera.aspect) : lean ? crypt.reading(camera.aspect, bookSpread(), Math.max(0.5, 1 - 150 / innerHeight)) : crypt.walk(aisle, camera.aspect, turned(), yaw, t), near = !closeup && !reading && camera.position.distanceTo(goal.pos) < 0.9;
-    if (lean && !leanDone) { if (!leanAt) { leanAt = t || 1e-3; $('blendeText').replaceChildren(); $('blende').classList.add('on'); } if (calm.matches || t - leanAt > 0.27) { leanDone = true; snapCam = true; setTimeout(() => $('blende').classList.remove('on'), 60); } }
-    if (snapCam) { snapCam = false; camera.position.copy(goal.pos); camera.quaternion.copy(goal.quat); camera.fov = goal.fov; camera.updateProjectionMatrix(); }
-    else if (!(lean && !leanDone)) { camera.position.lerp(goal.pos, near ? Math.min(1, f * 4) : f);
-    camera.quaternion.slerp(goal.quat, near ? Math.min(1, f * 6) : f); }
+    if (closeup) leanU = 0; else if (reading ? aisle > DESK - 0.3 : leanU > 0) leanU = calm.matches ? +reading : THREE.MathUtils.clamp(leanU + (reading ? dt : -dt) / 1.1, 0, 1);
+    const walkPose = closeup ? null : crypt.walk(aisle, camera.aspect, turned(), yaw, t), goal = closeup ? crypt.closeup(closeup, camera.aspect) : leanU ? crypt.lean(leanU, walkPose, camera.aspect, bookSpread(), bookFill()) : walkPose, near = !closeup && camera.position.distanceTo(goal.pos) < 0.9;
+    if (leanU) { camera.position.copy(goal.pos); camera.quaternion.copy(goal.quat); setFov(goal.fov); }
+    else { camera.position.lerp(goal.pos, near ? Math.min(1, f * 4) : f); camera.quaternion.slerp(goal.quat, near ? Math.min(1, f * 6) : f); }
     setFov(camera.fov + (goal.fov - camera.fov) * f);
     if (closeup && !drag) closeup.pivot.rotation.y += dt * 0.35;
-    if (lean) { camera.updateMatrixWorld(); placeBook(); if (!bookShown && (calm.matches || camera.position.distanceTo(goal.pos) < 0.03)) { bookShown = true; game.book.show(); } }
+    camera.updateMatrixWorld(); placeBook(); if (reading && leanU === 1 && !game.book.open) game.book.show();
     if (mode === 'crypt') {
       camera.updateMatrixWorld();
       placeTags();
@@ -1069,7 +1067,7 @@ renderer.setAnimationLoop((now) => {
       { const at = last ? 'desk' : aisleTo < -0.3 ? 'stairs' : Math.round(aisleTo) <= 0 ? 'entry' : 'aisle'; if (document.body.dataset.crypt !== at) document.body.dataset.crypt = at; }
       if (aisle < -crypt.STAIRS + 0.12 && !drag) climbedOut();
     }
-  }
+  } else game.book.hide();
 
   if (mode !== 'opening') flashLevel = Math.max(0, flashLevel - dt * 1.8);
   flashEl.style.opacity = flashLevel.toFixed(3);

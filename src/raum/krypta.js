@@ -100,7 +100,7 @@ export function buildCrypt({ glassTex, wallTex, floorTex }, items, rarities, env
     add(at(g, 0, YC, Z1 - 0.25), glassMaterial(fx, glassTex.main, 1.2, 1)); }
   // Pult mit offenem Buch ganz hinten: hier verwaltet man die Objekte
   const DESK = Z1 + 1.35; steels.push(at(new THREE.CylinderGeometry(0.5, 0.62, 0.14, 8), 0, YC + 0.07, DESK), at(new THREE.CylinderGeometry(0.13, 0.22, 0.95, 8), 0, YC + 0.6, DESK), at(new THREE.SphereGeometry(0.19, 14, 10), 0, YC + 0.62, DESK)); oils.push(at(new THREE.BoxGeometry(1.2, 0.07, 0.98).rotateX(0.5), 0, YC + 1.14, DESK));
-  [-1, 1].forEach((s) => { const page = new THREE.BoxGeometry(0.5, 0.05, 0.8, 6, 1, 1), p = page.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + 0.05 * Math.sin((0.5 - s * p.getX(i) / 0.5) * Math.PI * 0.8)); page.computeVertexNormals(); pearls.push(at(page.translate(s * 0.26, 0, 0).rotateX(0.5), 0, YC + 1.2, DESK + 0.02)); });
+  const sheets = []; let leanK = 0; [-1, 1].forEach((s) => { const page = new THREE.BoxGeometry(0.5, 0.05, 0.8, 6, 1, 1), p = page.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + 0.05 * Math.sin((0.5 - s * p.getX(i) / 0.5) * Math.PI * 0.8)); page.computeVertexNormals(); sheets.push(at(page.translate(s * 0.26, 0, 0).rotateX(0.5), 0, YC + 1.2, DESK + 0.02)); }); add(mergeParts(sheets), new THREE.MeshBasicMaterial({ color: '#d9c08c' }));      // Papier in der Farbe der Seiten aus buch.js
   // Lage der Seiten für die Lesekamera: Mitte, Normale und Richtung zum Leser. both / one = Bereich in x für beide Seiten oder nur die rechte
   var BOOK = { c: v3(0, YC + 1.2 + 0.06 * Math.cos(0.5), DESK + 0.02 + 0.06 * Math.sin(0.5)), n: v3(0, Math.cos(0.5), Math.sin(0.5)), v: v3(0, -Math.sin(0.5), Math.cos(0.5)), both: [-0.51, 0.51], one: [0.01, 0.51], d: 0.4 };
   const deskGlow = glowPoints(scene, [v3(0, YC + 1.5, DESK + 0.2)], '#ffe0a0', 2.6, 0.3), desk = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.9, 1.3), new THREE.MeshBasicMaterial()); desk.visible = false; desk.position.set(0, YC + 0.95, DESK); scene.add(desk);
@@ -232,20 +232,27 @@ export function buildCrypt({ glassTex, wallTex, floorTex }, items, rarities, env
     /* Treppe als Teil des Ganges: s von 0 (Fuß der Treppe) bis -STAIRS (oben in der Kirche). turn = 0 Blick nach hinten in die Krypta, 1 umgedreht */
     STAIRS: 5,
     walk(s, aspect, turn, yaw, t) {
-      deskGlow.visible = true;
+      leanK = 0;
       const base = this.pose(Math.max(0, s), aspect), pos = base.pos; if (s < 0) { const key = aspect.toFixed(3); if (key !== climbKey) { climbKey = key; climb = this.path(this.pose(0, aspect).pos); } const u = clamp(1 + s / this.STAIRS, 0, 1); climb.getPointAt(u, pos); pos.y += Math.sin(u * 46) * 0.035 * smoothstep(u, 0.12, 0.3) * (1 - smoothstep(u, 0.75, 0.95)); pos.x += Math.sin(t * 0.25) * 0.1 * smoothstep(pos.z, 3, 5.2); }
       return { pos, quat: q.setFromEuler(e.set(lerp(this.pitchAt(pos.z), this.climbAt(pos.z), turn), yaw, 0, 'YXZ')).clone(), fov: s < 0 ? this.fovAt(pos.z, aspect) : base.fov };
     },
-    /** Seiten des Buchs auf dem Pult als vier Punkte (oben links, oben rechts, unten rechts, unten links). spread = beide Seiten, sonst nur die rechte */
-    pageQuad(spread) {
-      const [a, b] = spread ? BOOK.both : BOOK.one, d = BOOK.d;
+    /** Beide Seiten des Buchs auf dem Pult als vier Punkte (oben links, oben rechts, unten rechts, unten links) */
+    pageQuad() {
+      const [a, b] = BOOK.both, d = BOOK.d;
       return [[a, -d], [b, -d], [b, d], [a, d]].map(([x, z]) => BOOK.c.clone().add(v3(x, 0, 0)).addScaledVector(BOOK.v, z));
     },
     /** Senkrecht über dem offenen Buch, so nah, dass die Seiten den Bildschirm füllen. fillH = Anteil der Höhe, den die Seiten haben dürfen */
     reading(aspect, spread, fillH = 0.8) {
-      const fov = 45, half = Math.tan(THREE.MathUtils.degToRad(fov / 2)), [a, b] = spread ? BOOK.both : BOOK.one, w = b - a, h = BOOK.d * 2; deskGlow.visible = false;
+      const fov = 45, half = Math.tan(THREE.MathUtils.degToRad(fov / 2)), [a, b] = spread ? BOOK.both : BOOK.one, w = b - a, h = BOOK.d * 2;
       const d = Math.max(w / (0.94 * 2 * half * aspect), h / (fillH * 2 * half)), c = BOOK.c.clone().add(v3((a + b) / 2, 0, 0)), pos = c.clone().addScaledVector(BOOK.n, d);
-      m4.lookAt(pos, c, UP); return { pos, quat: new THREE.Quaternion().setFromRotationMatrix(m4), fov };
+      m4.lookAt(pos, c, UP); return { pos, quat: new THREE.Quaternion().setFromRotationMatrix(m4), fov, c, d };
+    },
+    /** Breite und Höhe beider Seiten beim Lesen, als Anteil der Bildhöhe */
+    pageSize(aspect, spread, fillH) { const { d, fov } = this.reading(aspect, spread, fillH), k = 1 / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)) * d); return [(BOOK.both[1] - BOOK.both[0]) * k, BOOK.d * 2 * k]; },
+    /** Vom Stand am Pult (from) bis über das Buch, u von 0 bis 1. Der Blick wandert zuerst auf das Buch und bleibt dort */
+    lean(u, from, aspect, spread, fillH) {
+      const to = this.reading(aspect, spread, fillH), k = smoothstep(u, 0, 1), pos = from.pos.clone().lerp(to.pos, k), look = v3(0, 0, -from.pos.distanceTo(to.c)).applyQuaternion(from.quat).add(from.pos).lerp(to.c, smoothstep(u, 0, 0.6));
+      leanK = k; m4.lookAt(pos, look, UP); return { pos, quat: new THREE.Quaternion().setFromRotationMatrix(m4), fov: lerp(from.fov, to.fov, k) };
     },
     // Nahaufnahme eines Objekts
     closeup(slot, aspect) {
@@ -272,7 +279,7 @@ export function buildCrypt({ glassTex, wallTex, floorTex }, items, rarities, env
       });
       under.forEach((l, i) => { const slot = slots.find((o) => o.pair === near && o.side === (i ? 1 : -1)); if (!slot) { l.intensity = 0; return; } l.position.z = slot.z; l.color.copy(slot.color); l.intensity = lerp(l.intensity, slot.has ? l.userData.base : 0, f); });
       ahead.position.z = lerp(ahead.position.z, pairZ(s) - BAY * 1.2, f);
-      deskGlow.material.opacity = 0.26 + 0.1 * Math.sin(t * 1.8); gem.rotation.y = Math.sin(t * 0.5) * 0.3; gem.userData.look(t); gem.userData.lace.rotation.z = t * 0.07;
+      deskGlow.material.opacity = (0.26 + 0.1 * Math.sin(t * 1.8)) * (1 - leanK); gem.rotation.y = Math.sin(t * 0.5) * 0.3; gem.userData.look(t); gem.userData.lace.rotation.z = t * 0.07;
       slots.forEach((o, i) => {
         o.k.value = lerp(o.k.value, o.has ? (active === o ? 0.6 : 0.5) : 0.1, f);
         o.ring.material.opacity = o.has ? 1 : 0.35;
