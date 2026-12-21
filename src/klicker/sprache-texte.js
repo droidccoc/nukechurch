@@ -273,7 +273,7 @@ awake. Gather|wach. Sammle|. Rassemble
 +{1#} signals|+{1} Signale|+{1} signaux
 Give me everything. I will give it back, only stronger.|Gib mir alles. Ich gebe es dir zurück, nur stärker.|Donne-moi tout. Je te le rendrai, en plus fort.
 +{1}|+{1}|+{1}
-It takes|Das nimmt er|Il prend
+It takes|Das nimmt sie|Elle prend
 You keep|Das behältst du|Tu gardes
 +10 % tap strength, more gifts|+10 % Tippstärke, mehr Geschenke|+10 % de force de frappe, plus de cadeaux
 Outside|Draußen|Dehors
