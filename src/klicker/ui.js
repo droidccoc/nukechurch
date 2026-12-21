@@ -261,7 +261,7 @@ export function startGame(H) {
   // Artifacts (bei Baba) hat keinen Reiter, deshalb ein eigener Knopf zum Schließen
   const menuHtml = () => (tab === 'relics' ? '<button class="pill" id="tabClose">Close</button>' : '') + `<h4>${TITLE[tab]}</h4>` + tabHtml();
   function renderTab() {
-    document.querySelectorAll('#tabs button').forEach((b) => { const look = b.dataset.t === tab ? 'chromGold' : 'chrom', small = innerWidth <= 900 ? 27 : G.room > 1 && innerWidth < 1560 ? 25 : 31; if (b.dataset.look !== look + small) { b.dataset.look = look + small; b.dataset.name ||= b.firstChild.textContent; setLetters(b.firstChild, b.dataset.name, look, { max: small < 26 ? 112 : 150, maxH: small, tall: 0.2, margin: 0 }); }
+    document.querySelectorAll('#tabs button').forEach((b) => { const look = b.dataset.t === tab ? 'knochenAn' : 'knochen', small = innerWidth <= 900 ? 23 : G.room > 1 && innerWidth < 1560 ? 25 : 31; if (b.dataset.look !== look + small) { b.dataset.look = look + small; b.dataset.name ||= b.firstChild.textContent; setLetters(b.firstChild, b.dataset.name, look, { max: small < 26 ? 112 : 150, maxH: small, tall: 0.2, margin: 0 }); }
       b.classList.toggle('sel', b.dataset.t === tab); b.setAttribute('aria-expanded', b.dataset.t === tab); });
     document.body.classList.toggle('drawer', !!tab); show('tabbody', !!tab);
     if (!tab) { drawn.delete($('tabbody')); return; }

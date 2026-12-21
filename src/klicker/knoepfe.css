@@ -1,67 +1,62 @@
-/* Alle Knöpfe im Stil des Startmenüs: Chrom-Schrift in Blau und Silber (Vorbild: The Mystic Dragoons), davor ein goldener Pfeil bei der wichtigsten Wahl (Vorbild: Titelbild von Death Brade). Keine Kapseln.
-   Diese Datei liegt über style.css und klicker.css. Zurück zu den alten Knöpfen: den Commit „Alle Knöpfe im Stil des Startmenüs“ mit git revert rückgängig machen */
-:root{
-  --chrom:linear-gradient(180deg,#fff 0%,#d4e2ff 26%,#8aa6f6 47%,#3a4fb0 53%,#6f94f2 70%,#dfeaff 92%,#fff 100%);
-  --chromKlein:linear-gradient(180deg,#fff 12%,#dfe9ff 42%,#8fb0ff 62%,#d3e0ff 88%);      /* kleine Schrift ohne dunkles Band, sonst schlecht lesbar */
-  --goldKlein:linear-gradient(180deg,#fffbe2 12%,#ffe596 42%,#f2ac2e 64%,#ffe9a8 88%);
-  --band:linear-gradient(90deg,rgba(6,8,34,.25),rgba(8,10,44,.9) 14% 86%,rgba(6,8,34,.25));
-  --linie:linear-gradient(90deg,transparent,#8fa9ff 18% 82%,transparent);
-  --pfeil:linear-gradient(#fff2a0,#f6b21e 55%,#c86a0a);--pfeilForm:polygon(0 30%,50% 30%,50% 0,100% 50%,50% 100%,50% 70%,0 70%)}
-@keyframes zeiger{50%{opacity:.3}}
+/* Alle Knöpfe als Teile einer Maschine aus Knochen und Metall: Rahmen mit Rippenschläuchen, violette Anzeige, links ein Lämpchen, rechts ein Wirbel (Vorbild: ein altes Winamp-Design).
+   Die Bilder dazu malt knochen.js. Lämpchen an = wichtigste oder gewählte Wahl. Diese Datei liegt über style.css und klicker.css */
+:root{--hell:#ecd6d0;--matt:#9a7f98;--an:#fff6ee}
+/* Rahmen: --s = Größe eines gemalten Pixels */
+:is(.pill,.buyAmt button,#coach button,.fader,.strip,#tabs button,#bookClose,.item,button.card){--s:1px;--bild:var(--platte);
+  border:1px solid transparent!important;border-image:var(--bild) 44 80 fill/calc(11*var(--s)) calc(20*var(--s)) round!important;border-radius:0!important;background:none!important;box-shadow:none!important;clip-path:none!important;-webkit-mask:none!important;mask:none!important;image-rendering:pixelated;transition:filter .15s,translate .1s}
+:is(.pill.gold,.buyAmt button.sel,#coach #coachNext,#tabs button.sel,#playBtn){--bild:var(--platteAn)}.pill.warn{--bild:var(--platteRot)}
 
-/* ---- Kleine Knöpfe: Zeile mit feiner Stahllinie oben und unten ---- */
-:is(.pill,.buyAmt button,#coach button){font:700 .95rem/1.2 Cinzel,serif!important;letter-spacing:.02em;min-height:38px;padding:7px 16px;color:transparent!important;text-shadow:none!important;border:solid transparent!important;border-width:1.5px 0!important;border-radius:0!important;border-image:var(--linie) 1!important;clip-path:none!important;box-shadow:none!important;background:var(--k,var(--chromKlein)) text,var(--band) border-box!important;-webkit-background-clip:text,border-box!important;background-clip:text,border-box!important;transition:filter .15s,translate .1s}
-:is(.pill.gold,.buyAmt button.sel,#coach #coachNext){--k:var(--goldKlein);--linie:linear-gradient(90deg,transparent,#ffcf5a 18% 82%,transparent)}
-.pill.warn{--k:linear-gradient(180deg,#fff0e8 12%,#ffb8a0 45%,#ff6a4a 66%,#ffd0c0 88%);--linie:linear-gradient(90deg,transparent,#ff7a5a 18% 82%,transparent)}
-:is(.pill.gold,.buyAmt button.sel,#coach #coachNext)::before{content:'';display:inline-block;width:.95em;height:.72em;margin-right:.45em;vertical-align:-.02em;background:var(--pfeil);clip-path:var(--pfeilForm)}
-.pill.gold:not(:disabled)::before{animation:zeiger 1s steps(2,jump-none) infinite}
-:is(.pill,.buyAmt button,#coach button):active:not(:disabled){translate:2px 2px}
-.pill:disabled{opacity:.5;animation:none}
-.buyAmt button{min-width:44px;white-space:nowrap;padding:6px 9px}#modal .pill{min-height:44px;font-size:1rem!important}
-#hud .pill{font-size:.88rem!important}
+/* ---- Kleine Knöpfe ---- */
+:is(.pill,.buyAmt button,#coach button){position:relative;font:700 .95rem/1.15 Cinzel,serif!important;letter-spacing:.02em;min-height:42px;padding:10px 25px!important;color:var(--hell)!important;text-shadow:0 1px 0 #12061f,0 0 5px #12061f!important}
+:is(.pill.gold,.buyAmt button.sel,#coach #coachNext){color:var(--an)!important;text-shadow:0 1px 0 #2a0c3c,0 0 8px rgba(255,190,240,.7)!important}
+:is(.pill,.buyAmt button,#coach button)::before{content:'';position:absolute;left:3px;top:50%;width:14px;height:18px;translate:0 -50%;background:var(--niete) center/100% 100% no-repeat;image-rendering:pixelated}
+:is(.pill.gold,.buyAmt button.sel,#coach #coachNext)::before{background-image:var(--nieteAn);filter:drop-shadow(0 0 4px #ff9ae0)}
+:is(.pill,#coach button)::after{content:'';position:absolute;right:4px;top:50%;width:12px;height:24px;translate:0 -50%;background:var(--wirbel) center/100% 100% no-repeat;image-rendering:pixelated}
+.pill:disabled{opacity:1;color:var(--matt)!important;filter:saturate(.55) brightness(.72)}
+.buyAmt button{min-width:44px;white-space:nowrap;padding:9px 19px 9px 22px!important}
+#modal .pill{min-height:46px;font-size:1rem!important}#hud .pill{min-height:38px;padding:8px 24px!important;font-size:.88rem!important;text-align:left}
 
-/* ---- Große Knöpfe: Startmenü, Zurück, Sammlung, Objekte, Artefakte ---- */
-:is(.fader,.strip){position:relative;display:flex;flex-direction:column;align-items:flex-start!important;justify-content:center!important;width:auto!important;min-width:0!important;height:auto!important;min-height:44px;padding:4px 14px 4px 44px!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;text-align:left;transform:none!important}
+/* ---- Große Knöpfe: Startmenü, Zurück, Objekte, Artefakte ---- */
+:is(.fader,.strip){--s:1.5px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:auto;min-width:0;height:auto!important;min-height:58px;padding:13px 40px 12px!important;color:var(--hell);transform:none!important}
 .fader .knob{display:none!important}
-:is(.fader .txt,.strip){font:900 1.6rem/1.04 Cinzel,serif!important;letter-spacing:.05em!important;text-transform:uppercase!important;text-align:left!important;white-space:nowrap;color:transparent!important;text-shadow:none!important;background:var(--chrom)!important;-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-stroke:1.3px #090b2c!important;filter:drop-shadow(0 3px 0 #04051a) drop-shadow(0 0 12px rgba(110,150,255,.4))}
-.fader .txt{padding:0!important}#playBtn .txt{font-size:2.15rem!important}
-.fader :is(small,time){display:block;margin:3px 0 0;font:700 .8rem/1.2 ui-monospace,"Courier New",monospace!important;letter-spacing:.12em;-webkit-text-fill-color:#fff3c4;-webkit-text-stroke:0!important;text-shadow:2px 2px 0 #000}
-:is(.fader,.strip)::after{content:'';position:absolute;left:6px;top:50%;width:28px;height:20px;translate:0 -50%;background:var(--pfeil);clip-path:var(--pfeilForm);opacity:0}
-:is(.fader,.strip):is(:hover,:focus-visible,:active)::after,:is(#relicBtn,#objBtn,#vBack)::after,#bottom:not(:has(:is(#openBtn,#collBtn):is(:hover,:focus-visible))) #playBtn::after{opacity:1;animation:zeiger .9s steps(2,jump-none) infinite}
-:is(.fader,.strip):active{translate:2px 2px}.fader:disabled{opacity:.6}
-.strip i{right:-14px!important;top:-4px!important;-webkit-text-fill-color:#3a1400;-webkit-text-stroke:0}
-.fader.wait::before{display:none!important}
-/* Päckchen antippen: Balken unter der Schrift */
-.fader.tipp{padding-bottom:18px!important}.fader.tipp::before{left:44px!important;right:14px!important;bottom:4px!important;height:8px!important;border-radius:0!important;background:linear-gradient(#fff2a0,#f6b21e 60%,#c86a0a) 0/calc(100%*var(--p)) 100% no-repeat,#05060c!important;box-shadow:0 0 0 1.5px #8fa9ff!important}
+:is(.fader .txt,.strip){font:900 1.25rem/1.05 Cinzel,serif!important;letter-spacing:.05em!important;text-transform:uppercase!important;text-align:center!important;white-space:nowrap;color:var(--hell)!important;text-shadow:0 -1px 0 #fff8f2,0 1px 0 #6a4870,0 2px 0 #12061f,0 0 8px #12061f!important}
+.fader .txt{padding:0!important}#playBtn .txt{font-size:1.75rem!important;color:var(--an)!important;text-shadow:0 -1px 0 #fff,0 1px 0 #a05a9a,0 2px 0 #2a0c3c,0 0 14px rgba(255,170,235,.8)!important}
+.fader :is(small,time){display:block;margin:3px 0 0;font:700 .76rem/1.2 ui-monospace,"Courier New",monospace!important;letter-spacing:.1em;color:#c9a8c8;text-shadow:0 1px 0 #12061f}
+:is(.fader,.strip)::before{content:'';position:absolute;left:8px;top:50%;width:21px;height:27px;translate:0 -50%;background:var(--niete) center/100% 100% no-repeat;image-rendering:pixelated}
+:is(.fader,.strip)::after{content:'';position:absolute;right:9px;top:50%;width:18px;height:36px;translate:0 -50%;background:var(--wirbel) center/100% 100% no-repeat;image-rendering:pixelated}
+#playBtn::before,:is(.fader,.strip):is(:hover,:focus-visible,:active)::before{background-image:var(--nieteAn);filter:drop-shadow(0 0 6px #ff9ae0)}
+.fader:disabled{opacity:1;filter:saturate(.55) brightness(.75)}
+.strip i{right:-6px!important;top:-8px!important;z-index:1}
+/* Päckchen antippen: Die Anzeige füllt sich */
+.fader.tipp{max-width:86vw;padding-bottom:26px!important;filter:none!important}.fader.tipp .txt{font-size:1rem!important;white-space:normal}.fader.tipp::before{left:34px;right:34px;top:auto;bottom:15px;width:auto;height:7px;translate:0;border-radius:0;background:linear-gradient(#fff6ee,#f0a0dc 60%,#a04a9c) 0/calc(100%*var(--p)) 100% no-repeat,#12061f;box-shadow:0 0 0 1px #80607a}
+.fader.tipp::after{display:none}
 
 /* ---- Anordnung im Startmenü ---- */
-body[data-mode=idle].play[data-place=package] #bottom{flex-flow:column nowrap!important;align-items:center;gap:2px;left:0;right:0;padding:0 0 calc(max(var(--in),env(safe-area-inset-bottom)) + 64px)!important;background:radial-gradient(70% 48% at 50% 78%,rgba(4,4,20,.62),transparent 75%)}
-body[data-mode=idle].play[data-place=package] :is(#playBtn,#openBtn,#naveRow){width:min(350px,90vw)!important;margin:0}#naveRow{display:block}
-@media (min-width:561px) and (max-height:700px){#playBtn .txt{font-size:1.55rem!important}:is(.fader .txt,.strip){font-size:1.25rem!important}}
-@media (min-width:561px) and (max-height:560px){body[data-mode=idle].play[data-place=package] #bottom{left:auto;right:calc(var(--in) + 6px);width:auto;padding:0 0 calc(var(--in) + 52px)!important}body[data-mode=idle].play[data-place=package] :is(#playBtn,#openBtn,#naveRow){width:290px!important}:is(.fader,.strip){min-height:36px;padding-top:2px!important;padding-bottom:2px!important}}
-@media (max-width:560px) and (max-height:620px){#playBtn .txt{font-size:1.6rem!important}:is(.fader .txt,.strip){font-size:1.25rem!important}}
+body[data-mode=idle].play[data-place=package] #bottom{flex-flow:column nowrap!important;align-items:center;gap:4px;left:0;right:0;padding:0 0 calc(max(var(--in),env(safe-area-inset-bottom)) + 58px)!important}
+body[data-mode=idle].play[data-place=package] :is(#playBtn,#openBtn,#naveRow){width:min(320px,84vw)!important;margin:0}#naveRow{display:block}#collBtn{width:100%}#playBtn{min-height:70px}
+@media (min-width:561px) and (max-height:700px){:is(.fader,.strip),#playBtn{min-height:48px}#playBtn .txt{font-size:1.4rem!important}:is(.fader .txt,.strip){font-size:1.05rem!important}}
+@media (min-width:561px) and (max-height:560px){body[data-mode=idle].play[data-place=package] #bottom{left:auto;right:calc(var(--in) + 6px);width:auto;gap:2px;padding:0 0 calc(var(--in) + 50px)!important}body[data-mode=idle].play[data-place=package] :is(#playBtn,#openBtn,#naveRow){width:280px!important}:is(.fader,.strip){--s:1.2px;padding:9px 34px!important}}
+@media (max-width:560px) and (max-height:620px){:is(.fader,.strip),#playBtn{min-height:48px}#playBtn .txt{font-size:1.35rem!important}:is(.fader .txt,.strip){font-size:1.05rem!important}}
 
-/* ---- Leiste unten: gleiche Stahlplatte in jedem Raum, gewählt = Gold ---- */
-#tabs button{--t:#8fa9ff!important;clip-path:none!important;border-radius:0!important;background:linear-gradient(#dfe9ff,#5f78d8 40%,#141c58)!important}
-#tabs button::before{inset:1.5px 1.5px 0!important;border-radius:0!important;background:linear-gradient(180deg,#1c2668,#080a2c 70%)!important}
-#tabs button::after{display:none!important}
-#tabs button.sel{background:linear-gradient(#fff6c8,#f6b21e 40%,#5a2c04)!important}#tabs button.sel::before{background:linear-gradient(180deg,#5a3a10,#180c08 75%)!important}
+/* ---- Leiste unten ---- */
+#tabs button{min-height:48px!important;padding:8px 15px max(8px,calc(env(safe-area-inset-bottom) - var(--rand,20px)*.4))!important;margin:0!important;translate:none!important}
+#tabs button::before,#tabs button::after{display:none!important}#tabs{padding-bottom:7px!important}
 
-/* ---- Karten zum Kaufen: Name in Chrom, Pfeil am Preis, sobald man sie bezahlen kann ---- */
-:is(.item .n,button.card b){color:transparent!important;text-shadow:none!important;font:700 1.08rem/1.15 Cinzel,serif!important;background:var(--chromKlein) text!important;-webkit-background-clip:text!important;background-clip:text!important}
-:is(.item,button.card):not(.no):not(.locked) .c::before{content:'';display:inline-block;width:.95em;height:.72em;margin-right:.4em;background:var(--pfeil);clip-path:var(--pfeilForm)}
+/* ---- Karten zum Kaufen ---- */
+:is(.item,button.card){padding:15px 21px 14px!important;color:#d8c4d0;text-shadow:0 1px 0 #12061f}
+:is(.item .n,button.card b){color:var(--hell)!important;font:700 1.08rem/1.15 Cinzel,serif!important;background:none!important;text-shadow:0 1px 0 #12061f!important}
+.item::before,.item::after,button.card::before,button.card::after{display:none}
+:is(.item,button.card):is(.no,.locked){opacity:1;filter:saturate(.5) brightness(.62)}
+button.card b svg{color:var(--hell)}
 
-/* ---- Im Buch: dieselbe Schrift in dunkler Tinte, sonst wäre sie auf Papier nicht zu lesen ---- */
-#book .pill{--k:linear-gradient(180deg,#33479e 10%,#1a2670 50%,#4058b8 90%);--band:linear-gradient(90deg,transparent,rgba(60,80,170,.14) 14% 86%,transparent);--linie:linear-gradient(90deg,transparent,#33479e 18% 82%,transparent);min-height:36px;margin-top:4px;padding:5px 2px;font-size:.8rem!important;letter-spacing:0}#book .card .pill{width:100%}#book .card>div{min-width:0}#book .card.obj{grid-template-columns:74px 1fr;gap:10px}#book .card .pic{width:74px;height:74px}
-#book .pill.gold{--k:linear-gradient(180deg,#b8304c 10%,#7a1430 55%,#a82a44 90%);--linie:linear-gradient(90deg,transparent,#a82a44 18% 82%,transparent)}
-#bookClose{clip-path:none;min-height:42px;padding:6px 16px;font:900 1.15rem Cinzel,serif;letter-spacing:.04em;text-transform:uppercase;color:transparent;background:var(--chromKlein) text;-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 0 #04051a) drop-shadow(0 0 6px #04051a)}
-
-/* ---- Einzelfälle ---- */
-button.card b svg{color:#dfe9ff}
-@media (max-width:900px){body[data-mode=room] #homeBtn{font-size:0!important}body[data-mode=room] #homeBtn::before{color:#dfe9ff}}
-#modal .handbox .pill{padding:8px 6px;min-height:42px;white-space:nowrap;font-size:.92rem!important}
-#book .pill{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-@media (max-width:560px){#modal .handbox .frame3d{width:min(168px,42vw);height:min(168px,42vw)}}
-@media (max-height:560px){#book .pill{white-space:normal}}
-.fader.tipp{padding-left:14px!important;align-items:center!important;max-width:86vw}.fader.tipp .txt{font-size:1.1rem!important;white-space:normal;text-align:center!important;-webkit-text-stroke:.6px #090b2c!important;background:var(--chromKlein) text!important}.fader.tipp::before{left:14px!important}.fader.tipp::after{display:none}
-.fader.tipp:disabled{opacity:1}.fader.tipp .txt{-webkit-text-stroke:0!important;filter:drop-shadow(0 2px 0 #04051a) drop-shadow(0 0 6px #04051a)!important}
+/* ---- Buch und Einzelfälle ---- */
+#book .pill{min-height:34px;margin-top:4px;padding:7px 10px!important;font-size:.78rem!important;letter-spacing:0;--s:.8px}#book .pill::before,#book .pill::after{display:none}#book .card .pill{width:100%}#book .card>div{min-width:0}#book .card.obj{grid-template-columns:74px 1fr;gap:10px}#book .card .pic{width:74px;height:74px}
+#bookClose{min-height:44px;padding:9px 24px;font:900 1rem Cinzel,serif;letter-spacing:.04em;text-transform:uppercase;color:var(--hell);text-shadow:0 1px 0 #12061f}
+#modal .handbox .pill{white-space:nowrap;font-size:.86rem!important;padding:9px 18px!important}
+@media (max-width:560px){#modal .handbox .frame3d{width:min(150px,38vw)}}
+@media (max-width:900px){body[data-mode=room] #homeBtn{font-size:0!important;padding:0!important;width:48px;height:42px}body[data-mode=room] #homeBtn::before{left:0;right:0;width:auto;height:1em;font-size:1.7rem;line-height:.8;text-align:center;background:none;color:var(--hell)}body[data-mode=room] #homeBtn::after{display:none}}
+@media (hover:hover){:is(.pill,.buyAmt button,#coach button,.fader,.strip,#tabs button,#bookClose,.item:not(.no),button.card:not(.no)):hover:not(:disabled){filter:brightness(1.18)}}
+:is(.pill,.buyAmt button,#coach button,.fader,.strip,#bookClose,.item:not(.no),button.card:not(.no)):active:not(:disabled){translate:0 2px;filter:brightness(.88)}
+#coachNum{white-space:nowrap}#coach button{font-size:.84rem!important;padding:9px 22px!important}
+/* runde Fähigkeiten: Knochenring um die Anzeige */
+.cast{border:0!important;box-shadow:0 0 0 1px #0d0616,0 0 0 2px #5d4068,0 0 0 3px #a58490,0 0 0 4px #e4cdc6,0 0 0 5px #80607a,0 0 0 6px #0d0616!important}

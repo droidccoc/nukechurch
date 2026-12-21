@@ -88,7 +88,7 @@ Seltenheiten: `common`, `rare`, `epic`, `legendary`. Den Bonus trägt man unter 
 | `src/klicker/maschinen.js` | Aussehen, Plätze und Entwicklung der Maschinen, Verbindungen zwischen Nachbarn. Stufen: `EVOLVE` in `daten.js` |
 | `src/klicker/buehne.js` | Partikel, Wackeln, Geistersignal. Stärke oben in `FEEL` |
 | `src/klicker/ui.js`, `klicker.css` | Oberfläche, Ereignisse |
-| `src/klicker/knoepfe.css` | Aussehen aller Knöpfe: Chrom-Schrift, Stahllinien, goldener Pfeil. Farben oben in `:root` |
+| `src/klicker/knoepfe.css`, `knochen.js` | Aussehen aller Knöpfe: Knochen und Metall mit Rippenschläuchen, violetter Anzeige, Lämpchen und Wirbel. `knochen.js` malt die Bilder dazu, Farben oben in `RAMP` |
 | `src/klicker/punkte.js` | die Punkte: Aussehen und Bewegung je Raum in `STYLE`, Tempo, Größe und Trefferfläche in `FEEL` |
 | `src/klicker/laden.js` | Ladebildschirm beim Betreten und Verlassen eines Raums, dazu die Animation beim Reboot und das Ende (`performRite`): Wächter, Tür, Dauer oben in `TIME`. Der Startbildschirm ist ein einziges festes Bild im PS2-Stil: HTML in `index.html` (`#boot`), Bilder in `public/start/` |
 | `src/klicker/draussen.js` | die Nachtlandschaft vor der Kirche: Himmel, Kraftwerk, Weg mit Laternen |

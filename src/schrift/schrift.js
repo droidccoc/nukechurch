@@ -44,9 +44,9 @@ const STYLES = {
 /* ========================================================= */
 
 // Menüs unten und ihre Überschriften: Schrift und Textur des Raums, in dem man steht, mit schmalerer Wulst
-// Leiste unten: Chrom wie die Knöpfe (knoepfe.css), gewählt in Gold
-STYLES.chrom = { art: 'type', font: '900 % Cinzel, serif', texture: 'brushed', colors: [[0, '#ffffff'], [0.3, '#d4e2ff'], [0.55, '#7d9cf2'], [1, '#eef4ff']], line: '#090b2c', lit: '#4a62c0', base: '#0c1140', dark: '#04051a', halo: 0.2 };
-STYLES.chromGold = { ...STYLES.chrom, colors: [[0, '#fffbe2'], [0.3, '#ffe596'], [0.6, '#f2ac2e'], [1, '#fff0b8']], line: '#2a1000', lit: '#c8782a', base: '#3a1a08', dark: '#140803' };
+// Leiste unten: Knochenschrift auf violetter Anzeige wie die Knöpfe (knoepfe.css), gewählt heller
+STYLES.knochen = { art: 'type', font: '900 % Cinzel, serif', texture: 'bone', colors: [[0, '#fff4ec'], [0.5, '#dcc0bc'], [1, '#a5809a']], line: '#1a0a2a', lit: '#5d4068', base: '#22123a', dark: '#0d0616', halo: 0.16 };
+STYLES.knochenAn = { ...STYLES.knochen, colors: [[0, '#ffffff'], [0.5, '#ffeaf6'], [1, '#ffb8e8']], line: '#3a0c40', lit: '#a05aa0', base: '#4a1f70' };
 for (let r = 0; r < 12; r++) STYLES['menu' + r] = { ...STYLES['room' + r], halo: 0.2 };
 
 /* ---------- Alphabet ----------

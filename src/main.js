@@ -4,6 +4,7 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { buildChurch } from './raum/kirche.js';
 import { buildCrypt } from './raum/krypta.js';
+import './klicker/knochen.js';
 import { setLetters } from './schrift/schrift.js';
 import { stretchFrame } from './grafik/rahmen.js';
 import { downgrade, makeScreen, screenSize } from './grafik/ps2.js';
