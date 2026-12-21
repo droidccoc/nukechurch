@@ -2,7 +2,7 @@
 // Nimmt man es an, schließt sie sich darum. Lässt man sie warten, ballt sie sich zur Faust und sinkt zurück.
 import * as THREE from '../raum/three-raum.js';
 import { eyeball, glowPoints, mergeParts, pipe, shine, v3 } from '../raum/formen.js';
-import { makeSaint } from './heiliger.js';
+import { makeMary } from './heiliger.js';
 
 /* ============ HIER STELLST DU DIE HAND EIN ============ */
 const HAND = { stay: 6.5, size: 1.3, rise: 0.9 };          // Sekunden, die sie wartet, Größe in Metern, Sekunden zum Aufsteigen
@@ -34,7 +34,7 @@ export function handShape(skin, gold, dark) {
   return { arm, skins, curl(fist, extra = () => 0) { fingers.forEach((joints, n) => { const thumb = n === 4; joints.forEach((j, k) => { j.rotation.x = lerp(OPEN[k], FIST[thumb ? 1 : 0][k], fist) + extra(n) * (k ? 0.95 : 0.55); }); if (thumb) { joints[0].rotation.z = lerp(-0.92, 0.85, fist); joints[0].position.z = 0.1 * fist; } }); } };
 }
 /** Früher die Hand mit Auge, jetzt der Heilige (heiliger.js). Der Name bleibt, damit Altar, Fenster und Neustart ihn weiter finden */
-export const makeEyeHand = () => makeSaint();
+export const makeEyeHand = () => makeMary();
 /** Hand mit Auge: ein großes Auge in einer dunklen Mandel, goldene Lider und Wimpern. look(t, shut) bewegt es, shut = 1 hält es zu */
 export function makeEyeHandOld(skin) {
   const gold = shine('gold'), hand = handShape(skin, gold, shine('oil')), face = new THREE.Group(), eye = eyeball(); face.position.set(0, 0.135, 0.05); hand.arm.add(face);

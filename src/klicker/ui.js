@@ -171,7 +171,7 @@ export function startGame(H) {
     list.forEach((b) => { b.onclick = () => { snd('ui', 1); pick(+b.dataset.boss); }; }); pick(G.S.seals ? (G.S.seals - 1) % bossAll : next);
     let i = 0; const draw = () => { const b = list[i++]; if (!b?.isConnected) return; const n = +b.dataset.boss, B = trialBoss(n); const c = bossThumb(B.r, B.v, bossWins(n) > 0); if (c) b.querySelector('i').append(c); requestAnimationFrame(draw); }; draw();
   }
-  bind('trialBtn', askTrial); bind('gateSign', askLeave); bind('handSign', askHand); setLetters($('handName'), 'Baba', 'head', { max: 260, maxH: 50, tall: 0.1 }); setLetters($('gateName'), 'The Gate', 'head', { max: 260, maxH: 50, tall: 0.1 });
+  bind('trialBtn', askTrial); bind('gateSign', askLeave); bind('handSign', askHand); setLetters($('handName'), 'Mary', 'head', { max: 260, maxH: 50, tall: 0.1 }); setLetters($('gateName'), 'The Gate', 'head', { max: 260, maxH: 50, tall: 0.1 });
   G.on('rage', (f) => { snd('siren'); setTimeout(() => snd('evolve', 3), 200); H.flash(0.6, '#ff3a2a'); stage.shake(2.4); const p = H.center(); float('ANGRY', p.x, p.y - 70, 'crit'); document.body.classList.add('rage'); });
   G.on('strike', (f) => { stage.foeHit(1 - f.hp / f.max); });
   G.on('trial', (won, n, g, fell) => {
@@ -199,7 +199,7 @@ export function startGame(H) {
     });
   }
   /** Schild am großen Tor: wie viele Bedingungen erfüllt sind */
-  function renderGate() { const l = G.goals(), n = l.filter(([, a, b]) => a >= b).length, text = G.canLeave() ? 'open' : `${n} of ${l.length} done`; if ($('gateState').textContent !== text) $('gateState').textContent = text; $('gateSign').classList.toggle('ready', G.canLeave()); const g = G.riseLevels(), seen = g > 0 ? `Revive: +${plural(g, 'level')}` : `${Math.floor(G.progress() * 100)} % awake`; $('handSign').classList.toggle('ready', g > 0); if (g > 0 && !G.S.called && H.playing() && !G.fight) { G.S.called = true; snd('hand'); toast('Baba, at the end of the church, can revive you.'); } if ($('handState').textContent !== seen) $('handState').textContent = seen; }
+  function renderGate() { const l = G.goals(), n = l.filter(([, a, b]) => a >= b).length, text = G.canLeave() ? 'open' : `${n} of ${l.length} done`; if ($('gateState').textContent !== text) $('gateState').textContent = text; $('gateSign').classList.toggle('ready', G.canLeave()); const g = G.riseLevels(), seen = g > 0 ? `Revive: +${plural(g, 'level')}` : `${Math.floor(G.progress() * 100)} % awake`; $('handSign').classList.toggle('ready', g > 0); if (g > 0 && !G.S.called && H.playing() && !G.fight) { G.S.called = true; snd('hand'); toast('Mary, at the end of the church, can revive you.'); } if ($('handState').textContent !== seen) $('handState').textContent = seen; }
   function renderMeter() { const m = G.meter(); show('meter', !!m); stage.setPower(m ? m.p : 0); if (m) { $('meterText').textContent = m.text; $('meter').style.setProperty('--p', m.p.toFixed(3)); } }
 
   /* ---------- Maschinen ---------- */
@@ -244,7 +244,7 @@ export function startGame(H) {
     }
     if (tab === 'relics') {
       const g = G.riseLevels(), mine = ARTIFACTS.filter((a) => G.art(a.id));
-      return `<div class="reboot"><div><b>${g ? `Revive now: +${plural(g, 'level')}` : 'Revive at Baba'}</b><br>Every revival brings one random artifact. It is new or makes one you have stronger. The more signals you send before, the more levels it gets at once. If you get as far as last time, there is always something for you.<br>Signals, keeper level, machines, upgrades and rooms start again. Objects and artifacts stay. Every door you open makes everything 10 % stronger forever, even if you opened it before.<br>${g ? 'One more level' : 'First level'} at ${G.fmt(G.nextRiseAt())} signals in one run, now ${G.fmt(S.run)}.</div><button class="pill ${g < 1 ? '' : 'gold'}" id="toHandBtn">Talk to Baba</button></div>
+      return `<div class="reboot"><div><b>${g ? `Revive now: +${plural(g, 'level')}` : 'Revive at Mary'}</b><br>Every revival brings one random artifact. It is new or makes one you have stronger. The more signals you send before, the more levels it gets at once. If you get as far as last time, there is always something for you.<br>Signals, keeper level, machines, upgrades and rooms start again. Objects and artifacts stay. Every door you open makes everything 10 % stronger forever, even if you opened it before.<br>${g ? 'One more level' : 'First level'} at ${G.fmt(G.nextRiseAt())} signals in one run, now ${G.fmt(S.run)}.</div><button class="pill ${g < 1 ? '' : 'gold'}" id="toHandBtn">Talk to Mary</button></div>
         <h4>Artifacts ${mine.length} / ${ARTIFACTS.length}</h4><p>Every level of any artifact also makes everything ${ART.grow} times stronger, now x${num1(ART.grow ** G.artLevels())}.</p>
         <div class="grid">` + mine.map((a) => { const l = G.art(a.id), full = G.artFull(a); return `<div class="card perk ${full ? 'full' : ''}"><b>${a.n} · ${l}${a.max ? '/' + a.max : ''}</b>${a.d(G.artFx(a.id))}${full ? '<span class="c">complete</span>' : `<em>next: ${a.d(G.artFx(a.id, l + 1))}</em>`}</div>`; }).join('') + '</div>' + (mine.length ? '' : '<p class="dim">No artifact yet.</p>');
     }
@@ -258,7 +258,7 @@ export function startGame(H) {
     return `<h4>Language</h4><div class="row left" data-lang>${Object.entries(LANGS).map(([k, n]) => `<button class="pill ${k === lang ? 'gold' : ''}" data-sprache="${k}" lang="${k}">${n}</button>`).join('')}</div><h4>Autopilot</h4><p>Plays for you while the game is open: taps, buys, uses abilities and opens doors. It only spends signals. Touch the room and it waits.</p><div class="row left"><button class="pill ${P?.on ? 'gold' : ''}" id="oPilot">Autopilot: ${P?.on ? 'on' : 'off'}</button><button class="pill ${P?.reboots ? 'gold' : ''}" id="oPilotR">Revivals too: ${P?.reboots ? 'on' : 'off'}</button></div><h4>Sound and saves</h4><div class="row left"><button class="pill" id="oSound">Sound: ${S.sound ? 'on' : 'off'}</button><button class="pill" id="oMusic">Ambient: ${S.music ? 'on' : 'off'}</button><button class="pill" id="oTut">Show tutorial</button><button class="pill" id="oSave">Save now</button><button class="pill warn" id="oWipe">Reset game</button></div><p>Back up your game as text or load it:</p><textarea id="saveTxt" spellcheck="false" aria-label="Save game as text"></textarea><div class="row left"><button class="pill" id="oExp">Export</button><button class="pill" id="oImp">Import</button></div><p class="dim">Big points: ${S.clicks} · Crosses: ${S.ghosts} · Atoms: ${S.packages} · Revivals: ${S.reboots} · Trials won: ${S.seals}</p>`;
   }
   const TITLE = { shop: 'Machines', up: 'Upgrades', relics: 'Artifacts', vows: 'Daily quests', ach: 'Trophies', opt: 'Options' };
-  // Artifacts (bei Baba) hat keinen Reiter, deshalb ein eigener Knopf zum Schließen
+  // Artifacts (bei Maria) hat keinen Reiter, deshalb ein eigener Knopf zum Schließen
   const menuHtml = () => (tab === 'relics' ? '<button class="pill" id="tabClose">Close</button>' : '') + `<h4>${TITLE[tab]}</h4>` + tabHtml();
   function renderTab() {
     document.querySelectorAll('#tabs button').forEach((b) => { const look = b.dataset.t === tab ? 'knochenAn' : 'knochen', small = innerWidth <= 900 ? 23 : G.room > 1 && innerWidth < 1560 ? 25 : 31; if (b.dataset.look !== look + small) { b.dataset.look = look + small; b.dataset.name ||= b.firstChild.textContent; setLetters(b.firstChild, b.dataset.name, look, { max: small < 26 ? 112 : 150, maxH: small, tall: 0.2, margin: 0 }); }
@@ -298,10 +298,10 @@ export function startGame(H) {
       ok ? [['Leave the church', () => { if (G.leaveChurch()) H.leave(); }, 'gold'], ['Stay']] : [['Back', null, 'gold']], 'gatebox');
   }
   /** Die Hand auf dem Altar: sagt, wie weit man ist */
-  const HAND = [[0.05, 'Baba sleeps', 'Eleven faces, all eyes closed. One of them is smiling.'], [0.25, 'Baba dreams', '“I felt a door open. Was that you?”'], [0.5, 'Baba listens', '“You are late. Everybody is. Sit down.”'], [0.75, 'Baba wakes', '“I can see your face now. You look like the last one.”'], [0.999, 'Baba watches', '“Almost. Do not look away from me.”'], [2, 'Baba is open', '“The gate behind you is not locked. It never was.”']];
+  const HAND = [[0.05, 'Mary sleeps', 'Her eyes are closed. Her lips move, as if she were counting.'], [0.25, 'Mary dreams', '“I felt a door open. Was that you?”'], [0.5, 'Mary listens', '“You are late. Everybody is. Sit down.”'], [0.75, 'Mary wakes', '“I can see your face now. You look like the last one.”'], [0.999, 'Mary watches', '“Almost. Do not look away from me.”'], [2, 'Mary is open', '“The gate behind you is not locked. It never was.”']];
   function askHand() {
     const p = G.progress(), [, name, line] = HAND.find(([x]) => p < x), g = G.riseLevels(); snd('hand');
-    if (g < 1) { modal(`<div class="frame3d" data-emblem="hand" data-v="${p.toFixed(2)}">${handSvg(p)}</div><h3>${name}</h3><p class="speech">${line}</p><p>It is <b>${Math.floor(p * 100)} %</b> awake. Gather <b>${G.fmt(G.nextRiseAt())} signals</b> in one run, then Baba can revive you and give you a random artifact.</p>${medals()}`, [['Artifacts', () => setTab('relics')], ['Close', null, 'gold']], 'handbox'); return; }
+    if (g < 1) { modal(`<div class="frame3d" data-emblem="hand" data-v="${p.toFixed(2)}">${handSvg(p)}</div><h3>${name}</h3><p class="speech">${line}</p><p>She is <b>${Math.floor(p * 100)} %</b> awake. Gather <b>${G.fmt(G.nextRiseAt())} signals</b> in one run, then Mary can revive you and give you a random artifact.</p>${medals()}`, [['Artifacts', () => setTab('relics')], ['Close', null, 'gold']], 'handbox'); return; }
     modal(`<div class="frame3d" data-emblem="hand" data-v="1">${handSvg(1)}</div><h3>Revive</h3><p class="speech">“Give me everything. I will give it back, only stronger.”</p><p class="gabe"><b>1 random artifact</b></p><p>It gets ${plural(g, 'level')} at once, and everything gets ${num1(ART.grow ** g)} times stronger forever. Next level at ${G.fmt(G.nextRiseAt())} signals.</p><div class="tausch"><p style="--q:#ff9a8a"><b>It takes</b>Signals, keeper level, machines, upgrades, rooms</p><p style="--q:#b8f08a"><b>You keep</b>Objects, artifacts, door bonus</p></div>`,
       [['Revive', () => G.reboot(), 'gold'], ['Artifacts', () => setTab('relics')], ['Not yet']], 'handbox');
   }
@@ -313,7 +313,7 @@ export function startGame(H) {
   // Trophäen erscheinen nacheinander als goldene Plakette oben rechts. Kommen viele auf einmal, geht es schneller
   const cups = []; let cupOn = false;
   function nextCup() {
-    if (cups.length && document.body.classList.contains('rite')) { cupOn = true; setTimeout(nextCup, 300); return; }      // nicht über den Neustart bei Baba legen
+    if (cups.length && document.body.classList.contains('rite')) { cupOn = true; setTimeout(nextCup, 300); return; }      // nicht über den Neustart bei Maria legen
     const a = cups.shift(), e = $('cup'); if (!a) { cupOn = false; return; }
     cupOn = true; e.querySelector('i').textContent = a.e; e.querySelector('b').textContent = a.n; e.querySelector('span').textContent = a.d + ' · +1 % on everything';
     e.setAttribute('aria-hidden', 'false'); e.classList.add('on'); snd('trophy'); setTimeout(() => { e.classList.remove('on'); e.setAttribute('aria-hidden', 'true'); setTimeout(nextCup, 420); }, cups.length > 1 ? 1700 : 4200);
@@ -396,7 +396,7 @@ export function startGame(H) {
   else if (away) modal(`<h3>While you were away</h3><p>The machines kept sending for ${Math.floor(away.away / 60)} minutes.</p><p class="big">+${G.fmt(away.g)} signals</p>`, [['Continue']]);
   if (G.converted && G.S.clicks) modal(`<h3>New rules</h3><p>The values work differently now. Your rooms, machines and objects are still here, objects kept their strength.</p><p>New under Upgrades: your own keeper level and four abilities.</p>`, [['Continue', null, 'gold']]);
   if (G.calmed && G.S.clicks && !G.changed) modal('<h3>New balance</h3><p>Your signals and artifacts were converted, you are as far from the next door as before.</p><p>Every artifact level now makes everything stronger. Seals are gone.</p>', [['Continue', null, 'gold']]);
-  if (G.changed && G.S.clicks) modal(`<h3>New rules</h3><p>There are no relics any more. Every revival at Baba now brings one random artifact, new or stronger than before.</p><p>Your artifacts keep their levels, and each level is worth more.${G.changed.incense ? ` Your unused relics became ${G.changed.incense} incense.` : ''}</p><p>Bosses give signals or leave a package with an object.</p>`, [['Continue', null, 'gold']]);
+  if (G.changed && G.S.clicks) modal(`<h3>New rules</h3><p>There are no relics any more. Every revival at Mary now brings one random artifact, new or stronger than before.</p><p>Your artifacts keep their levels, and each level is worth more.${G.changed.incense ? ` Your unused relics became ${G.changed.incense} incense.` : ''}</p><p>Bosses give signals or leave a package with an object.</p>`, [['Continue', null, 'gold']]);
   addEventListener('pagehide', G.save); document.addEventListener('visibilitychange', () => { if (document.hidden) G.save(); }); setInterval(G.save, 15e3);
 
   const coach = startTutorial({ busy: () => queue.length > 0 }); let uiT = 0, slow = 0, last = Date.now();

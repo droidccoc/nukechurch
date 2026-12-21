@@ -32,7 +32,7 @@ export function buildLoader() {
   const N = 46, bits = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.022, 0), new THREE.MeshBasicMaterial(), N), o = new THREE.Object3D(), halo = glowPoints(scene, [v3(0, 0, -0.2)], 0xffffff, 5.5, 0.2); bits.frustumCulled = false; scene.add(bits);
   const set = (r) => { if (!sets.has(r) && r === 0) { const root = new THREE.Group(), box = document.createElement('div'); setLetters(box, 'Nukechurch', 'logo', { max: 640, maxH: 90, tall: 0.5, margin: 0 }); const facade = buildFacade(uTime, box.querySelector('canvas')); root.add(facade.g); facade.g.position.set(0, -1.24, -0.3); const outside = buildOutside(uTime); root.add(outside.g); scene.add(root); sets.set(0, { root, facade, outside }); } if (!sets.has(r)) { const root = new THREE.Group(), portal = makePortal(r, uTime), keeper = makeKeeper(r, uTime); portal.g.scale.setScalar(2.5); portal.g.position.set(0, 0.05, -0.35); keeper.man.scale.setScalar(1.75); root.add(portal.g, keeper.man); scene.add(root); sets.set(r, { root, portal, keeper }); } return sets.get(r); };
   let cur = null, room = 2, t0 = 0, shown = 0, fly = 0, min = 1, bye = false, rite = null;
-  // Beim Verlassen der Kirche werden Himmel und Boden warm. Die Wiederbelebung spielt bei Baba in der Kirche, siehe ritus.js
+  // Beim Verlassen der Kirche werden Himmel und Boden warm. Die Wiederbelebung spielt bei Maria in der Kirche, siehe ritus.js
   const tone = new THREE.Color('#ffb38a'), night = new THREE.Color('#8f7cf0');
   return {
     scene, camera, goal: 0,

@@ -1,5 +1,5 @@
 // Kleines Tutorial: eine Sprechblase führt durch die ersten Minuten und umrandet, was man antippen soll. Sie hält nichts auf,
-// jeder Schritt geht von selbst weiter, sobald er getan ist, oder mit „Next“. Zwei Hinweise kommen später genau einmal: zum ersten Boss und zu Baba.
+// jeder Schritt geht von selbst weiter, sobald er getan ist, oder mit „Next“. Zwei Hinweise kommen später genau einmal: zum ersten Boss und zu Maria.
 // Stand im Spielstand: S.tut = Schritt (DONE = fertig), S.tips = schon gezeigte Hinweise.
 import * as G from './spiel.js';
 import { TRIAL, inRoom } from './daten.js';
@@ -25,7 +25,7 @@ const STEPS = [
 ];
 const TIPS = [
   { id: 'trial', when: () => mode() === 'room' && G.S.seals === 0 && G.trialReady(), text: () => `Your first boss is waiting. Careful with mistakes: the first one ends the fight with ${pct(0)}, the second with ${pct(1)}, the third always.`, at: ['#trialBtn'] },
-  { id: 'baba', when: () => ['room', 'idle'].includes(mode()) && G.S.reboots === 0 && G.riseLevels() >= 2, text: 'Baba can revive you. He stands at the far end of the church. You start over there, but you get a random artifact that makes every new run stronger.', at: ['#relicBtn', '#homeBtn'] },
+  { id: 'baba', when: () => ['room', 'idle'].includes(mode()) && G.S.reboots === 0 && G.riseLevels() >= 2, text: 'Mary can revive you. She stands at the far end of the church. You start over there, but you get a random artifact that makes every new run stronger.', at: ['#relicBtn', '#homeBtn'] },
 ];
 /* ================================================== */
 

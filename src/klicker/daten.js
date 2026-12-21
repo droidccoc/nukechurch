@@ -198,7 +198,7 @@ export const TAP = { node: 1, finish: 2.5, perfect: 1.5, life: 3, gold: 0.12, sw
 export const ALTAR = { boost: 3, slots: [0, 8, 16], charge: { common: 6, rare: 7, epic: 9, legendary: 11 }, power: { common: 6, rare: 10, epic: 16, legendary: 25 } };   // slots = so viele Objekte braucht man für Platz 1, 2, 3
 
 /* ============ NEUSTART, RELIQUIEN, ARTEFAKTE ============ */
-/* Wiederbelebung bei Baba: ab REBOOT_AT Signalen in einem Durchlauf. Jede bringt genau ein zufälliges Artefakt, ein neues oder ein schon gefundenes, das dann stärker wird.
+/* Wiederbelebung bei Maria: ab REBOOT_AT Signalen in einem Durchlauf. Jede bringt genau ein zufälliges Artefakt, ein neues oder ein schon gefundenes, das dann stärker wird.
    Es steigt um eine Stufe je RISE.per Frequenzen (also je Zehnfaches an Signalen) über der Marke der letzten Wiederbelebung, am Anfang ab RISE.from. Wer weiter kommt, bekommt mehr Stufen auf einmal.
    fresh = Wahrscheinlichkeit für ein neues, solange welche fehlen
    steady: Wer wieder so weit kommt wie beim letzten Mal, bekommt immer mindestens eine Stufe je steady Zehnerpotenzen. Die Marke steigt dabei um push solcher Schritte je Stufe.

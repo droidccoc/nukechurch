@@ -358,12 +358,12 @@ body[data-ort="11"]{--rc:16px;--rf:16px;--rm:repeating-radial-gradient(120% 60% 
 [data-coach]{outline:3px solid #ffd970!important;outline-offset:4px;animation:coachHere 1.1s infinite alternate}@keyframes coachHere{to{outline-color:#fff;outline-offset:8px}}
 @media (prefers-reduced-motion:reduce){[data-coach]{animation:none}}
 /* ==== Aufgeräumte Kirche: was wo zu sehen ist ==== */
-/* Neustart bei Baba und der Flug in einen Raum: alles weg */
+/* Neustart bei Maria und der Flug in einen Raum: alles weg */
 #top,#bottom,#hud,#drawer,#side,#doors,.sign,#coach{transition:opacity .3s,visibility .3s}
 body:is(.rite,.entering) :is(#top,#bottom,#hud,#drawer,#side,#doors,.sign,#coach,#shopPanel,#meter,#combo,#toast){opacity:0!important;visibility:hidden!important;pointer-events:none!important}
 /* Bei den Türen: nur Namen und Wächter, dazu die Pfeile und der Zähler */
 body[data-mode=idle]:is([data-place=doors],[data-place=aisle]) :is(#drawer,#hud .pill,#side){display:none!important}
-/* Knöpfe je Ort: Play und Päckchen vorn, Relics bei Baba, Objects am Pult im Keller */
+/* Knöpfe je Ort: Play und Päckchen vorn, Relics bei Maria, Objects am Pult im Keller */
 #playBtn{--a:#dcf58a;--b:#8fbf1c;--c:#33560a}body:not([data-mode=idle].play[data-place=package]) #playBtn,body:not([data-mode=idle].play[data-place=baba]) #relicBtn,body:not(.atDesk) #objBtn{display:none}
 body.play #playBtn{height:60px;width:min(300px,74vw)}body.play #playBtn .txt{font-size:1.4rem}
 body[data-mode=idle].play #openBtn:not(.wait){--a:#ffd9a0;--b:#f0701e;--c:#7a1c10;height:50px;width:min(250px,64vw)}body[data-mode=idle].play #openBtn:not(.wait) .knob{width:36px;height:36px}body[data-mode=idle].play #openBtn:not(.wait) .txt{font-size:1.02rem;padding-left:48px}

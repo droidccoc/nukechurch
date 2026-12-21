@@ -1,6 +1,6 @@
-// Der Altar ganz hinten in der Kirche mit Baba darauf (heiliger.js, im Code heißt er noch hand).
-// Je weiter man im Spiel ist, desto öfter öffnet er die Augen und Hände. Reicht es für eine Wiederbelebung, bleibt er wach und leuchtet. Die Animation dazu steht in ritus.js.
-// Für jeden offenen Raum brennt eine Kerze und kommt ein Reif dazu.
+// Der Altar ganz hinten in der Kirche mit Maria darauf (heiliger.js, im Code heißt sie noch hand).
+// Je weiter man im Spiel ist, desto öfter öffnet sie die Augen und breitet die Arme aus. Reicht es für eine Wiederbelebung, bleibt sie wach und leuchtet. Die Animation dazu steht in ritus.js.
+// Für jeden offenen Raum brennt eine Kerze.
 import * as THREE from '../raum/three-raum.js';
 import { glowPoints, lancetPath, mergeParts, pipe, shine, v3 } from '../raum/formen.js';
 import { FLOOR_Y } from '../raum/kirche.js';
@@ -10,7 +10,7 @@ import { irisMaterial, kaleidoscope } from '../raum/muster.js';
 import { buildRite } from './ritus.js';
 
 /* ============ HIER STELLST DU DEN ALTAR EIN ============ */
-const ALTAR = { z: -35.6, size: 2.55, cycle: 13 };            // Lage im Gang, Größe der Hand, Sekunden von einem Öffnen zum nächsten
+const ALTAR = { z: -35.6, size: 2.75, cycle: 13 };            // Lage im Gang, Größe der Hand, Sekunden von einem Öffnen zum nächsten
 /* ======================================================= */
 const { lerp, smoothstep, clamp } = THREE.MathUtils, TOP = FLOOR_Y + 2.05;
 /** Wie offen die Hand gerade ist, 0 bis 1. p = Fortschritt im Spiel: am Anfang blinzelt sie nur kurz, am Ende ist sie fast immer offen */
@@ -27,7 +27,6 @@ export function buildAltar(scene) {
   const candles = ROOMS.slice(2).map((R, i) => { const a = -1.25 + (i / 7) * 2.5 + (i > 3 ? 0.12 : -0.12), x = Math.sin(a) * 1.9, z = Math.cos(a) * 1.5, h = 0.55 + (i % 3) * 0.16; add(mergeParts([new THREE.CylinderGeometry(0.07, 0.085, h, 9).translate(x, y(0.7) + h / 2, z), new THREE.CylinderGeometry(0.13, 0.1, 0.06, 10).translate(x, y(0.73), z)]), shine('clay')); const m = new THREE.MeshBasicMaterial({ color: '#1a1430' }), flame = add(new THREE.SphereGeometry(0.06, 8, 8).scale(0.8, 1.8, 0.8), m); flame.position.set(x, y(0.7) + h + 0.1, z); return { m, flame, c: new THREE.Color(R.color), glow: glowPoints(root, [v3(x, y(0.7) + h + 0.12, z)], R.color, 1, 0) }; });
   // Die Hand: erst grauer Stein, wird mit dem Fortschritt zu Porzellan mit Gold
   const stone = new THREE.MeshStandardMaterial({ color: '#6a6880', roughness: 0.85, metalness: 0.05, flatShading: true }), hand = makeEyeHand(stone), arm = hand.arm; root.add(arm); arm.scale.setScalar(ALTAR.size); const skins = hand.skins, uTime = { value: 0 }, uHot = { value: 0 }, pearlSkin = irisMaterial(uTime, { value: 0.003 }, uHot, 7);      // schillernde Haut wie in den Räumen
-  const bands = ROOMS.slice(2).map((R, i) => { const m = add(new THREE.TorusGeometry(0.138 + i * 0.003, 0.01, 7, 28).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: R.color }), arm); m.position.y = -0.5 - i * 0.021; const [a, b, z0] = hand.girth(m.position.y), R0 = 0.138 + i * 0.003; m.scale.set((a + 0.005) / R0, 1, (b + 0.005) / R0); m.position.z = z0; return m; });
   // Hinter der Hand wie in den Räumen: zwei Kaleidoskope drehen gegeneinander, ein Perlenkranz, drei Blütenkränze aus Spitzbögen, Lichtkegel
   const VEIL = [[0, '#0c0620'], [0.28, '#3a1a7a'], [0.55, '#c85ab8'], [0.8, '#ffcf6a'], [1, '#fff8e0']], cy = TOP + 2.5;
   const back = add(new THREE.CircleGeometry(1.5, 56), new THREE.MeshBasicMaterial({ map: kaleidoscope(220, VEIL, 5.3), color: 0x9a98b0, fog: false })), inner = add(new THREE.CircleGeometry(0.82, 44), new THREE.MeshBasicMaterial({ map: kaleidoscope(160, VEIL, 9.1), color: 0xb8b0c8, fog: false }));
@@ -41,7 +40,7 @@ export function buildAltar(scene) {
   let open = 0, alive = -1, was = 0;
   return {
     hit,
-    /** Neustart: rite.play(Stufen), siehe ritus.js. Baba macht mit */
+    /** Neustart: rite.play(Stufen), siehe ritus.js. Maria macht mit */
     rite,
     get open() { return open; }, z: ALTAR.z,
     /** p = Fortschritt 0 bis 1, rooms = offene Räume (0 bis 8), near = wie nah man davorsteht (0 bis 1), ready = Neustart möglich */
@@ -50,10 +49,10 @@ export function buildAltar(scene) {
       let want = openness(t * (near > 0.6 ? 1.3 : 1), Math.min(1, p + (near > 0.6 ? 0.15 : 0))); if (ready) want = Math.max(want, 0.86 + Math.sin(t * 2.2) * 0.1);
       rite.update(t, dt); if (rite.on) want = rite.open; hand.flare = rite.flare;
       open += (want - open) * Math.min(1, dt * (rite.on ? 8 : 3.2));
-      hand.curl(1 - open, (i) => Math.sin(t * 1.1 + i * 0.9) * 0.05 * open); const shake = rite.shake * 0.05; arm.position.set((Math.random() - 0.5) * shake, TOP + 0.66 * ALTAR.size + Math.sin(t * 0.7) * 0.05 + (Math.random() - 0.5) * shake + rite.lift - rite.tuck * 0.66 * ALTAR.size, 0.1); { const k = ALTAR.size * (1 - rite.tuck); arm.scale.set(k * (1 + rite.jelly), k * (1 - rite.jelly), k * (1 + rite.jelly)); } arm.rotation.set(0.04 + open * 0.06, Math.sin(t * 0.33) * 0.14, Math.sin(t * 0.47) * 0.04);
+      hand.curl(1 - open, (i) => Math.sin(t * 1.1 + i * 0.9) * 0.05 * open); const shake = rite.shake * 0.05; arm.position.set((Math.random() - 0.5) * shake, TOP + 0.66 * ALTAR.size + Math.sin(t * 0.7) * 0.05 + (Math.random() - 0.5) * shake + rite.lift - rite.tuck * 0.66 * ALTAR.size, 0.1); { const k = ALTAR.size * (1 - rite.tuck); arm.scale.setScalar(k); } arm.rotation.set(0.04 + open * 0.06, Math.sin(t * 0.33) * 0.14, Math.sin(t * 0.47) * 0.04);
       const shut = 1 - smoothstep(open, 0.12, 0.42); hand.look(t, shut); hand.red.material.color.setRGB(0.88, 0.1, 0.14).multiplyScalar(0.55 + 0.45 * Math.sin(t * (ready ? 5 : 1.6)) * open);
       const stage = 1; if (stage !== alive) { alive = stage; skins.forEach((m) => { m.material = stage ? pearlSkin : stone; }); } stone.color.setRGB(lerp(0.34, 0.75, p * 2), lerp(0.33, 0.68, p * 2), lerp(0.44, 0.72, p * 2));
-      bands.forEach((m, i) => { m.visible = i < rooms; }); candles.forEach((c, i) => { const on = i < rooms ? (0.85 + 0.15 * Math.sin(t * 11 + i * 2)) * (1 - THREE.MathUtils.clamp(rite.dark * 3 - i * 0.2, 0, 1)) : 0; c.m.color.set('#1a1430').lerp(c.c, on); c.flame.scale.y = 1 + (on ? Math.sin(t * 9 + i) * 0.15 : -0.5); c.glow.material.opacity = on * 0.4; });
+      candles.forEach((c, i) => { const on = i < rooms ? (0.85 + 0.15 * Math.sin(t * 11 + i * 2)) * (1 - THREE.MathUtils.clamp(rite.dark * 3 - i * 0.2, 0, 1)) : 0; c.m.color.set('#1a1430').lerp(c.c, on); c.flame.scale.y = 1 + (on ? Math.sin(t * 9 + i) * 0.15 : -0.5); c.glow.material.opacity = on * 0.4; });
       uTime.value = t; uHot.value = open * (ready ? 0.6 : 0.25); back.rotation.z = -t * 0.04 - open * 0.3; inner.rotation.z = t * 0.07; petals.forEach((q, i) => { q.rotation.z = t * (i ? -0.16 : 0.1) * (1 + open); q.scale.setScalar(1 + Math.sin(t * 1.4 + i) * 0.02 + open * 0.05); }); edge.rotation.z = t * 0.02; orbs.rotation.z = Math.sin(t * 0.3) * 0.04; beams.rotation.z = Math.sin(t * 0.5) * 0.2; beams.material.opacity = 0.03 + open * 0.07;
       aura.rotation.z = -t * 0.05; aura.scale.setScalar(clamp(0.35 + p * 0.75, 0.35, 1.1)); rays.visible = p > 0.2; rim.visible = p > 0.05; const glow = ready || rite.on ? 0.8 : p; light.intensity = open * (4 + glow * 16) + rite.flare * 14; halo.material.opacity = Math.min(0.6, open * (0.05 + glow * 0.22) + rite.flare * 0.16);
       const opened = open > 0.4 && was <= 0.4; was = open; return opened && !rite.on;

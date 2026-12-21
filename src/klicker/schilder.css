@@ -15,7 +15,7 @@
 .boss:is(.next,.on){border-image-source:var(--platteAn)!important}.boss.on{filter:brightness(1.12)}.bosses h5{color:var(--hell)}
 /* Balken in der Anzeige */
 :is(.vow i,.mile i,#meter i){border:1px solid #80607a!important;background:linear-gradient(#fff6ee,#f0a0dc 60%,#a04a9c) 0/calc(100%*var(--p)) 100% no-repeat,#0d0616!important}
-/* Bildnisse von Baba, Tor und Bossen: Ring aus Rippenschlauch */
+/* Bildnisse von Maria, Tor und Bossen: Ring aus Rippenschlauch */
 .frame3d{padding:10px;background:repeating-conic-gradient(#fff4ec 0 1.4deg,#c6a8a8 1.4deg 2.6deg,#5d4068 2.6deg 4deg);box-shadow:0 0 0 2px #0d0616,0 0 0 4px #80607a,0 0 0 5px #0d0616,0 0 20px rgba(200,120,210,.35)}.frame3d::after{inset:10px;box-shadow:0 0 0 2px #0d0616}
 #modal .speech{color:#ffd9ee}
 

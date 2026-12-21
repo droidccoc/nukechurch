@@ -247,7 +247,7 @@ const buehne = buildStage({ church: church.scene, crypt: crypt.scene, front: sce
 const target = new THREE.Mesh(new THREE.SphereGeometry(1.3, 12, 8)); target.visible = false; holder.add(target);   // Trefferfläche des Päckchens
 const doors = buildDoors(church.scene, (r) => ({ open: r < G.openRooms(), known: r <= G.S.rooms || G.peek, ready: r === G.S.rooms && G.S.signals >= G.doorPrice() }), church.shared);   // Türen in alle Räume
 const altar = buildAltar(church.scene);     // Hand mit Auge ganz hinten
-let nave = 0, naveTo = 0;                   // Station im Gang der Kirche: 0 = Päckchen, umgedreht das große Tor, dann die Türpaare, zuletzt Baba
+let nave = 0, naveTo = 0;                   // Station im Gang der Kirche: 0 = Päckchen, umgedreht das große Tor, dann die Türpaare, zuletzt Maria
 /* Gehen und Umdrehen nur mit Wischen, in der Kirche und in der Krypta gleich: nach unten ziehen geht in Blickrichtung, nach oben rückwärts,
    Umdrehen kann man sich nur beim Päckchen, dort steht hinter einem das große Tor. yaw = Blickwinkel, 0 = nach vorn, PI = umgedreht */
 const WALK = { px: 0.008, flick: 22, turn: 0.2, touch: 0.016, fling: 1.8, far: 5 };              // Stationen je Bildpunkt, kürzester Wisch für eine Station, Anteil der Drehung, ab dem sie zu Ende läuft. In der Krypta mit dem Finger: Stationen je Bildpunkt, Schwung beim Loslassen (Stationen je Bildpunkt und Millisekunde), höchstens so viele
@@ -677,7 +677,7 @@ async function loadHome(from) {
   setTimeout(() => { $('blende').classList.remove('on'); moving = false; setTimeout(() => $('blende').classList.remove('flash'), 300); }, 60);
 }
 
-/* ---------- Neustart bei Baba, und das Ende auf dem Ladebildschirm (performRite in laden.js) ---------- */
+/* ---------- Neustart bei Maria, und das Ende auf dem Ladebildschirm (performRite in laden.js) ---------- */
 const pauseFor = (ms) => new Promise((f) => setTimeout(f, ms));
 /** Blendet aus der laufenden Ansicht in den Ladebildschirm über */
 async function stageRite(title, style) {
@@ -692,8 +692,8 @@ function endRite(then) {
   $('laden').classList.remove('on'); document.body.classList.remove('outside'); $('blende').classList.add('flash', 'on'); nave = naveTo = 0; yaw = yawTo = 0; show('top', true); show('bottom', true); backToIdle(); packT = clock.elapsedTime; buehne.enter(0); game.renderAll(true);
   setTimeout(() => { $('blende').classList.remove('on'); moving = false; then?.(); setTimeout(() => $('blende').classList.remove('flash'), 300); }, 60);
 }
-/* Wiederbelebung: Baba macht sie am Altar (src/klicker/ritus.js). Solange sind alle Knöpfe weg */
-const RITE_TEXT = ['The candles go out.', 'Baba breathes everything in.', 'What was holy blooms again.'];
+/* Wiederbelebung: Sie spielt bei Maria am Altar (src/klicker/ritus.js). Solange sind alle Knöpfe weg */
+const RITE_TEXT = ['The candles go out.', 'Mary gathers every signal.', 'What was holy blooms again.'];
 async function rebootRite(g, then, prize = '') {
   const until = async (ok, tries = 400) => { while (!ok() && tries-- > 0) await pauseFor(50); };
   if (mode === 'room' || mode === 'crypt') { goRoom(0); await until(() => mode === 'idle' && !moving); }               // der Autopilot startet auch aus einem Raum
