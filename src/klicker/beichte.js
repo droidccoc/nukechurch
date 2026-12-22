@@ -1,55 +1,77 @@
-// Rechts vom Startplatz, in einer Kammer wie die Räume (kammer.js): Dort steht Schwester Hesper und sagt die täglichen Quests an. Er steht im vorderen Bild wie das Päckchen,
-// seine Mitte liegt bei (0, 0, 0), man schaut aus +z darauf. Harte PS2-Flächen, Rahmen aus Knochen und Gold wie die Türen in der Kirche.
+// Rechts vom Startplatz, in einer Tiefsee-Kammer (kammer.js): Dort schwebt Schwester Hesper, ein gläserner Tintenfisch (nach einem Bild des Nutzers),
+// und hält mit zwei Armen das Quest-Buch. Durchsichtiger Mantel mit Flossen, innen ein weißer Strang und eine orange Drüse, große Augen,
+// acht Arme mit Häuten dazwischen, orangen Punkten und Saugnäpfen. Mitte bei (0, 0, 0), man schaut aus +z darauf.
 import * as THREE from '../raum/three-raum.js';
 import { mergeParts, v3 } from '../raum/formen.js';
-import { thermalMaterial } from './heiliger.js';
 
-const NUN = 0.95;     // Größe der Schwester: etwas kleiner als der Beichtstuhl, das Buch vor ihr wirkt dadurch groß
-const BOOTH = { w: 3.3, h: 4.7, back: -1.15, front: 0.95, floor: -2.1 };     // Breite, Höhe, Rückwand, Vorderkante, Boden
 const { lerp } = THREE.MathUtils;
+const PAGE = { w: 1.19, h: 0.82 };          // Doppelseite des Buchs; die Seiten legt main.js als HTML darauf
 
 export function buildConfessor() {
-  const g = new THREE.Group(), uTime = { value: 0 }, uHot = { value: 0.15 }, { w, h, back, front, floor } = BOOTH, top = floor + h;
+  const g = new THREE.Group(), uTime = { value: 0 }, add = (to, geo, mat) => { const m = new THREE.Mesh(geo, mat); to.add(m); return m; };
   const lit = (color, emissive = 0) => new THREE.MeshLambertMaterial({ color, flatShading: true, emissive: emissive ? color : 0x000000, emissiveIntensity: emissive });
-  const glow = (color) => new THREE.MeshBasicMaterial({ color });
-  const add = (to, geo, mat) => { const m = new THREE.Mesh(geo, mat); to.add(m); return m; };
-  const bone = lit(0xd9c8bd), gold = lit(0xe0b050, 0.25), wood = lit(0x2a1838), dark = glow(0x0b0612);
-
-  // Schwester Hesper: Kutte, Kapuze ohne Gesicht, zwei glühende Augen, in den Händen die Rolle mit den Quests
-  const nun = new THREE.Group(); nun.position.set(0, -1.98 * (1 - NUN), -0.15); nun.scale.setScalar(NUN); g.add(nun);
-  const robe = new THREE.LatheGeometry([[0, floor + 0.12], [0.82, floor + 0.12], [0.74, -1.4], [0.58, -0.6], [0.5, -0.05], [0.4, 0.3], [0.16, 0.5]].map(([x, y]) => new THREE.Vector2(x, y)), 12);
-  add(nun, robe, lit(0x4a3480));
-  add(nun, mergeParts([new THREE.TorusGeometry(0.54, 0.035, 5, 20).rotateX(Math.PI / 2).translate(0, -0.25, 0), new THREE.TorusGeometry(0.8, 0.04, 5, 24).rotateX(Math.PI / 2).translate(0, floor + 0.2, 0), ...[0, 1, 2, 3, 4, 5].map((k) => new THREE.SphereGeometry(0.035, 6, 4).translate(0.22 + Math.sin(k * 0.5) * 0.04, -0.35 - k * 0.12, 0.6 - k * 0.012)), new THREE.BoxGeometry(0.03, 0.14, 0.02).translate(0.24, -1.1, 0.59), new THREE.BoxGeometry(0.09, 0.03, 0.02).translate(0.24, -1.08, 0.59)]), gold);       // Gürtel, Saum und Rosenkranz
-  add(nun, new THREE.CylinderGeometry(0.2, 0.44, 1.9, 8, 1, true).translate(0, -0.95, 0.3).scale(1, 1, 0.6), lit(0xe8e0ee));          // weißes Skapulier vorne
-  const head = new THREE.Group(); head.position.set(0, 0.78, 0.05); nun.add(head);
-  add(head, new THREE.SphereGeometry(0.44, 12, 9, Math.PI / 2 + 0.75, Math.PI * 2 - 1.5, 0, Math.PI * 0.68).scale(1, 1.2, 1), new THREE.MeshLambertMaterial({ color: 0x3a2668, flatShading: true, side: THREE.DoubleSide }));
-  add(head, new THREE.SphereGeometry(0.3, 10, 8).scale(0.9, 1.15, 0.7).translate(0, -0.06, 0.05), dark);
-  add(head, new THREE.TorusGeometry(0.33, 0.05, 6, 16, Math.PI * 1.1).rotateZ(-Math.PI * 0.05).translate(0, -0.02, 0.2), lit(0xe8e0ee));         // weißer Rand der Haube
-  const eyeMat = glow(0xffcf6a), eyes = [-1, 1].map((s) => add(head, new THREE.SphereGeometry(0.045, 8, 6).scale(1.5, 1, 0.6).translate(s * 0.1, 0.02, 0.27), eyeMat));
-  // Sie hält das Quest-Buch offen vor sich, die Seiten liegen leer da: Den Text legt main.js als HTML genau darauf (wie beim Buch in der Krypta)
-  const skin = thermalMaterial(uTime, uHot, 0.3), book = new THREE.Group(); book.position.set(0, 0.12, 0.55); book.rotation.x = -0.22; g.add(book); book.updateMatrixWorld();
-  const PAGE = { w: 1.19, h: 0.82 };
-  add(book, new THREE.BoxGeometry(PAGE.w + 0.1, PAGE.h + 0.09, 0.05).translate(0, 0, -0.035), lit(0x5a1428));
-  add(book, mergeParts([-1, 1].flatMap((sx) => [-1, 1].map((sy) => new THREE.BoxGeometry(0.1, 0.1, 0.06).translate(sx * (PAGE.w / 2 + 0.01), sy * (PAGE.h / 2 + 0.01), -0.03)))), gold);
-  add(book, mergeParts([-1, 1].map((sx) => new THREE.BoxGeometry(PAGE.w / 2, PAGE.h, 0.03).translate(sx * PAGE.w / 4, 0, 0))), lit(0xf2e2bc));
-  add(book, new THREE.BoxGeometry(0.035, 0.3, 0.01).translate(0.12, -PAGE.h / 2 - 0.13, 0.01), glow(0xa0203a));              // Lesezeichen hängt unten heraus
-  [-1, 1].forEach((sx) => {
-    add(book, new THREE.SphereGeometry(0.1, 9, 7).scale(1.05, 1.25, 0.8).translate(sx * (PAGE.w / 2 + 0.08), -0.16, 0.03), skin);
-    const from = v3(sx * 0.42 * NUN, -1.98 * (1 - NUN) + 0.3 * NUN, -0.15 + 0.05 * NUN), to = book.localToWorld(v3(sx * (PAGE.w / 2 + 0.1), -0.13, -0.02)), d = to.clone().sub(from);       // Ärmel von der Schulter zur Hand
-    const sleeve = add(g, new THREE.CylinderGeometry(0.14, 0.09, d.length(), 9, 1, true), lit(0x4a3480)); sleeve.position.copy(from).addScaledVector(d, 0.5); sleeve.quaternion.setFromUnitVectors(v3(0, -1, 0), d.normalize()); sleeve.material.side = THREE.DoubleSide;
+  const glow = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity === 1 });
+  /** Glas wie beim Tintenfisch im Bild: innen fast unsichtbar, an den Rändern hell, ein feiner Schimmer läuft hindurch */
+  const glass = (inner, rim, a) => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTime, uIn: { value: new THREE.Color(inner) }, uRim: { value: new THREE.Color(rim) }, uA: { value: a } },
+    vertexShader: 'varying vec3 vN, vV, vP; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); vV = mv.xyz; vN = normalMatrix * normal; vP = position; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: `uniform vec3 uIn, uRim; uniform float uA, uTime; varying vec3 vN, vV, vP;
+      void main(){ float f = pow(1. - abs(dot(normalize(vN), normalize(-vV))), 1.6), s = .5 + .5 * sin(vP.y * 14. - uTime * 1.5);
+        gl_FragColor = vec4(mix(uIn, uRim, f) + uRim * s * .08, uA + f * .7);
+        #include <colorspace_fragment>
+      }`,
   });
+  const squid = new THREE.Group(); squid.position.set(0, 0, -0.15); g.add(squid);
+  // Mantel mit Flossen, innen Strang und Drüse
+  const mantle = add(squid, new THREE.LatheGeometry([[0, 2.55], [0.12, 2.45], [0.3, 2.15], [0.42, 1.7], [0.44, 1.25], [0.38, 0.95], [0.3, 0.82]].map(([x, y]) => new THREE.Vector2(x, y)), 24).scale(1, 1, 0.8), glass(0x2a1a5a, 0xf0e4ff, 0.12));
+  const fins = [-1, 1].map((s) => { const f = new THREE.Group(); f.position.set(s * 0.36, 2.0, -0.05); squid.add(f);
+    add(f, new THREE.CircleGeometry(0.55, 24).scale(0.8, 1.05, 1).translate(s * 0.4, 0, 0), glass(0x060a30, 0x6a7ad0, 0.5));
+    add(f, mergeParts([[0.62, -0.35], [0.7, 0.15], [0.5, 0.5], [0.3, -0.62]].map(([x, y]) => new THREE.SphereGeometry(0.045, 6, 4).scale(1.4, 1, 0.4).translate(s * x, y, 0.02))), glow(0xff6a2a));
+    return f; });
+  add(squid, new THREE.CylinderGeometry(0.05, 0.08, 1.35, 8).translate(0, 1.65, 0), glow(0xffffff, 0.55));
+  add(squid, new THREE.SphereGeometry(0.1, 10, 8).scale(1, 2.2, 0.8).translate(0, 1.42, 0.06), glow(0xff8a2a, 0.9));
+  add(squid, mergeParts([-1, 1].map((s) => new THREE.TorusGeometry(0.16, 0.025, 5, 16).scale(0.7, 1.6, 1).translate(s * 0.15, 1.75, 0))), glow(0xffffff, 0.3));
+  // Kopf mit großen Augen
+  add(squid, new THREE.SphereGeometry(0.3, 16, 12).scale(1.15, 0.8, 0.9).translate(0, 0.72, 0), glass(0x3a2a6a, 0xffffff, 0.2));
+  const eyeGlow = glow(0xffa070), eyes = [-1, 1].map((s) => { const e = new THREE.Group(); e.position.set(s * 0.2, 0.74, 0.16); squid.add(e);
+    add(e, new THREE.SphereGeometry(0.11, 14, 10), glow(0xe8e0f0)); add(e, new THREE.SphereGeometry(0.075, 12, 8).translate(0, 0, 0.05), eyeGlow); add(e, new THREE.SphereGeometry(0.04, 8, 6).translate(0, 0, 0.1), glow(0x10061a));
+    add(e, new THREE.TorusGeometry(0.11, 0.015, 5, 18), glow(0xff7a3a)); return e; });
+  // Arme: sechs hängen herab, zwei halten das Buch. Dazwischen dünne Häute, darauf orange Punkte und Saugnäpfe
+  const book = new THREE.Group(); book.position.set(0, 0.12, 0.55); book.rotation.x = -0.22; g.add(book); book.updateMatrixWorld();
+  const armMat = glass(0x4a3a8a, 0xf0e0ff, 0.28), spots = [], dots = [];
+  const tube = (pts, r0, r1) => { const curve = new THREE.CatmullRomCurve3(pts), geo = new THREE.TubeGeometry(curve, 40, 1, 7, false), p = geo.attributes.position, c = v3(0, 0, 0), q = v3(0, 0, 0);
+    for (let i = 0; i < p.count; i++) { const u = Math.floor(i / 8) / 40; curve.getPointAt(u, c); q.fromBufferAttribute(p, i).sub(c).multiplyScalar(lerp(r0, r1, u)).add(c); p.setXYZ(i, q.x, q.y, q.z); }
+    geo.computeVertexNormals(); for (let k = 1; k < 30; k++) { const u = k / 30, pt = curve.getPointAt(u); dots.push(pt.x, pt.y, pt.z + lerp(r0, r1, u)); if (k < 12 && k % 3 === 1) spots.push(new THREE.SphereGeometry(0.035, 6, 4).translate(pt.x, pt.y, pt.z + 0.02)); } return geo; };
+  const hang = [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5].map((k, i) => { const x = k * 0.07, out = k * 0.42, len = 1.05 + (i % 3) * 0.18;      // weit gespreizt, damit sie neben dem Buch zu sehen sind
+    return [v3(x, 0.55, -0.05), v3(x + out * 0.45, 0.3, -0.02), v3(x + out, -0.15, 0), v3(x + out * 1.15, -len + 0.35, 0.02), v3(x + out * 0.95 + (k > 0 ? -0.18 : 0.18), -len, 0.06)]; });
+  const arms = hang.map((pts) => { const a = new THREE.Group(); a.position.copy(pts[0]); squid.add(a); add(a, tube(pts.map((p) => p.clone().sub(pts[0])), 0.06, 0.012), armMat); return a; });
+  [-1, 1].forEach((s) => { const to = book.localToWorld(v3(s * (PAGE.w / 2 + 0.06), -0.12, -0.03)).sub(squid.position), from = v3(s * 0.14, 0.55, 0.08);
+    add(squid, tube([from, v3(s * 0.4, 0.25, 0.35), to, to.clone().add(v3(-s * 0.08, 0.08, 0.07))], 0.065, 0.025), armMat); });
+  // Häute zwischen den hängenden Armen, oben breit, nach unten auslaufend
+  { const pos = [], idx = []; for (let i = 0; i < hang.length - 1; i++) { const a = new THREE.CatmullRomCurve3(hang[i]), b = new THREE.CatmullRomCurve3(hang[i + 1]), base = pos.length / 3;
+      for (let k = 0; k <= 10; k++) { const u = (k / 10) * 0.75, p = a.getPointAt(u), q = b.getPointAt(u); pos.push(p.x, p.y, p.z - 0.01, q.x, q.y, q.z - 0.01); if (k) idx.push(base + (k - 1) * 2, base + k * 2, base + (k - 1) * 2 + 1, base + (k - 1) * 2 + 1, base + k * 2, base + k * 2 + 1); } }
+    const web = new THREE.BufferGeometry(); web.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); web.setIndex(idx); web.computeVertexNormals(); add(squid, web, glass(0x3a0a2a, 0xff8ab0, 0.25)); }
+  add(squid, mergeParts(spots), glow(0xff6a2a));
+  { const pts = new THREE.BufferGeometry(); pts.setAttribute('position', new THREE.Float32BufferAttribute(dots, 3)); squid.add(new THREE.Points(pts, new THREE.PointsMaterial({ color: 0xf0e8ff, size: 0.028, transparent: true, opacity: 0.8 }))); }
+  // Das Buch: offen, die Seiten leer, Goldecken und ein Lesezeichen
+  add(book, new THREE.BoxGeometry(PAGE.w + 0.1, PAGE.h + 0.09, 0.05).translate(0, 0, -0.035), lit(0x5a1428));
+  add(book, mergeParts([-1, 1].flatMap((sx) => [-1, 1].map((sy) => new THREE.BoxGeometry(0.1, 0.1, 0.06).translate(sx * (PAGE.w / 2 + 0.01), sy * (PAGE.h / 2 + 0.01), -0.03)))), lit(0xe0b050, 0.25));
+  add(book, mergeParts([-1, 1].map((sx) => new THREE.BoxGeometry(PAGE.w / 2, PAGE.h, 0.03).translate(sx * PAGE.w / 4, 0, 0))), lit(0xf2e2bc));
+  add(book, new THREE.BoxGeometry(0.035, 0.3, 0.01).translate(0.12, -PAGE.h / 2 - 0.13, 0.01), glow(0xa0203a));
   const corners = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([x, y]) => v3(x * PAGE.w / 2, y * PAGE.h / 2, 0.016));
 
   return {
     g,
     /** Die vier Ecken der offenen Doppelseite in Weltkoordinaten: oben links, oben rechts, unten rechts, unten links */
     corners: () => corners.map((c) => book.localToWorld(c.clone())),
-    /** near = 1, wenn man vor ihr steht: Dann nickt sie und die Augen leuchten heller */
+    /** near = 1, wenn man vor ihr steht: Dann leuchten die Augen heller */
     update(t, near = 0) {
       uTime.value = t;
-      nun.rotation.z = Math.sin(t * 0.6) * 0.02; head.rotation.x = 0.12 + Math.sin(t * 2.6) * 0.05 * near; head.rotation.y = Math.sin(t * 0.4) * 0.12;
-      const shut = Math.sin(t * 0.9) > 0.985; eyes.forEach((e) => { e.scale.y = shut ? 0.15 : 1; }); eyeMat.color.setRGB(1, lerp(0.62, 0.86, near), lerp(0.25, 0.5, near));
-     
+      squid.position.y = Math.sin(t * 0.9) * 0.04; mantle.scale.set(1 + Math.sin(t * 1.8) * 0.03, 1, 1 + Math.sin(t * 1.8) * 0.03);
+      fins.forEach((f, i) => { f.rotation.y = (i ? -1 : 1) * (0.3 + Math.sin(t * 2.4) * 0.25); });
+      arms.forEach((a, i) => { a.rotation.z = Math.sin(t * 1.1 + i * 0.8) * 0.07; a.rotation.x = Math.sin(t * 0.8 + i) * 0.05; });
+      eyeGlow.color.setRGB(1, lerp(0.55, 0.78, near) + 0.08 * Math.sin(t * 2), lerp(0.35, 0.55, near));
+      eyes.forEach((e) => { e.rotation.y = Math.sin(t * 0.5) * 0.2; });
     },
   };
 }

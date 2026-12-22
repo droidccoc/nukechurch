@@ -26,7 +26,8 @@ import { quadMatrix } from './klicker/buch.js';
 import { buildCosmos } from './klicker/kosmos.js';
 import { buildChamber } from './klicker/kammer.js';
 import { buildHall } from './klicker/vorhalle.js';
-import { shine } from './raum/formen.js';
+import { bboxUV, lancetPath, shine } from './raum/formen.js';
+import { mirrorPlane } from './raum/spiegel.js';
 import { BYE, OBJECTS, OUTSIDE, ROOMS } from './klicker/daten.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
@@ -179,11 +180,14 @@ let lane = 0, laneTo = 0, laneHold = null, sideNear = 0, nearK = 0;     // sideN
 const spin = (o, a) => { o.rotation.y = a; o.position.copy(LANE.pivot).sub(LANE.pivot.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a)); };
 const confessor = buildConfessor(), questSide = new THREE.Group(); questSide.add(confessor.g); confessor.g.position.set(0, -0.79, -1.33); scene.add(questSide); spin(questSide, 2 * LANE.turn); confessor.g.scale.setScalar(1.6);
 const cosmos = buildCosmos(); scene.add(cosmos.g);               // Kosmos um das Päckchen (Bild des Nutzers), dreht sich mit der Kirche
-// Rechts eine Kammer wie die Räume (violett und rosa) bei Schwester Hesper
-const questRoom = buildChamber(church.shared, { walls: [[0, '#1c0c30'], [2.5, '#4a1c5a'], [5, '#8a3a7a'], [7.5, '#2a1440']], floor: '#3a2a5a', glow: '#ff8ad6', seed: 3.7, veil: [[0, '#1a0a3a'], [0.3, '#6a2aa0'], [0.55, '#ff5ab0'], [0.8, '#ffd08a'], [1, '#ffffff']] }, { y: -1.7, w: 4.6, h: 4.6, front: 1.5, back: -6.6, disc: [0.9, 2.7] });
+// Rechts eine Kammer wie die Räume bei Schwester Hesper, dem gläsernen Tintenfisch
+const questRoom = buildChamber(church.shared, { walls: [[0, '#02040c'], [2.5, '#081030'], [5, '#141a50'], [7.5, '#03050f']], floor: '#0a0e22', glow: '#ff7a3a', seed: 6.2, veil: [[0, '#000008'], [0.35, '#0a1a4a'], [0.6, '#4a2a8a'], [0.82, '#ff7a3a'], [1, '#ffe0c0']] }, { y: -1.7, w: 4.6, h: 4.6, front: 1.5, back: -6.6, disc: [0.9, 2.7] });      // Tiefsee: fast schwarz, Kaleidoskop in Blau und Orange
 questSide.add(questRoom.g);
-{ const desk = new THREE.Mesh(new THREE.CylinderGeometry(1.32, 1.2, 0.5, 18, 1, false, -Math.PI / 2, Math.PI), new THREE.MeshLambertMaterial({ color: 0x3a2458, flatShading: true })); desk.position.set(0, -1.45, -1.3); questSide.add(desk);      // Pult vor Schwester Hesper
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.05, 6, 24, Math.PI).rotateX(Math.PI / 2).rotateY(Math.PI), shine('gold')); rim.position.set(0, -1.2, -1.3); questSide.add(rim); }
+// Tiefsee: Schwebeteilchen treiben langsam nach oben. Fenster an beiden Seiten sind echte Spiegel (wie in der Kirche), je Bild wird eine Seite neu gezeichnet
+const plankton = (() => { const n = 260, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) p.set([(Math.random() - 0.5) * 8.6, -1.7 + Math.random() * 6.5, -6.4 + Math.random() * 7.6], i * 3); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xbfd8ff, size: 0.035, transparent: true, opacity: 0.7, depthWrite: false })); questSide.add(m); return m; })();
+const seaMirrors = [-1, 1].map((s) => { const plane = mirrorPlane(s * 4.57, -s, 'x', 0.5), mat = plane.material({ value: 0 }, s < 0 ? '#ff7a3a' : '#6a8aff', { value: 0.9 }, 0);
+  [-1.9, -4.7].forEach((z) => { const geo = bboxUV(new THREE.ShapeGeometry(lancetPath(1.5, 3.1), 8)); geo.rotateY(-s * Math.PI / 2).translate(s * 4.57, -1.25, z); const m = new THREE.Mesh(geo, mat); questSide.add(m); plane.own.push(m); }); return plane; });
+let seaTurn = 0;
 // Runde Vorhalle um den Startplatz, in den Maßen der Kirche: Bögen zum Gang, zu den Quests, zum Tor und zum Päckchen
 const hall = buildHall(church.shared), hallPivot = new THREE.Group(); hall.g.position.set(0, -1.7, 5.2); hallPivot.add(hall.g); scene.add(hallPivot); spin(hallPivot, LANE.turn);
 const questFov = (aspect) => THREE.MathUtils.radToDeg(2 * Math.atan(Math.max(3.2, 2.16 / aspect) / 2 / 5.65));     // Buch füllt am Handy fast die Breite, quer bleibt ihr Gesicht im Bild
@@ -1195,6 +1199,7 @@ renderer.setAnimationLoop((now) => {
   { const inCrypt = drawCrypt && mode !== 'idle', first = inCrypt && !cryptSeen; cryptSeen = inCrypt; if (drawCrypt && (warmUp > 0 || first || (inCrypt && (!TOUCH || (mirrorTurn = !mirrorTurn))))) crypt.reflect(renderer, camera, closeup, warmUp > 0 || first); }
   if (drawChurch && ['idle', 'reveal'].includes(mode)) { const jump = Math.abs(nave - mirrorAt) > 0.5; mirrorAt = nave; if (jump || !TOUCH || (mirrorTurn = !mirrorTurn)) church.reflect(renderer, camera, turned() > 0.5 && nave < 0.5 ? -1 : nave, jump); } else mirrorAt = -9;      // Spiegel in den Bögen der Kirche
   placeQuestBook(t);
+  if (questSide.visible && Math.abs(lane - 1) < 0.02) { plankton.position.y = (t * 0.05) % 0.5; const m = seaMirrors[seaTurn++ % 2]; (m.stale(renderer) ? seaMirrors : [m]).forEach((q) => q.render(renderer, scene, camera)); }
   renderer.clear();
   if (drawCrypt) renderer.render(crypt.scene, camera);
   if (warmUp > 0) { warmUp--; renderer.clear(); }             // Krypta einmal vorab zeichnen, damit die erste Fahrt nicht ruckelt
