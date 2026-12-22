@@ -718,14 +718,14 @@ function endRite(then) {
   $('laden').classList.remove('on'); document.body.classList.remove('outside'); $('blende').classList.add('flash', 'on'); nave = naveTo = 0; yaw = yawTo = 0; show('top', true); show('bottom', true); backToIdle(); packT = clock.elapsedTime; buehne.enter(0); game.renderAll(true);
   setTimeout(() => { $('blende').classList.remove('on'); moving = false; then?.(); setTimeout(() => $('blende').classList.remove('flash'), 300); }, 60);
 }
-/* Wiederbelebung: Sie spielt bei Maria am Altar (src/klicker/ritus.js). Solange sind alle Knöpfe weg */
-const RITE_TEXT = ['The candles go out.', 'The Seer gathers every signal.', 'What was holy blooms again.'];
+/* Wiederbelebung: Sie spielt beim Seher am Altar (src/klicker/ritus.js). Solange sind alle Knöpfe weg */
+const RITE_TEXT = ['The church sinks into the deep.', 'The Seer gathers every signal.', 'From the deep, everything is born again.'];
 async function rebootRite(g, then, prize = '') {
   const until = async (ok, tries = 400) => { while (!ok() && tries-- > 0) await pauseFor(50); };
   if (mode === 'room' || mode === 'crypt') { goRoom(0); await until(() => mode === 'idle' && !moving); }               // der Autopilot startet auch aus einem Raum
   await until(() => mode === 'idle' && !moving); moving = true; faceFront(); document.body.classList.add('rite'); naveTo = doors.LAST; await until(() => Math.abs(naveTo - nave) < 0.05, 160);
   setLetters($('riteName'), 'Revived', 'headHot', innerWidth > 900 ? { max: 520, maxH: 92, tall: 0.12 } : { max: 310, maxH: 58, tall: 0.1 });
-  const cue = [[0, 0, 'rise'], [1.7, 1, 'stage'], [RITE.pop - 0.03, -1, 'drop'], [RITE.pop + 0.1, 2, 'reboot'], [RITE.pop + 1.7, 3, 'reveal']]; let n = 0;
+  const cue = [[0, 0, 'rise'], [2.2, 1, 'stage'], [RITE.pop - 0.03, -1, 'drop'], [RITE.pop + 0.1, 2, 'reboot'], [RITE.pop + 2.2, 3, 'reveal']]; let n = 0;
   const watch = setInterval(() => { const T = altar.rite.t; while (altar.rite.on && n < cue.length && T >= cue[n][0]) { const [, line, sound] = cue[n++]; if (line >= 0) { $('riteText').textContent = RITE_TEXT[line] || prize; $('riteText').classList.toggle('big', line === 3); $('ritus').classList.add('on'); } else flashLevel = calm.matches ? 0 : 0.75; snd(sound, 2); } }, 40);
   altar.rite.high = camera.aspect > 1 ? 0.08 : 0.42; snd('hand'); await altar.rite.play(g); clearInterval(watch); $('ritus').classList.remove('on'); document.body.classList.remove('rite'); moving = false; then?.();
 }

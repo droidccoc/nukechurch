@@ -313,7 +313,9 @@ Scroll up to walk into the church, down to step back. The Ossuary is behind the 
 Points appear here. Tap one before its ring runs out, that sends signals.|Hier tauchen Punkte auf. Tipp einen an, bevor sein Ring abläuft, das sendet Signale.|Des points apparaissent ici. Tape-les avant que leur anneau ne s’épuise, cela envoie des signaux.
 Every fifth point is a big one. Hits in a row build a combo, a tap beside a point breaks it.|Jeder fünfte Punkt ist groß. Treffer hintereinander bauen eine Kombo auf, danebentippen bricht sie.|Un point sur cinq est gros. Les coups réussis d’affilée forment un combo, taper à côté le casse.
 Keep tapping. The first machine costs {1#} signals, you have {2#}.|Tipp weiter. Die erste Maschine kostet {1} Signale, du hast {2}.|Continue à taper. La première machine coûte {1} signaux, tu en as {2}.
+Close the menu and keep tapping. The first machine costs {1#} signals, you have {2#}.|Schließ das Menü und tipp weiter. Die erste Maschine kostet {1} Signale, du hast {2}.|Ferme le menu et continue à taper. La première machine coûte {1} signaux, tu en as {2}.
 Keep tapping. Your next level costs {1#} signals, you have {2#}.|Tipp weiter. Deine nächste Stufe kostet {1} Signale, du hast {2}.|Continue à taper. Ton prochain niveau coûte {1} signaux, tu en as {2}.
+Close the menu and keep tapping. Your next level costs {1#} signals, you have {2#}.|Schließ das Menü und tipp weiter. Deine nächste Stufe kostet {1} Signale, du hast {2}.|Ferme le menu et continue à taper. Ton prochain niveau coûte {1} signaux, tu en as {2}.
 You can afford a machine. Machines send signals on their own, even while you are away.|Du kannst dir eine Maschine leisten. Maschinen senden von selbst Signale, auch wenn du weg bist.|Tu peux t’offrir une machine. Les machines émettent toutes seules, même en ton absence.
 Now raise yourself, the keeper. Every level makes your taps stronger.|Jetzt verbessere dich selbst, den Wächter. Jede Stufe macht dein Tippen stärker.|Améliore-toi maintenant, toi, le gardien. Chaque niveau renforce tes frappes.
 That is all you need. In the church: swipe down to walk, up to step back. Further in, more doors open for signals.|Mehr brauchst du nicht. In der Kirche: nach unten wischen zum Gehen, nach oben zurück. Weiter hinten öffnen sich mehr Türen für Signale.|C’est tout ce qu’il te faut. Dans l’église : glisse vers le bas pour avancer, vers le haut pour reculer. Plus loin, d’autres portes s’ouvrent contre des signaux.
@@ -585,6 +587,7 @@ Crypt|Krypta|Crypte
 {1}:|{1}:|{1} :
 Artifacts|Artefakte|Artefacts
 Daily quests|Tägliche Quests|Quêtes du jour
+Quests|Quests|Quêtes
 All artifacts|Alle Artefakte|Tous les artefacts
 Revive|Wiederbeleben|Ressusciter
 Revive: +{1}|Wiederbeleben: +{1}|Ressusciter : +{1}
@@ -701,4 +704,6 @@ signals|Signale|signaux
 Finish all three: everything +{1#} % forever.|Schaffst du alle drei: alles für immer +{1} %.|Si tu réussis les trois : tout +{1} % pour toujours.
 Finish all three: everything +{1#} % forever, now +{2#} %.|Schaffst du alle drei: alles für immer +{1} %, jetzt +{2} %.|Si tu réussis les trois : tout +{1} % pour toujours, maintenant +{2} %.
 New ones come at midnight.|Neue kommen um Mitternacht.|De nouvelles arrivent à minuit.
+The church sinks into the deep.|Die Kirche sinkt in die Tiefe.|L’église sombre dans les profondeurs.
+From the deep, everything is born again.|Aus der Tiefe wird alles neu geboren.|Des profondeurs, tout renaît.
 `;
