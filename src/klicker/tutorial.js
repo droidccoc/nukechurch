@@ -25,7 +25,7 @@ const STEPS = [
 ];
 const TIPS = [
   { id: 'trial', when: () => mode() === 'room' && G.S.seals === 0 && G.trialReady(), text: () => `Your first boss is waiting. Careful with mistakes: the first one ends the fight with ${pct(0)}, the second with ${pct(1)}, the third always.`, at: ['#trialBtn'] },
-  { id: 'baba', when: () => ['room', 'idle'].includes(mode()) && G.S.reboots === 0 && G.riseLevels() >= 2, text: 'Mary can revive you. She stands at the far end of the church. You start over there, but you get a random artifact that makes every new run stronger.', at: ['#relicBtn', '#homeBtn'] },
+  { id: 'baba', when: () => ['room', 'idle'].includes(mode()) && G.S.reboots === 0 && G.riseLevels() >= 2, text: 'The Seer can revive you. He stands at the far end of the church. You start over there, but you get a random artifact that makes every new run stronger.', at: ['#relicBtn', '#homeBtn'] },
 ];
 /* ================================================== */
 

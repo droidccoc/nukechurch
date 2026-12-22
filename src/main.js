@@ -719,7 +719,7 @@ function endRite(then) {
   setTimeout(() => { $('blende').classList.remove('on'); moving = false; then?.(); setTimeout(() => $('blende').classList.remove('flash'), 300); }, 60);
 }
 /* Wiederbelebung: Sie spielt bei Maria am Altar (src/klicker/ritus.js). Solange sind alle Knöpfe weg */
-const RITE_TEXT = ['The candles go out.', 'Mary gathers every signal.', 'What was holy blooms again.'];
+const RITE_TEXT = ['The candles go out.', 'The Seer gathers every signal.', 'What was holy blooms again.'];
 async function rebootRite(g, then, prize = '') {
   const until = async (ok, tries = 400) => { while (!ok() && tries-- > 0) await pauseFor(50); };
   if (mode === 'room' || mode === 'crypt') { goRoom(0); await until(() => mode === 'idle' && !moving); }               // der Autopilot startet auch aus einem Raum

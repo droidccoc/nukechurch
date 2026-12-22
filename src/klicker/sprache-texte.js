@@ -216,7 +216,7 @@ Set: {1}|Set: {1}|Série : {1}
 Take off the altar|Vom Altar nehmen|Retirer de l’autel
 Put on the altar|Auf den Altar legen|Poser sur l’autel
 , your best is {1#}.|, dein Bestwert ist {1}.|, ton record est {1}.
-Talk to Mary|Mit Maria sprechen|Parler à Marie
+Talk to the Seer|Mit dem Seher sprechen|Parler au Voyant
 Artifacts {1#} / {2#}|Artefakte {1} / {2}|Artefacts {1} / {2}
 complete|vollständig|complet
 Each brings {1} and {2#} incense. Keep all three and everything gets {3#} % stronger forever. New ones come at midnight.|Jedes bringt {1} und {2} Weihrauch. Hältst du alle drei, wird alles für immer {3} % stärker. Neue gibt es um Mitternacht.|Chacun rapporte {1} et {2} d’encens. Tiens les trois et tout devient {3} % plus fort pour toujours. De nouveaux arrivent à minuit.
@@ -255,25 +255,25 @@ You are completely through. You may go.|Du bist ganz durch. Du darfst gehen.|Tu 
 I only open when you are completely through.|Ich gehe erst auf, wenn du ganz durch bist.|Je ne m’ouvre que quand tu es allé jusqu’au bout.
 Leave the church|Die Kirche verlassen|Quitter l’église
 Stay|Bleiben|Rester
-Mary sleeps|Maria schläft|Marie dort
-Mary dreams|Maria träumt|Marie rêve
-Mary listens|Maria hört zu|Marie écoute
-Mary wakes|Maria wacht auf|Marie s’éveille
-Mary watches|Maria schaut|Marie regarde
-Mary is open|Maria ist offen|Marie est ouverte
+The Seer sleeps|Der Seher schläft|Le Voyant dort
+The Seer dreams|Der Seher träumt|Le Voyant rêve
+The Seer listens|Der Seher hört zu|Le Voyant écoute
+The Seer wakes|Der Seher wacht auf|Le Voyant s’éveille
+The Seer watches|Der Seher schaut|Le Voyant regarde
+The Seer is open|Der Seher ist offen|Le Voyant est ouvert
 I felt a door open. Was that you?|Ich habe gespürt, wie eine Tür aufging. Warst du das?|J’ai senti une porte s’ouvrir. C’était toi ?
 You are late. Everybody is. Sit down.|Du bist spät. Das sind alle. Setz dich.|Tu es en retard. Tout le monde l’est. Assieds-toi.
 I can see your face now. You look like the last one.|Jetzt sehe ich dein Gesicht. Du siehst aus wie der Letzte.|Je vois ton visage maintenant. Tu ressembles au dernier.
 Almost. Do not look away from me.|Fast. Schau nicht weg von mir.|Presque. Ne détourne pas les yeux.
 The gate behind you is not locked. It never was.|Das Tor hinter dir ist nicht verschlossen. Das war es nie.|Le portail derrière toi n’est pas verrouillé. Il ne l’a jamais été.
-She is|Maria ist zu|Marie est éveillée à
+He is|Der Seher ist zu|Le Voyant est éveillé à
 awake. Gather|wach. Sammle|. Rassemble
 {1#} %|{1} %|{1} %
 {1#} signals|{1} Signale|{1} signaux
 +{1#} signals|+{1} Signale|+{1} signaux
 Give me everything. I will give it back, only stronger.|Gib mir alles. Ich gebe es dir zurück, nur stärker.|Donne-moi tout. Je te le rendrai, en plus fort.
 +{1}|+{1}|+{1}
-It takes|Das nimmt sie|Elle prend
+It takes|Das nimmt er|Il prend
 You keep|Das behältst du|Tu gardes
 +10 % tap strength, more gifts|+10 % Tippstärke, mehr Geschenke|+10 % de force de frappe, plus de cadeaux
 Outside|Draußen|Dehors
@@ -302,7 +302,7 @@ New under Upgrades: your own keeper level and four abilities.|Neu unter Upgrades
 Come in. The first room is free.|Komm herein. Der erste Raum ist umsonst.|Entre. La première salle est gratuite.
 The machines in here keep sending {1#} signals per second.|Die Maschinen hier senden weiter {1} Signale pro Sekunde.|Les machines d’ici continuent d’émettre {1} signaux par seconde.
 The candles go out.|Die Kerzen gehen aus.|Les bougies s’éteignent.
-Mary gathers every signal.|Maria nimmt alle Signale zu sich.|Marie recueille tous les signaux.
+The Seer gathers every signal.|Der Seher nimmt alle Signale zu sich.|Le Voyant recueille tous les signaux.
 What was holy stays.|Was heilig war, bleibt.|Ce qui était sacré demeure.
 What was holy blooms again.|Was heilig war, blüht wieder auf.|Ce qui était sacré refleurit.
 The {1} is open|{1} ist offen|{1} est ouvert
@@ -589,7 +589,7 @@ All artifacts|Alle Artefakte|Tous les artefacts
 Revive|Wiederbeleben|Ressusciter
 Revive: +{1}|Wiederbeleben: +{1}|Ressusciter : +{1}
 Revive now: +{1}|Jetzt wiederbeleben: +{1}|Ressusciter maintenant : +{1}
-Revive at Mary|Wiederbeleben bei Maria|Ressusciter auprès de Marie
+Revive at the Seer|Wiederbeleben beim Seher|Ressusciter auprès du Voyant
 {1#} level|{1} Stufe|{1} niveau
 {1#} levels|{1} Stufen|{1} niveaux
 {1#} revival|{1} Wiederbelebung|{1} résurrection
@@ -603,9 +603,9 @@ Level {1#} → {2#}|Stufe {1} → {2}|Niveau {1} → {2}
 {1} →|{1} →|{1} →
 It stays with you through every revival.|Es bleibt dir bei jeder Wiederbelebung.|Il reste avec toi à chaque résurrection.
 1 random artifact|1 zufälliges Artefakt|1 artefact au hasard
-in one run, then Mary can revive you and give you a random artifact.|in einem Durchlauf, dann kann Maria dich wiederbeleben und dir ein zufälliges Artefakt geben.|en une seule partie, puis Marie pourra te ressusciter et te donner un artefact au hasard.
-Mary, at the end of the church, can revive you.|Maria am Ende der Kirche kann dich wiederbeleben.|Marie, au fond de l’église, peut te ressusciter.
-Mary can revive you. She stands at the far end of the church. You start over there, but you get a random artifact that makes every new run stronger.|Maria kann dich wiederbeleben. Sie steht ganz hinten in der Kirche. Dort fängst du neu an, bekommst aber ein zufälliges Artefakt, das jeden neuen Durchlauf stärker macht.|Marie peut te ressusciter. Elle se tient tout au fond de l’église. Tu y recommences à zéro, mais tu reçois un artefact au hasard qui renforce chaque nouvelle partie.
+in one run, then the Seer can revive you and give you a random artifact.|in einem Durchlauf, dann kann der Seher dich wiederbeleben und dir ein zufälliges Artefakt geben.|en une seule partie, puis le Voyant pourra te ressusciter et te donner un artefact au hasard.
+The Seer, at the end of the church, can revive you.|Der Seher am Ende der Kirche kann dich wiederbeleben.|Le Voyant, au fond de l’église, peut te ressusciter.
+The Seer can revive you. He stands at the far end of the church. You start over there, but you get a random artifact that makes every new run stronger.|Der Seher kann dich wiederbeleben. Er steht ganz hinten in der Kirche. Dort fängst du neu an, bekommst aber ein zufälliges Artefakt, das jeden neuen Durchlauf stärker macht.|Le Voyant peut te ressusciter. Il se tient tout au fond de l’église. Tu y recommences à zéro, mais tu reçois un artefact au hasard qui renforce chaque nouvelle partie.
 {1} falls and leaves a package. Open it at the entrance of the church.|{1} fällt und lässt ein Päckchen da. Öffne es oben am Eingang der Kirche.|{1} tombe et laisse un colis. Ouvre-le à l’entrée de l’église.
 {1#} waiting|{1} warten|{1} en attente
 Atom: {1#} signals|Atom: {1} Signale|Atome : {1} signaux
@@ -633,7 +633,7 @@ Revivals: {1#}|Wiederbelebungen: {1}|Résurrections : {1}
 Signals, machines, rooms and artifacts are gone afterwards. Your objects stay.|Signale, Maschinen, Räume und Artefakte sind danach weg. Deine Objekte bleiben.|Signaux, machines, salles et artefacts disparaissent. Tes objets restent.
 Watch the animations without losing anything, or really revive, even without enough signals.|Sieh dir die Animationen an, ohne etwas zu verlieren, oder belebe dich wirklich wieder, auch ohne genug Signale.|Regarde les animations sans rien perdre, ou ressuscite vraiment, même sans assez de signaux.
 Really revive|Wirklich wiederbeleben|Vraiment ressusciter
-There are no relics any more. Every revival at Mary now brings one random artifact, new or stronger than before.|Es gibt keine Reliquien mehr. Jede Wiederbelebung bei Maria bringt jetzt ein zufälliges Artefakt, neu oder stärker als vorher.|Il n’y a plus de reliques. Chaque résurrection auprès de Marie apporte maintenant un artefact au hasard, nouveau ou plus fort qu’avant.
+There are no relics any more. Every revival at the Seer now brings one random artifact, new or stronger than before.|Es gibt keine Reliquien mehr. Jede Wiederbelebung beim Seher bringt jetzt ein zufälliges Artefakt, neu oder stärker als vorher.|Il n’y a plus de reliques. Chaque résurrection auprès du Voyant apporte maintenant un artefact au hasard, nouveau ou plus fort qu’avant.
 Your artifacts keep their levels, and each level is worth more.|Deine Artefakte behalten ihre Stufen, und jede Stufe ist mehr wert.|Tes artefacts gardent leurs niveaux, et chaque niveau vaut plus.
 Your artifacts keep their levels, and each level is worth more. Your unused relics became {1#} incense.|Deine Artefakte behalten ihre Stufen, und jede Stufe ist mehr wert. Deine übrigen Reliquien wurden zu {1} Weihrauch.|Tes artefacts gardent leurs niveaux, et chaque niveau vaut plus. Tes reliques restantes sont devenues {1} d’encens.
 Bosses give signals or leave a package with an object.|Bosse geben Signale oder lassen ein Päckchen mit einem Objekt da.|Les boss donnent des signaux ou laissent un colis avec un objet.
@@ -670,8 +670,8 @@ Signals, keeper level, machines, upgrades, rooms|Signale, Wächterstufe, Maschin
 Objects, artifacts, door bonus|Objekte, Artefakte, Türbonus|Objets, artefacts, bonus des portes
 Swipe down to open the book|Nach unten wischen, um das Buch zu öffnen|Glisse vers le bas pour ouvrir le livre
 Scroll up to open the book|Nach oben scrollen, um das Buch zu öffnen|Défile vers le haut pour ouvrir le livre
-Mary|Maria|Marie
-Her eyes are closed. Her lips move, as if she were counting.|Ihre Augen sind geschlossen. Ihre Lippen bewegen sich, als würde sie zählen.|Ses yeux sont fermés. Ses lèvres bougent, comme si elle comptait.
+The Seer|Der Seher|Le Voyant
+His eyes are closed. His lips move, as if he were counting.|Seine Augen sind geschlossen. Seine Lippen bewegen sich, als würde er zählen.|Ses yeux sont fermés. Ses lèvres bougent, comme s’il comptait.
 Rooms open|Räume geöffnet|Salles ouvertes
 Trials won|Prüfungen gewonnen|Épreuves gagnées
 Objects found|Objekte gefunden|Objets trouvés
