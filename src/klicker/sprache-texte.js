@@ -676,4 +676,13 @@ Rooms open|Räume geöffnet|Salles ouvertes
 Trials won|Prüfungen gewonnen|Épreuves gagnées
 Objects found|Objekte gefunden|Objets trouvés
 Clean wins|Siege ohne Fehler|Victoires sans faute
+Swipe down to turn around|Nach unten wischen, um dich umzudrehen|Glisse vers le bas pour te retourner
+Scroll up to turn around|Nach oben scrollen, um dich umzudrehen|Défile vers le haut pour te retourner
+Swipe sideways for package and quests|Zur Seite wischen: Päckchen und Quests|Glisse sur le côté : colis et quêtes
+Drag sideways for package and quests|Zur Seite ziehen: Päckchen und Quests|Tire sur le côté : colis et quêtes
+Swipe left to go back|Nach links wischen, um zurückzugehen|Glisse vers la gauche pour revenir
+Drag left to go back|Nach links ziehen, um zurückzugehen|Tire vers la gauche pour revenir
+Swipe right to go back|Nach rechts wischen, um zurückzugehen|Glisse vers la droite pour revenir
+Drag right to go back|Nach rechts ziehen, um zurückzugehen|Tire vers la droite pour revenir
+“Three tasks for today, child. Bring them to me before midnight.”|„Drei Aufgaben für heute, mein Kind. Bring sie mir vor Mitternacht.“|« Trois tâches pour aujourd’hui, mon enfant. Apporte-les-moi avant minuit. »
 `;

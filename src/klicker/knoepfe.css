@@ -63,3 +63,7 @@ button.card b svg{color:var(--hell)}
 
 /* ---- Handy: alle Knöpfe ein Fünftel kleiner, Rahmen und Schrift schrumpfen gleichmäßig mit ---- */
 @media (max-width:560px),(max-height:560px){:is(.pill,.buyAmt button,#coach button,.fader,.strip,#tabs button,#bookClose),#naveRow{zoom:.8}#naveRow #collBtn,body #homeBtn{zoom:1}}
+
+/* ---- Startplatz: Mitte Spielen und Sammlung, rechts das Päckchen, links der Beichtstuhl (Quests liegen dort im Fenster unten) ---- */
+body[data-mode=idle][data-lane=home] #openBtn,body[data-lane=pack] #playBtn,body[data-mode=idle][data-lane=pack] #naveRow,body[data-mode=idle][data-lane=quests] #bottom{display:none!important}
+body[data-mode=idle][data-lane=quests] #tabbody{max-height:44vh!important}

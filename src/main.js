@@ -21,6 +21,7 @@ import { buildLoader } from './klicker/laden.js';
 import { buildAltar } from './klicker/altar.js';
 import { RITE } from './klicker/ritus.js';
 import { buildAutopilot } from './klicker/autopilot.js';
+import { buildConfessor } from './klicker/beichte.js';
 import { BYE, OBJECTS, OUTSIDE, ROOMS } from './klicker/daten.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
@@ -166,6 +167,12 @@ const r3 = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.28, 1.64), goldMat);
 pack.add(r1, r2, r3);
 const holder = new THREE.Group();            // macht das Päckchen im Hauptraum kleiner, damit die Türen Platz haben
 holder.add(pack); scene.add(holder);
+/* Seitlich wischen am Startplatz: rechts wartet das tägliche Päckchen, links der Beichtstuhl mit den täglichen Quests. lane: -1 Quests, 0 Start, 1 Päckchen.
+   Gedreht wird um den Standplatz die Kirche und das vordere Bild, nicht die Kamera. So bleibt das Öffnen des Päckchens, wie es war: Dort steht alles ungedreht */
+const LANE = { turn: 1.45, pivot: new THREE.Vector3(0, 0, 5.2) };          // Winkel zwischen Start und Päckchen, Drehpunkt = Platz der Kamera
+let lane = 0, laneTo = 0, laneHold = null;                                   // laneHold = wohin der Finger gerade zieht
+const spin = (o, a) => { o.rotation.y = a; o.position.copy(LANE.pivot).sub(LANE.pivot.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a)); };
+const confessor = buildConfessor(), questSide = new THREE.Group(); questSide.add(confessor.g); confessor.g.position.set(0, 0.3, -7.5); scene.add(questSide); spin(questSide, -2 * LANE.turn);
 
 /* ---------- Objekte laden ---------- */
 const draco = new DRACOLoader();
@@ -253,17 +260,17 @@ let nave = 0, naveTo = 0;                   // Station im Gang der Kirche: 0 = P
 const WALK = { px: 0.008, flick: 22, turn: 0.2, touch: 0.016, fling: 1.8, far: 5 };              // Stationen je Bildpunkt, kürzester Wisch für eine Station, Anteil der Drehung, ab dem sie zu Ende läuft. In der Krypta mit dem Finger: Stationen je Bildpunkt, Schwung beim Loslassen (Stationen je Bildpunkt und Millisekunde), höchstens so viele
 let yaw = 0, yawTo = 0, settle = null, reading = false, lastWalk = -99;      // settle = weicher Übergang nach der Treppe, reading = über das Buch gebeugt
 const facing = () => (Math.abs(Math.round(yawTo / Math.PI)) % 2 ? -1 : 1), turned = () => (1 - Math.cos(yaw)) / 2;
-const faceFront = () => { yawTo = Math.round(yawTo / (2 * Math.PI)) * 2 * Math.PI; }, canTurn = () => mode === 'idle' && Math.round(naveTo) <= 0, turnRound = (d = 1) => { if (!canTurn()) return; yawTo = (Math.round(yawTo / Math.PI) + d) * Math.PI; lastWalk = clock.elapsedTime; };
+const faceFront = () => { yawTo = Math.round(yawTo / (2 * Math.PI)) * 2 * Math.PI; }, canTurn = () => mode === 'idle' && Math.round(naveTo) <= 0 && laneTo === 0, turnRound = (d = 1) => { if (!canTurn()) return; yawTo = (Math.round(yawTo / Math.PI) + d) * Math.PI; lastWalk = clock.elapsedTime; };
 const span = () => (mode === 'crypt' ? [-crypt.STAIRS, LAST] : [0, doors.LAST]);
 /** Geht um d Stationen weiter, gemessen in Gangrichtung. raw = frei, sonst auf die nächste Station. Auf der Treppe bleibt man stehen, wo man ist */
 function walk(d, raw = false) {
-  if (facing() < 0) return;                   // vor dem Tor geht es nicht weiter, erst wieder umdrehen
+  if (facing() < 0 || laneTo !== 0) return;  // vor dem Tor, beim Päckchen und bei den Quests geht es nicht weiter, erst wieder umdrehen
   const [lo, hi] = span(), down = mode === 'crypt', from = down ? aisleTo : naveTo, over = raw ? 0.15 : 0; let to = THREE.MathUtils.clamp(from + d, lo - (down ? 0 : over), hi + over);
   if (!raw && !(down && to < -0.3)) to = THREE.MathUtils.clamp(Math.round(to), lo, hi); if (down) aisleTo = to; else naveTo = to; lastWalk = clock.elapsedTime;
 }
 let atHome = null;                          // was passieren soll, sobald man wieder beim Päckchen steht
 /** Läuft erst zum Päckchen zurück, wenn man weiter hinten steht oder sich umgedreht hat. true = wird gleich nachgeholt */
-function walkHome(then) { if (Math.abs(nave) < 0.06 && facing() > 0 && Math.abs(yaw - yawTo) < 0.1) return false; naveTo = 0; faceFront(); atHome = then; return true; }
+function walkHome(then, to = 0) { if (Math.abs(nave) < 0.06 && facing() > 0 && Math.abs(yaw - yawTo) < 0.1 && laneTo === to && Math.abs(lane - to) < 0.03) return false; naveTo = 0; faceFront(); laneTo = to; atHome = then; return true; }
 let dive = null;                            // Kamera fliegt beim Anklicken auf eine Tür zu: { r, k }
 const homeQuat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(buehne.HOME.pos, buehne.HOME.look, new THREE.Vector3(0, 1, 0)));
 const PLAY = ['idle', 'crypt', 'room'];     // in diesen Zuständen sieht man die Spiel-Oberfläche
@@ -395,7 +402,7 @@ function showStage(jump = false) {          // zeigt die erreichte Stufe, aber n
 }
 
 async function startTapping() {
-  if (mode !== 'idle' || moving || walkHome(startTapping)) return;
+  if (mode !== 'idle' || moving || walkHome(startTapping, 1)) return;
   nave = naveTo = 0; yaw = yawTo = 0; buehne.reset(); game.closeMenu();
   let item = pendingFile && ITEMS.find((i) => i.file === pendingFile);
   if (!item) {                              // neues Päckchen auswürfeln
@@ -570,7 +577,7 @@ function startTravel(dir) {
 }
 function goCrypt() {
   if ((mode !== 'idle' && mode !== 'reveal') || moving || (mode === 'idle' && walkHome(goCrypt))) return;
-  nave = naveTo = 0; yaw = yawTo = 0;
+  nave = naveTo = 0; yaw = yawTo = 0; laneTo = 0;
   // nach einem Fund geht es direkt zu dessen Podest
   const fresh = mode === 'reveal' && current ? crypt.slots.find((o) => o.item === current.item) : null;
   aisle = aisleTo = fresh ? fresh.pair : 0; if (mode === 'reveal') after = () => game.tellDouble();
@@ -760,7 +767,7 @@ $('resetTimer').addEventListener('click', () => {
 });
 addEventListener('keydown', (ev) => {
   if (((mode === 'idle' && !moving) || (mode === 'crypt' && !reading)) && !game.modalOpen() && !/TEXTAREA/.test(ev.target.tagName)) {
-    if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { ev.preventDefault(); if (ev.key === 'ArrowUp' && atLast(aisleTo)) openBook(); else walk((ev.key === 'ArrowUp' ? 1 : -1) * facing()); } else if (ev.key === 'ArrowLeft') turnRound(1); else if (ev.key === 'ArrowRight') turnRound(-1);
+    if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { ev.preventDefault(); if (toGate(ev.key === 'ArrowUp' ? 1 : -1)) turnRound(1); else if (ev.key === 'ArrowUp' && atLast(aisleTo)) openBook(); else walk((ev.key === 'ArrowUp' ? 1 : -1) * facing()); } else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { const d = ev.key === 'ArrowRight' ? 1 : -1; if (sideways()) laneTo = THREE.MathUtils.clamp(laneTo + d, -1, 1); else turnRound(-d); }
     else if (ev.key === 'Escape' && mode === 'crypt') leaveCrypt();
   } else if (mode === 'closeup' && ev.key === 'Escape') leaveCloseup(true);
 });
@@ -768,10 +775,12 @@ addEventListener('keydown', (ev) => {
 // Wischen und Scrollen bewegen durch den Gang, in der Nahaufnahme dreht Ziehen das Objekt
 let drag = null, wheelTimer = null, wheelTurn = -9, wheelAt = -999, wheelFrom = 0, wheelSum = 0;
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+/** sideways = man steht am Startplatz und schaut nach vorn, dann führt Wischen zur Seite zum Päckchen oder zu den Quests. toGate(d) = Schritt d (1 vor, -1 zurück) dreht zum Tor oder vom Tor weg */
+const sideways = () => mode === 'idle' && facing() > 0 && Math.round(naveTo) <= 0, toGate = (d) => mode === 'idle' && canTurn() && d * facing() < 0;
 function aimAt(ev) { mouse.set((ev.clientX / innerWidth) * 2 - 1, 1 - (ev.clientY / innerHeight) * 2); ray.setFromCamera(mouse, camera); return ray; }
 canvas.addEventListener('pointerdown', (ev) => {
   if ((mode !== 'crypt' && mode !== 'closeup' && mode !== 'idle') || moving || reading || drag) return;
-  drag = { x: ev.clientX, y: ev.clientY, moved: 0, x0: ev.clientX, y0: ev.clientY, axis: '', from: mode === 'crypt' ? aisleTo : naveTo, yaw: yawTo, t: ev.timeStamp, v: 0 };
+  drag = { x: ev.clientX, y: ev.clientY, moved: 0, x0: ev.clientX, y0: ev.clientY, axis: '', from: mode === 'crypt' ? aisleTo : naveTo, yaw: yawTo, t: ev.timeStamp, v: 0, side: sideways(), lane: laneTo };
   canvas.setPointerCapture(ev.pointerId);
 });
 // Berührung irgendwo im Bild klingt, außer beim Wischen und beim Öffnen des Päckchens, die haben eigene Klänge
@@ -786,7 +795,8 @@ canvas.addEventListener('pointermove', (ev) => {
   if (mode === 'crypt' || mode === 'idle') {
     if (moving) return; const ax = ev.clientX - drag.x0, ay = ev.clientY - drag.y0; if (!drag.axis && Math.hypot(ax, ay) > 9) drag.axis = Math.abs(ax) > Math.abs(ay) * 1.15 ? 'turn' : 'walk';
     if (drag.axis === 'walk' && ay > WALK.flick * 1.5 && atLast(drag.from)) { openBook(); return; }
-    if (drag.axis === 'walk') walk(dy * (mode === 'crypt' && ev.pointerType === 'touch' ? WALK.touch : WALK.px) * facing(), true); if (mode === 'crypt' && ev.pointerType === 'touch') stayDown(drag.from); else if (drag.axis === 'turn' && canTurn()) { yawTo = drag.yaw + THREE.MathUtils.clamp(ax / Math.min(innerWidth * 0.75, 620), -1, 1) * Math.PI; lastWalk = clock.elapsedTime; }
+    if (drag.axis === 'walk') walk(dy * (mode === 'crypt' && ev.pointerType === 'touch' ? WALK.touch : WALK.px) * facing(), true); if (mode === 'crypt' && ev.pointerType === 'touch') stayDown(drag.from); else if (drag.axis === 'turn' && drag.side) { laneHold = THREE.MathUtils.clamp(drag.lane + ax / Math.min(innerWidth * 0.75, 620), Math.max(-1, drag.lane - 1), Math.min(1, drag.lane + 1)); lastWalk = clock.elapsedTime; }
+    else if (drag.axis === 'turn' && canTurn()) { yawTo = drag.yaw + THREE.MathUtils.clamp(ax / Math.min(innerWidth * 0.75, 620), -1, 1) * Math.PI; lastWalk = clock.elapsedTime; }
   }
   else if (closeup) {
     closeup.pivot.rotation.y += dx * 0.011;
@@ -799,7 +809,9 @@ const endDrag = (ev) => {
   drag = null;
   if (mode === 'idle' || mode === 'crypt') {
     // Loslassen: Drehung zu Ende führen oder zurück, beim Gehen zur nächsten Station. Ein kurzer Wisch reicht für eine
-    if (was.axis === 'turn') { const k = (yawTo - was.yaw) / Math.PI; yawTo = was.yaw; if (Math.abs(k) > WALK.turn) turnRound(Math.sign(k)); }
+    if (was.axis === 'turn' && was.side) { const k = (laneHold ?? was.lane) - was.lane; laneHold = null; if (Math.abs(k) > WALK.turn) laneTo = THREE.MathUtils.clamp(was.lane + Math.sign(k), -1, 1); }
+    else if (was.axis === 'walk' && toGate(Math.sign(ev.clientY - was.y0) || 1) && Math.abs(ev.clientY - was.y0) > WALK.flick) { naveTo = 0; turnRound(1); }      // am Start nach oben wischen: zum Tor, dort nach unten: zurück
+    else if (was.axis === 'turn') { const k = (yawTo - was.yaw) / Math.PI; yawTo = was.yaw; if (Math.abs(k) > WALK.turn) turnRound(Math.sign(k)); }
     else if (was.axis === 'walk' && !moving) { if (mode === 'crypt' && ev.pointerType === 'touch' && ev.type === 'pointerup' && ev.timeStamp - was.t < 80 && aisleTo > -0.3) walk(THREE.MathUtils.clamp(was.v * WALK.fling, -WALK.far, WALK.far), true); if (mode === 'crypt' && ev.pointerType === 'touch') stayDown(was.from); const far = (ev.clientY - was.y0) * facing(), now = mode === 'crypt' ? aisleTo : naveTo; if (Math.abs(far) > WALK.flick && Math.round(now) === Math.round(was.from) && !(mode === 'crypt' && now < -0.3)) { if (mode === 'crypt') aisleTo = Math.round(was.from); else naveTo = Math.round(was.from); walk(Math.sign(far)); } else walk(0); }
   }
   if (mode === 'idle') {
@@ -807,7 +819,7 @@ const endDrag = (ev) => {
     aimAt(ev);
     if (facing() < 0) { game.askLeave(); return; }            // umgedreht beim Päckchen: vor dem großen Tor
     if (nave > doors.LAST - 0.4) { if (ray.intersectObject(altar.hit).length) game.askHand(); return; }
-    if (nave < 0.3) { if (!$('openBtn').disabled && ray.intersectObject(target).length) startTapping(); return; }      // Päckchen antippen öffnet es, wenn es bereit ist
+    if (nave < 0.3) { if (laneTo === 1 && !$('openBtn').disabled && ray.intersectObject(target).length) startTapping(); return; }      // Päckchen antippen öffnet es, wenn es bereit ist
     const hit = ray.intersectObjects(doors.hits)[0]; if (!hit) return;
     const r = doors.roomOf(hit.object), pair = doors.pairOf(r) + 1;
     if (Math.round(naveTo) !== pair) naveTo = pair; else document.querySelector(`.door[data-room="${r}"]`).click();   // weiter hinten: erst hingehen
@@ -823,9 +835,10 @@ canvas.addEventListener('pointercancel', endDrag);
 canvas.addEventListener('wheel', (ev) => {
   if ((mode !== 'idle' && mode !== 'crypt') || moving || reading) return;
   ev.preventDefault();
-  if (Math.abs(ev.deltaX) > Math.abs(ev.deltaY) * 1.5) { if (canTurn() && Math.abs(ev.deltaX) > 14 && clock.elapsedTime - wheelTurn > 1) { wheelTurn = clock.elapsedTime; turnRound(ev.deltaX > 0 ? -1 : 1); } return; }
+  if (Math.abs(ev.deltaX) > Math.abs(ev.deltaY) * 1.5) { if (sideways() && Math.abs(ev.deltaX) > 14 && clock.elapsedTime - wheelTurn > 0.7) { wheelTurn = clock.elapsedTime; laneTo = THREE.MathUtils.clamp(laneTo + (ev.deltaX < 0 ? 1 : -1), -1, 1); } else if (canTurn() && Math.abs(ev.deltaX) > 14 && clock.elapsedTime - wheelTurn > 1) { wheelTurn = clock.elapsedTime; turnRound(ev.deltaX > 0 ? -1 : 1); } return; }
   // Beim letzten Paar öffnet erst eine neue Scrollbewegung das Buch, nicht der Schwung, mit dem man dort angekommen ist
   if (ev.timeStamp - wheelAt > 160) { wheelFrom = mode === 'crypt' ? aisleTo : naveTo; wheelSum = 0; } wheelAt = ev.timeStamp; wheelSum -= ev.deltaY;
+  if (Math.abs(wheelSum) > 60 && Math.round(wheelFrom) <= 0 && toGate(Math.sign(wheelSum)) && clock.elapsedTime - wheelTurn > 1) { wheelTurn = clock.elapsedTime; clearTimeout(wheelTimer); naveTo = 0; turnRound(1); return; }
   if (wheelSum > 40 && atLast(wheelFrom)) { clearTimeout(wheelTimer); openBook(); return; }
   walk(-ev.deltaY * 0.0046 * facing(), true);                                                              // nach oben scrollen geht in Blickrichtung
   clearTimeout(wheelTimer); wheelTimer = setTimeout(() => walk(0), 160);
@@ -945,8 +958,9 @@ let mirrorTurn = false;                     // am Handy Spiegel nur in jedem zwe
 let hinted = '';
 function walkHint(t) {
   const place = mode === 'crypt' ? 'crypt-' + document.body.dataset.crypt : mode === 'idle' ? document.body.dataset.place : '', free = place && !moving && !reading && !drag && !game.modalOpen() && !document.body.classList.contains('drawer') && !$('coach').classList.contains('on');
-  const walkIt = TOUCH ? 'Swipe down to walk' : 'Scroll up to walk', back = TOUCH ? 'Swipe up to go back' : 'Scroll down to go back', turn = TOUCH ? 'Swipe sideways to turn around' : 'Drag sideways to turn around';
-  const text = { package: walkIt, doors: walkIt, baba: back, gate: turn, 'crypt-entry': walkIt + ' · ' + back, 'crypt-aisle': walkIt, 'crypt-stairs': back, 'crypt-desk': (TOUCH ? 'Swipe down to open the book' : 'Scroll up to open the book') + ' · ' + back }[place] || '';
+  const walkIt = TOUCH ? 'Swipe down to walk' : 'Scroll up to walk', back = TOUCH ? 'Swipe up to go back' : 'Scroll down to go back', turn = TOUCH ? 'Swipe down to turn around' : 'Scroll up to turn around';
+  const lanes = { home: walkIt + ' · ' + (TOUCH ? 'Swipe sideways for package and quests' : 'Drag sideways for package and quests'), pack: TOUCH ? 'Swipe left to go back' : 'Drag left to go back', quests: TOUCH ? 'Swipe right to go back' : 'Drag right to go back' };
+  const text = { package: lanes[document.body.dataset.lane] || walkIt, doors: walkIt, baba: back, gate: turn, 'crypt-entry': walkIt + ' · ' + back, 'crypt-aisle': walkIt, 'crypt-stairs': back, 'crypt-desk': (TOUCH ? 'Swipe down to open the book' : 'Scroll up to open the book') + ' · ' + back }[place] || '';
   const on = !!(free && text && t - lastWalk > (['crypt-entry', 'crypt-desk', 'gate'].includes(place) ? 1.6 : 5)), key = on ? text : ''; if (key === hinted) return; hinted = key; if (on) $('walkHint').textContent = text; $('walkHint').classList.toggle('on', on);
 }
 let topY = 0, topFor = '';
@@ -960,6 +974,9 @@ renderer.setAnimationLoop((now) => {
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
   if (mode !== shownMode) { shownMode = mode; document.body.dataset.mode = mode; document.body.classList.toggle('play', PLAY.includes(mode)); }
+  { const home = ['idle', 'tapping', 'opening', 'reveal'].includes(mode), aim = laneHold ?? laneTo; if (!home) laneTo = 0; if (nave < 0.3 || !home) lane += (aim - lane) * (calm.matches ? 1 : 1 - Math.exp(-dt * (laneHold !== null ? 16 : 4.5))); if (Math.abs(aim - lane) < 0.001) lane = aim;
+    spin(church.scene, -lane * LANE.turn); spin(scene, (1 - lane) * LANE.turn); questSide.visible = mode === 'idle' && nave < 0.6 && lane < -0.05; if (questSide.visible) confessor.update(t, Math.max(0, -lane));
+    const ln = ['quests', 'home', 'pack'][laneTo + 1]; if (document.body.dataset.lane !== ln) { document.body.dataset.lane = ln; game.quests(ln === 'quests'); } }
   { const want = mode === 'room' && innerWidth > 900 ? 356 : 0; if (side !== want) { side += (want - side) * (calm.matches ? 1 : Math.min(1, dt * 7)); if (Math.abs(side - want) < 0.5) side = want; shiftView(); } }
   game.frame(dt, mode === 'room' && !moving);
   buehne.showAltar(mode === 'room');
@@ -989,7 +1006,7 @@ renderer.setAnimationLoop((now) => {
     if (altar.rite.on) { const r = altar.rite, q = calm.matches ? 0 : r.shake * 0.06; camera.position.x += (Math.random() - 0.5) * q; camera.position.y += (Math.random() - 0.5) * q; camera.position.z -= r.push * 0.55; } setFov(at.fov);
     if (dive) { dive.k = Math.min(1, dive.k + dt * 3.6); const d = doors.place(dive.r); if (d && !calm.matches) { const k = dive.k * dive.k; camera.position.lerp(d.pos, k); camera.quaternion.slerp(d.quat, k); } }
     { const n = Math.round(naveTo), back = facing() < 0, place = back ? 'gate' : n <= 0 ? 'package' : n >= doors.LAST ? 'baba' : 'doors', key = place === 'gate' ? '-1' : String(Math.max(0, n)); if (document.body.dataset.nave !== key || document.body.dataset.place !== place) { document.body.dataset.nave = key; document.body.dataset.place = place; } }
-    if (atHome && Math.abs(nave) < 0.06 && Math.abs(yaw - yawTo) < 0.1) { const f = atHome; atHome = null; if (naveTo === 0 && facing() > 0) { yaw = yawTo; f(); } }
+    if (atHome && Math.abs(nave) < 0.06 && Math.abs(yaw - yawTo) < 0.1 && Math.abs(lane - laneTo) < 0.03) { const f = atHome; atHome = null; if (naveTo === 0 && facing() > 0) { yaw = yawTo; f(); } }
     { const k = (t * 0.16) % TINTS.length, i = Math.floor(k); glow.color.lerpColors(TINTS[i], TINTS[(i + 1) % TINTS.length], k - i); }   // Päckchen schimmert durch die Plakatfarben
     glow.intensity += (16 + punch * 45 - glow.intensity) * Math.min(1, dt * (punch > 0 ? 14 : 3));
     flashMats.forEach((m) => { m.emissive.copy(glow.color); m.emissiveIntensity = 0.36 + 0.1 * Math.sin(t * 2.4) + punch * 0.7; });
