@@ -2,7 +2,7 @@
 // und hält mit zwei Armen das Quest-Buch. Durchsichtiger Mantel mit Flossen, innen ein weißer Strang und eine orange Drüse, große Augen,
 // acht Arme mit Häuten dazwischen, orangen Punkten und Saugnäpfen. Mitte bei (0, 0, 0), man schaut aus +z darauf.
 import * as THREE from '../raum/three-raum.js';
-import { mergeParts, v3 } from '../raum/formen.js';
+import { makeCanvas, mergeParts, toTex, v3 } from '../raum/formen.js';
 
 const { lerp } = THREE.MathUtils;
 const PAGE = { w: 1.19, h: 0.82 };          // Doppelseite des Buchs; die Seiten legt main.js als HTML darauf
@@ -33,9 +33,19 @@ export function buildConfessor() {
   add(squid, mergeParts([-1, 1].map((s) => new THREE.TorusGeometry(0.16, 0.025, 5, 16).scale(0.7, 1.6, 1).translate(s * 0.15, 1.75, 0))), glow(0xffffff, 0.3));
   // Kopf mit großen Augen
   add(squid, new THREE.SphereGeometry(0.3, 16, 12).scale(1.15, 0.8, 0.9).translate(0, 0.72, 0), glass(0x3a2a6a, 0xffffff, 0.2));
-  const eyeGlow = glow(0xffa070), eyes = [-1, 1].map((s) => { const e = new THREE.Group(); e.position.set(s * 0.2, 0.74, 0.16); squid.add(e);
-    add(e, new THREE.SphereGeometry(0.11, 14, 10), glow(0xe8e0f0)); add(e, new THREE.SphereGeometry(0.075, 12, 8).translate(0, 0, 0.05), eyeGlow); add(e, new THREE.SphereGeometry(0.04, 8, 6).translate(0, 0, 0.1), glow(0x10061a));
-    add(e, new THREE.TorusGeometry(0.11, 0.015, 5, 18), glow(0xff7a3a)); return e; });
+  // Augen wie im Bild: gläserne Kugeln mit silbrig-rosa Iris, außen ein oranger Rand, innen eine waagrechte Tintenfisch-Pupille in W-Form, die weit und eng wird
+  const iris = (() => { const S = 128, [c, q] = makeCanvas(S, S), m = S / 2, gr = q.createRadialGradient(m, m, 4, m, m, m);
+    gr.addColorStop(0, '#3a2440'); gr.addColorStop(0.35, '#b8a8d0'); gr.addColorStop(0.62, '#f2e8ff'); gr.addColorStop(0.82, '#ffb070'); gr.addColorStop(0.93, '#ff5a1a'); gr.addColorStop(1, '#5a1020'); q.fillStyle = gr; q.fillRect(0, 0, S, S);
+    q.strokeStyle = 'rgba(255,255,255,.35)'; q.lineWidth = 1.5; for (let k = 0; k < 36; k++) { const a = (k / 36) * Math.PI * 2, r0 = m * (0.3 + (k % 3) * 0.04); q.beginPath(); q.moveTo(m + Math.cos(a) * r0, m + Math.sin(a) * r0); q.lineTo(m + Math.cos(a) * m * 0.8, m + Math.sin(a) * m * 0.8); q.stroke(); }
+    return toTex(c); })();
+  const pupilShape = new THREE.Shape(); [[-1, 0.1], [-0.55, -0.45], [-0.2, -0.2], [0, -0.55], [0.2, -0.2], [0.55, -0.45], [1, 0.1], [0.5, 0.32], [0, 0.18], [-0.5, 0.32]].forEach(([x, y], k) => pupilShape[k ? 'lineTo' : 'moveTo'](x, y)); pupilShape.closePath();
+  const ringMat = glow(0xff6a2a), pupils = [], eyes = [-1, 1].map((s) => { const e = new THREE.Group(); e.position.set(s * 0.21, 0.73, 0.15); e.rotation.y = s * 0.28; squid.add(e);
+    add(e, new THREE.SphereGeometry(0.115, 18, 14), glass(0x1a1028, 0xffffff, 0.35));                                       // Glaskugel
+    add(e, new THREE.CircleGeometry(0.088, 28).translate(0, 0, 0.088), new THREE.MeshBasicMaterial({ map: iris }));       // Iris liegt flach vorn in der Kugel
+    pupils.push(add(e, new THREE.ShapeGeometry(pupilShape).scale(0.05, 0.05, 1).translate(0, 0, 0.09), glow(0x0a0410)));
+    add(e, new THREE.TorusGeometry(0.11, 0.008, 5, 28), ringMat);
+    add(e, mergeParts([new THREE.CircleGeometry(0.018, 10).translate(-0.035, 0.04, 0.113), new THREE.CircleGeometry(0.008, 8).translate(0.03, -0.03, 0.113)]), glow(0xffffff));   // Lichtpunkte
+    return e; });
   // Arme: sechs hängen herab, zwei halten das Buch. Dazwischen dünne Häute, darauf orange Punkte und Saugnäpfe
   const book = new THREE.Group(); book.position.set(0, 0.12, 0.55); book.rotation.x = -0.22; g.add(book); book.updateMatrixWorld();
   const armMat = glass(0x4a3a8a, 0xf0e0ff, 0.28), spots = [], dots = [];
@@ -70,8 +80,8 @@ export function buildConfessor() {
       squid.position.y = Math.sin(t * 0.9) * 0.04; mantle.scale.set(1 + Math.sin(t * 1.8) * 0.03, 1, 1 + Math.sin(t * 1.8) * 0.03);
       fins.forEach((f, i) => { f.rotation.y = (i ? -1 : 1) * (0.3 + Math.sin(t * 2.4) * 0.25); });
       arms.forEach((a, i) => { a.rotation.z = Math.sin(t * 1.1 + i * 0.8) * 0.07; a.rotation.x = Math.sin(t * 0.8 + i) * 0.05; });
-      eyeGlow.color.setRGB(1, lerp(0.55, 0.78, near) + 0.08 * Math.sin(t * 2), lerp(0.35, 0.55, near));
-      eyes.forEach((e) => { e.rotation.y = Math.sin(t * 0.5) * 0.2; });
+      const wide = 1 + 0.35 * near + 0.15 * Math.sin(t * 0.7), look = Math.sin(t * 0.45) * 0.12; ringMat.color.setRGB(1, 0.35 + 0.2 * near + 0.1 * Math.sin(t * 2), 0.12);
+      pupils.forEach((p, i) => { p.scale.set(1 + 0.15 * near, wide, 1); p.position.x = look * 0.12; }); eyes.forEach((e, i) => { e.rotation.y = (i ? 0.28 : -0.28) + look; e.rotation.x = Math.sin(t * 0.33) * 0.06; });
     },
   };
 }
