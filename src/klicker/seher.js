@@ -64,11 +64,12 @@ export function makeSeer() {
     const h = softHand(skin, sx > 0 ? -1 : 1); h.g.scale.setScalar(0.07); h.g.position.copy(c); if (low) h.g.rotation.set(-1.3, 0, sx * -0.5); else h.g.rotation.set(0.1, 0, sx * -0.15); h.bend(0.12, (i) => (i === 0 ? 0.95 : 0.1)); s.add(h.g); hands.push(h); return s; };
   const upper = [-1, 1].map((sx) => limb(sx, [[sx * 0.2, 0.085, 0], [sx * 0.42, -0.03, 0.02], [sx * 0.43, 0.45, 0.05]], 0.042, false));
   const lower = [-1, 1].map((sx) => limb(sx, [[sx * 0.18, 0.05, -0.02], [sx * 0.33, -0.12, 0.0], [sx * 0.63, -0.2, 0.06]], 0.04, true));
-  // Beine im Lotussitz: Oberschenkel weit nach außen, Unterschenkel gekreuzt, Füße mit den Sohlen nach oben
-  [-1, 1].forEach((sx) => { const hip = v3(sx * 0.09, -0.41, 0.02), knee = v3(sx * 0.42, -0.45, 0.13), ankle = v3(-sx * 0.1, sx > 0 ? -0.42 : -0.44, sx > 0 ? 0.25 : 0.21);
-    add(body, tube([hip, hip.clone().lerp(knee, 0.5).add(v3(0, 0.02, 0.01)), knee], 0.078, 0.058, 14), skin); add(body, new THREE.SphereGeometry(0.058, 10, 8).translate(knee.x, knee.y, knee.z), skin);
-    add(body, tube([knee, knee.clone().lerp(ankle, 0.5).add(v3(0, 0.015, 0.04)), ankle], 0.054, 0.032, 14), skin);
-    add(body, blob(ankle.x - sx * 0.05, ankle.y + 0.012, ankle.z + 0.01, 0.07, 0.024, 0.036).rotateZ(sx * 0.2), skin); });
+  // Beine im Lotussitz: Oberschenkel weit nach außen, Unterschenkel laufen nach unten zur Mitte, die Füße bilden unten die Spitze
+  [-1, 1].forEach((sx) => { const hip = v3(sx * 0.09, -0.41, 0.02), knee = v3(sx * 0.4, -0.48, 0.1), ankle = v3(-sx * 0.06, sx > 0 ? -0.53 : -0.55, sx > 0 ? 0.2 : 0.17);
+    add(body, tube([hip, hip.clone().lerp(knee, 0.5).add(v3(0, 0.02, 0.01)), knee], 0.07, 0.052, 14), skin); add(body, new THREE.SphereGeometry(0.052, 10, 8).translate(knee.x, knee.y, knee.z), skin);
+    add(body, tube([knee, knee.clone().lerp(ankle, 0.5).add(v3(0, -0.02, 0.05)), ankle], 0.05, 0.03, 14), skin);
+    add(body, blob(0, 0, 0, 0.07, 0.024, 0.036).rotateZ(sx * 0.9).translate(ankle.x + sx * 0.01, ankle.y - 0.025, ankle.z + 0.01), skin); });
+  add(body, blob(0, -0.46, 0.08, 0.17, 0.05, 0.13), skin);   // Schoß füllt die Lücke zwischen den Oberschenkeln
   // Herz-Chakra: pocht rot (der Altar färbt es)
   const red = add(body, new THREE.SphereGeometry(0.016, 10, 8).translate(0, 0.04, 0.1), basic('#ff3a3a'));
   // Energiefeld: Ringsäule durch ihn hindurch, zwei blaue Blasen, Hexagramm
