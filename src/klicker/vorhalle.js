@@ -3,7 +3,9 @@
 // am Boden ein Kaleidoskop mit Lichtbahnen zu den Bögen. Gebaut in den Maßen der Kirche: Mitte ist der Startplatz, -z ist der Gang.
 import * as THREE from '../raum/three-raum.js';
 import { graded, lancetPath, mergeParts, pipe, shine, v3 } from '../raum/formen.js';
-import { kaleidoscope, veil } from '../raum/muster.js';
+import { veil } from '../raum/muster.js';
+import { makeCanvas, toTex } from '../raum/formen.js';
+import { AURA, flowerOfLife } from './mandala.js';
 
 export const HALL = { r: 3.5, open: [Math.PI / 6, 0.72, Math.PI / 6, 0.72],     // halbe Breite der Bögen als Winkel: Gang, Päckchen, Tor, Quests. Seitlich ohne Bogen, dafür weiter
   spring: 3.3, apex: 4.6, ring: 4.9, top: 7.6 };    // Halbmesser, halbe Breite eines Bogens als Winkel, Höhen über dem Boden
@@ -22,7 +24,7 @@ export function buildHall(shared) {
     put('steel', new THREE.CylinderGeometry(0.1, 0.16, 0.35, 8).translate(...at(mid, r - 0.25, 0.45).toArray()));
   }
   add(mergeParts(walls, 3.4), graded(new THREE.MeshStandardMaterial({ ...shared.wallTex, side: THREE.DoubleSide }), 'y', [[-1.7, '#1a1238'], [0.2, '#3a2f8a'], [2.2, '#7a4ab0'], [3.2, '#c8627a']]));
-  const glowTex = veil(64, 128, [[0, '#120a2a'], [0.35, '#4a2a9a'], [0.6, '#ff7ab0'], [0.85, '#ffd08a'], [1, '#fff6e0']], 2.2), nicheMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xb0a0c8, side: THREE.DoubleSide });
+  const glowTex = veil(64, 128, [[0, '#120a2a'], [0.25, '#3a6aff'], [0.45, '#2ac8e0'], [0.62, '#4ad04a'], [0.78, '#ffd23a'], [0.9, '#ff8a2a'], [1, '#fff6e0']], 2.2), nicheMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xb0a0c8, side: THREE.DoubleSide });
   niches.forEach((n) => { const uv = n.attributes.uv, p = n.attributes.position; n.computeBoundingBox(); const b = n.boundingBox; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5, (p.getY(i) - b.min.y) / (b.max.y - b.min.y)); });
   add(mergeParts(niches), nicheMat);
   // Säulen an jedem Bogen, Perlen davor, Bögen darüber, Ring und Rippen zum Lichtauge
@@ -38,7 +40,11 @@ export function buildHall(shared) {
   put('gold', new THREE.TorusGeometry(0.62, 0.08, 8, 30).rotateX(Math.PI / 2).translate(0, top, 0));
   const eye = add(new THREE.CircleGeometry(0.56, 24).rotateX(Math.PI / 2).translate(0, top + 0.02, 0), new THREE.MeshBasicMaterial({ color: 0xffd8a0 }));
   // Boden: Kaleidoskop mit Goldringen, Lichtbahnen zu den vier Bögen
-  const floorTex = kaleidoscope(256, [[0, '#0a0620'], [0.3, '#2a1a6a'], [0.55, '#8a4ad0'], [0.75, '#ff7ab0'], [1, '#ffd08a']], 5.3);
+  // Boden wie die beiden Räume daneben: Blume des Lebens in der Mitte, Regenbogenringe am Rand, Sterne im dunklen Violett
+  const floorTex = (() => { const S = 512, [c, q] = makeCanvas(S, S), m = S / 2, gr = q.createRadialGradient(m, m, 0, m, m, m); gr.addColorStop(0, '#3a2a7a'); gr.addColorStop(0.7, '#160c36'); gr.addColorStop(1, '#0a0620'); q.fillStyle = gr; q.fillRect(0, 0, S, S);
+    for (let i = 0; i < 120; i++) { q.fillStyle = `rgba(255,255,255,${Math.random() * 0.6})`; q.fillRect(Math.random() * S, Math.random() * S, 1.5, 1.5); }
+    AURA.forEach((col, i) => { q.strokeStyle = col; q.lineWidth = 5; q.beginPath(); q.arc(m, m, m - 8 - i * 6, 0, Math.PI * 2); q.stroke(); });
+    flowerOfLife(q, m, m, 46, 'rgba(220,240,120,.75)', 2.5); return toTex(c); })();
   const disc = add(new THREE.CircleGeometry(r - 0.2, 56).rotateX(-Math.PI / 2).translate(0, 0.012, 0), new THREE.MeshBasicMaterial({ map: floorTex, color: 0x8a80b0 }));
   put('gold', ...[1.1, 2.1, r - 0.22].map((q) => new THREE.TorusGeometry(q, 0.035, 5, 64).rotateX(Math.PI / 2).translate(0, 0.03, 0)));
   const paths = add(mergeParts([0, 1, 2, 3].map((k) => new THREE.PlaneGeometry(0.22, r - 1.2).rotateX(-Math.PI / 2).translate(0, 0.025, -(r + 1.2) / 2).rotateY(-k * Math.PI / 2))), new THREE.MeshBasicMaterial({ color: 0xffb0e0, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));

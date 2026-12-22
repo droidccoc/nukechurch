@@ -23,7 +23,7 @@ import { RITE } from './klicker/ritus.js';
 import { buildAutopilot } from './klicker/autopilot.js';
 import { buildConfessor } from './klicker/beichte.js';
 import { quadMatrix } from './klicker/buch.js';
-import { buildCosmos } from './klicker/kosmos.js';
+import { buildMandala } from './klicker/mandala.js';
 import { buildChamber } from './klicker/kammer.js';
 import { buildHall } from './klicker/vorhalle.js';
 import { bboxUV, lancetPath, shine } from './raum/formen.js';
@@ -179,10 +179,11 @@ const LANE = { turn: Math.PI / 2, pivot: new THREE.Vector3(0, 0, 5.2) };        
 let lane = 0, laneTo = 0, laneHold = null, sideNear = 0, nearK = 0;     // sideNear: bei Quests und Päckchen herangetreten (Wischen nach unten), sonst steht man weiter weg wie am Tor                                   // laneHold = wohin der Finger gerade zieht
 const spin = (o, a) => { o.rotation.y = a; o.position.copy(LANE.pivot).sub(LANE.pivot.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a)); };
 const confessor = buildConfessor(), questSide = new THREE.Group(); questSide.add(confessor.g); confessor.g.position.set(0, -0.79, -1.33); scene.add(questSide); spin(questSide, 2 * LANE.turn); confessor.g.scale.setScalar(1.6);
-const cosmos = buildCosmos(); scene.add(cosmos.g);               // Kosmos um das Päckchen (Bild des Nutzers), dreht sich mit der Kirche
+const mandala = buildMandala(); scene.add(mandala.g);            // Mandala-Raum um das Päckchen (Bild des Nutzers), dreht sich mit der Kirche
 // Rechts eine Kammer wie die Räume bei Schwester Hesper, dem gläsernen Tintenfisch
 const questRoom = buildChamber(church.shared, { walls: [[0, '#02040c'], [2.5, '#081030'], [5, '#141a50'], [7.5, '#03050f']], floor: '#0a0e22', glow: '#ff7a3a', seed: 6.2, veil: [[0, '#000008'], [0.35, '#0a1a4a'], [0.6, '#4a2a8a'], [0.82, '#ff7a3a'], [1, '#ffe0c0']] }, { y: -1.7, w: 4.6, h: 4.6, front: 1.5, back: -6.6, disc: [0.9, 2.7] });      // Tiefsee: fast schwarz, Kaleidoskop in Blau und Orange
 questSide.add(questRoom.g);
+{ const path = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 2.6).rotateX(-Math.PI / 2).translate(0, -1.67, 0.3), new THREE.MeshBasicMaterial({ color: 0xffb0e0, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false })); questSide.add(path); }      // Lichtbahn aus der Vorhalle läuft bis zu ihr
 // Tiefsee: Schwebeteilchen treiben langsam nach oben. Fenster an beiden Seiten sind echte Spiegel (wie in der Kirche), je Bild wird eine Seite neu gezeichnet
 const plankton = (() => { const n = 260, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) p.set([(Math.random() - 0.5) * 8.6, -1.7 + Math.random() * 6.5, -6.4 + Math.random() * 7.6], i * 3); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xbfd8ff, size: 0.035, transparent: true, opacity: 0.7, depthWrite: false })); questSide.add(m); return m; })();
 const seaMirrors = [-1, 1].map((s) => { const plane = mirrorPlane(s * 4.57, -s, 'x', 0.5), mat = plane.material({ value: 0 }, s < 0 ? '#ff7a3a' : '#6a8aff', { value: 0.9 }, 0);
@@ -372,8 +373,6 @@ function triggerReveal(item) {
   setLightLevel(0.12);   // Objekt startet im Halbdunkel
 }
 
-/* Nach dem Ziehen dreht sich das Objekt selbst, mit dem Finger auch von Hand. Die Kamera bleibt stehen, sonst dreht sich der ganze Kosmos mit */
-let spinY = 0, spinX = 0;
 function showObject(obj, item) {
   if (shown) scene.remove(shown);
   shown = obj;
@@ -386,8 +385,10 @@ function showObject(obj, item) {
   const n = { common: 600, rare: 900, epic: 1300, legendary: 2000 }[item.rarity];   // Anzahl kleiner Partikel
   startBurst(c, n, 0.035, 1.3, 2.2);
   startBurst(0xffffff, Math.round(n / 3), 0.025, 2.0, 1.6);   // helle, schnellere Funken
-  spinY = spinX = 0;
-  camera.position.set(0, 0.3, 5.2); camera.lookAt(0, 0, 0);
+  controls.enabled = true;               // Kamera kreist um das Objekt, mit dem Finger auch von Hand (wie früher)
+  controls.target.set(0, 0, 0);
+  camera.position.set(0, 0.3, 5.2);
+  controls.update();
 }
 function clearObject() {
   setLightLevel(1);
@@ -805,7 +806,7 @@ function ringPose(from, p) {
 function ringStep(d) { sideNear = 0; const to = ringPose({ lane: laneTo, yaw: yawTo }, d); laneTo = Math.round(to.lane); yawTo = Math.round(to.yaw / Math.PI) * Math.PI; lastWalk = clock.elapsedTime; }
 function aimAt(ev) { mouse.set((ev.clientX / innerWidth) * 2 - 1, 1 - (ev.clientY / innerHeight) * 2); ray.setFromCamera(mouse, camera); return ray; }
 canvas.addEventListener('pointerdown', (ev) => {
-  if ((mode !== 'crypt' && mode !== 'closeup' && mode !== 'idle' && mode !== 'reveal') || moving || reading || drag) return;
+  if ((mode !== 'crypt' && mode !== 'closeup' && mode !== 'idle') || moving || reading || drag) return;
   drag = { x: ev.clientX, y: ev.clientY, moved: 0, x0: ev.clientX, y0: ev.clientY, axis: '', from: mode === 'crypt' ? aisleTo : naveTo, yaw: yawTo, t: ev.timeStamp, v: 0, side: sideways(), lane: laneTo };
   canvas.setPointerCapture(ev.pointerId);
 });
@@ -824,7 +825,6 @@ canvas.addEventListener('pointermove', (ev) => {
     if (drag.axis === 'walk') walk(dy * (mode === 'crypt' && ev.pointerType === 'touch' ? WALK.touch : WALK.px) * facing(), true); if (mode === 'crypt' && ev.pointerType === 'touch') stayDown(drag.from); else if (drag.axis === 'turn' && drag.side) { const to = ringPose({ lane: drag.lane, yaw: drag.yaw }, THREE.MathUtils.clamp(ax / Math.min(innerWidth * 0.75, 620), -1, 1)); laneHold = to.lane; yawTo = to.yaw; lastWalk = clock.elapsedTime; }
     else if (drag.axis === 'turn' && canTurn()) { yawTo = drag.yaw + THREE.MathUtils.clamp(ax / Math.min(innerWidth * 0.75, 620), -1, 1) * Math.PI; lastWalk = clock.elapsedTime; }
   }
-  else if (mode === 'reveal' && shown) { spinY += dx * 0.011; spinX = THREE.MathUtils.clamp(spinX + dy * 0.008, -0.7, 0.7); }
   else if (closeup) {
     closeup.pivot.rotation.y += dx * 0.011;
     closeup.pivot.rotation.x = THREE.MathUtils.clamp(closeup.pivot.rotation.x + dy * 0.008, -0.7, 0.7);
@@ -1012,7 +1012,7 @@ renderer.setAnimationLoop((now) => {
   const t = clock.elapsedTime;
   if (mode !== shownMode) { shownMode = mode; document.body.dataset.mode = mode; document.body.classList.toggle('play', PLAY.includes(mode)); }
   { const home = ['idle', 'tapping', 'opening', 'reveal'].includes(mode), aim = laneHold ?? laneTo; if (!home) laneTo = 0; if (!laneTo) sideNear = 0; nearK += ((laneTo && sideNear ? 1 : 0) - nearK) * (calm.matches ? 1 : 1 - Math.exp(-dt * 4)); if (Math.abs(nearK - (laneTo && sideNear ? 1 : 0)) < 0.002) nearK = laneTo && sideNear ? 1 : 0; if (nave < 0.3 || !home) lane += (aim - lane) * (calm.matches ? 1 : 1 - Math.exp(-dt * (laneHold !== null ? 16 : 5))); if (Math.abs(aim - lane) < 0.001) lane = aim;
-    spin(church.scene, -lane * LANE.turn); spin(scene, -(lane + 1) * LANE.turn); questSide.visible = mode === 'idle' && nave < 0.6 && lane > 0.05; cosmos.g.visible = home && nave < 0.6 && lane < -0.05; if (cosmos.g.visible) cosmos.update(t); if (questSide.visible) questRoom.update(t); hallPivot.visible = home && nave < 2.5; if (hallPivot.visible) hall.update(t); if (questSide.visible) confessor.update(t, Math.max(0, lane));
+    spin(church.scene, -lane * LANE.turn); spin(scene, -(lane + 1) * LANE.turn); questSide.visible = mode === 'idle' && nave < 0.6 && lane > 0.05; mandala.g.visible = home && nave < 0.6 && lane < -0.05; if (mandala.g.visible) mandala.update(t, mode !== 'idle'); if (questSide.visible) questRoom.update(t); hallPivot.visible = mode === 'idle' && nave < 2.5; if (hallPivot.visible) hall.update(t); if (questSide.visible) confessor.update(t, Math.max(0, lane));
     const ln = facing() < 0 ? 'gate' : ['pack', 'home', 'quests'][laneTo + 1]; if (document.body.dataset.lane !== ln) document.body.dataset.lane = ln; }
   { const want = mode === 'room' && innerWidth > 900 ? 356 : 0; if (side !== want) { side += (want - side) * (calm.matches ? 1 : Math.min(1, dt * 7)); if (Math.abs(side - want) < 0.5) side = want; shiftView(); } }
   game.frame(dt, mode === 'room' && !moving);
@@ -1104,12 +1104,12 @@ renderer.setAnimationLoop((now) => {
   } else if (mode === 'reveal' && shown) {
     const k = Math.min((t - t0) / 0.9, 1);
     shown.scale.setScalar(Math.max(0.001, back(k)));
-    if (!drag) { spinY += dt * 0.55; spinX *= 1 - Math.min(1, dt * 1.5); }
-    shown.rotation.set(spinX, (1 - ease(k)) * Math.PI * 2 + spinY, 0);
+    shown.rotation.y = (1 - ease(k)) * Math.PI * 2;
     glow.intensity = Math.max(0, glow.intensity - dt * 25);
-    camera.position.set(0, 0.3, 4.0 + 1.2 * ease(Math.min((t - t0) / 1.2, 1))); camera.lookAt(0, 0, 0);   // Kamera-Ruck nach hinten
+    camera.position.setLength(4.0 + 1.2 * ease(Math.min((t - t0) / 1.2, 1)));   // Kamera-Ruck nach hinten
     const kl = Math.min((t - t0) / 6.0, 1);                    // Licht wird langsam heller
     setLightLevel(0.12 + 0.88 * kl * kl * (3 - 2 * kl));
+    controls.update();
   } else if (mode === 'travel') updateTravel(t, dt);
   else if (mode === 'room') {
     camera.position.copy(buehne.HOME.pos); camera.position.x += Math.sin(t * 0.3) * 0.12; camera.position.y += Math.sin(t * 0.43) * 0.05;
