@@ -50,7 +50,7 @@ export function buildConfessor() {
   const book = new THREE.Group(); book.position.set(0, 0.12, 0.55); book.rotation.x = -0.22; g.add(book); book.updateMatrixWorld();
   const armMat = glass(0x4a3a8a, 0xf0e0ff, 0.28), spots = [], dots = [];
   const tube = (pts, r0, r1) => { const curve = new THREE.CatmullRomCurve3(pts), geo = new THREE.TubeGeometry(curve, 40, 1, 7, false), p = geo.attributes.position, c = v3(0, 0, 0), q = v3(0, 0, 0);
-    for (let i = 0; i < p.count; i++) { const u = Math.floor(i / 8) / 40; curve.getPointAt(u, c); q.fromBufferAttribute(p, i).sub(c).multiplyScalar(lerp(r0, r1, u)).add(c); p.setXYZ(i, q.x, q.y, q.z); }
+    const { tubularSegments: S, radialSegments: Q } = geo.parameters; for (let i = 0; i < p.count; i++) { const u = Math.floor(i / (Q + 1)) / S; curve.getPointAt(u, c); q.fromBufferAttribute(p, i).sub(c).multiplyScalar(lerp(r0, r1, u)).add(c); p.setXYZ(i, q.x, q.y, q.z); }
     geo.computeVertexNormals(); for (let k = 1; k < 30; k++) { const u = k / 30, pt = curve.getPointAt(u); dots.push(pt.x, pt.y, pt.z + lerp(r0, r1, u)); if (k < 12 && k % 3 === 1) spots.push(new THREE.SphereGeometry(0.035, 6, 4).translate(pt.x, pt.y, pt.z + 0.02)); } return geo; };
   const hang = [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5].map((k, i) => { const x = k * 0.07, out = k * 0.42, len = 1.05 + (i % 3) * 0.18;      // weit gespreizt, damit sie neben dem Buch zu sehen sind
     return [v3(x, 0.55, -0.05), v3(x + out * 0.45, 0.3, -0.02), v3(x + out, -0.15, 0), v3(x + out * 1.15, -len + 0.35, 0.02), v3(x + out * 0.95 + (k > 0 ? -0.18 : 0.18), -len, 0.06)]; });
