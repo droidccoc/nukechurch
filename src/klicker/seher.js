@@ -62,8 +62,8 @@ export function makeSeer() {
   const limb = (sx, [p0, p1, p2], r, low) => { const s = new THREE.Group(); s.position.set(...p0); body.add(s); const a = v3(0, 0, 0), b = v3(...p1).sub(v3(...p0)), c = v3(...p2).sub(v3(...p0));
     add(s, tube([a, a.clone().lerp(b, 0.5).add(v3(0, 0.012, 0.01)), b], r, r * 0.82, 12), skin); add(s, new THREE.SphereGeometry(r * 0.84, 10, 8).translate(b.x, b.y, b.z), skin); add(s, tube([b, b.clone().lerp(c, 0.4).add(v3(sx * 0.008, 0, 0.008)), c], r * 0.85, r * 0.6, 12), skin);
     const h = softHand(skin, sx > 0 ? -1 : 1); h.g.scale.setScalar(0.07); h.g.position.copy(c); if (low) h.g.rotation.set(-1.3, 0, sx * -0.5); else h.g.rotation.set(0.1, 0, sx * -0.15); h.bend(0.12, (i) => (i === 0 ? 0.95 : 0.1)); s.add(h.g); hands.push(h); return s; };
-  const upper = [-1, 1].map((sx) => limb(sx, [[sx * 0.2, 0.085, 0], [sx * 0.37, 0.045, 0.03], [sx * 0.39, 0.235, 0.05]], 0.042, false));
-  const lower = [-1, 1].map((sx) => limb(sx, [[sx * 0.18, 0.05, -0.02], [sx * 0.3, -0.13, 0.02], [sx * 0.41, -0.3, 0.11]], 0.04, true));
+  const upper = [-1, 1].map((sx) => limb(sx, [[sx * 0.2, 0.085, 0], [sx * 0.42, -0.03, 0.02], [sx * 0.43, 0.45, 0.05]], 0.042, false));
+  const lower = [-1, 1].map((sx) => limb(sx, [[sx * 0.18, 0.05, -0.02], [sx * 0.33, -0.12, 0.0], [sx * 0.63, -0.2, 0.06]], 0.04, true));
   // Beine im Lotussitz: Oberschenkel weit nach außen, Unterschenkel gekreuzt, Füße mit den Sohlen nach oben
   [-1, 1].forEach((sx) => { const hip = v3(sx * 0.09, -0.41, 0.02), knee = v3(sx * 0.42, -0.45, 0.13), ankle = v3(-sx * 0.1, sx > 0 ? -0.42 : -0.44, sx > 0 ? 0.25 : 0.21);
     add(body, tube([hip, hip.clone().lerp(knee, 0.5).add(v3(0, 0.02, 0.01)), knee], 0.078, 0.058, 14), skin); add(body, new THREE.SphereGeometry(0.058, 10, 8).translate(knee.x, knee.y, knee.z), skin);
@@ -94,7 +94,7 @@ export function makeSeer() {
       const blink = Math.sin(t * 0.8) > 0.988; wake += ((blink ? 1 : shutK) - wake) * 0.25; lid.rotation.x = lerp(-0.3, 1.5, wake);      // zu: das Lid klappt nach vorn über das Auge
       rings.forEach((m, i) => { m.material.color.set(FIELD[(i + Math.floor(t * 1.5)) % FIELD.length]); });
       lobes.forEach((g, i) => { g.rotation.y = (i ? -1 : 1) * t * 0.25; }); star.rotation.z = Math.sin(t * 0.3) * 0.08;
-      head.rotation.set(0, Math.sin(t * 0.37) * 0.05, 0); body.position.y = -0.08 + Math.sin(t * 0.9) * 0.012 + up * 0.04;
+      head.rotation.set(0.12, Math.sin(t * 0.37) * 0.05, 0); body.position.y = -0.08 + Math.sin(t * 0.9) * 0.012 + up * 0.04;
     },
   };
 }
