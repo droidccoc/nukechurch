@@ -60,3 +60,6 @@ button.card b svg{color:var(--hell)}
 #coachNum{white-space:nowrap}#coach button{font-size:.84rem!important;padding:9px 22px!important}
 /* runde Fähigkeiten: Knochenring um die Anzeige */
 .cast{border:0!important;box-shadow:0 0 0 1px #0d0616,0 0 0 2px #5d4068,0 0 0 3px #a58490,0 0 0 4px #e4cdc6,0 0 0 5px #80607a,0 0 0 6px #0d0616!important}
+
+/* ---- Handy: alle Knöpfe ein Fünftel kleiner, Rahmen und Schrift schrumpfen gleichmäßig mit ---- */
+@media (max-width:560px),(max-height:560px){:is(.pill,.buyAmt button,#coach button,.fader,.strip,#tabs button,#bookClose),#naveRow{zoom:.8}#naveRow #collBtn,body #homeBtn{zoom:1}}
