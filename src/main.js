@@ -22,6 +22,8 @@ import { buildAltar } from './klicker/altar.js';
 import { RITE } from './klicker/ritus.js';
 import { buildAutopilot } from './klicker/autopilot.js';
 import { buildConfessor } from './klicker/beichte.js';
+import { quadMatrix } from './klicker/buch.js';
+import { buildShrine } from './klicker/schrein.js';
 import { BYE, OBJECTS, OUTSIDE, ROOMS } from './klicker/daten.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
@@ -167,12 +169,14 @@ const r3 = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.28, 1.64), goldMat);
 pack.add(r1, r2, r3);
 const holder = new THREE.Group();            // macht das Päckchen im Hauptraum kleiner, damit die Türen Platz haben
 holder.add(pack); scene.add(holder);
-/* Seitlich wischen am Startplatz: rechts wartet das tägliche Päckchen, links der Beichtstuhl mit den täglichen Quests. lane: -1 Quests, 0 Start, 1 Päckchen.
+/* Seitlich wischen am Startplatz: links wartet das tägliche Päckchen, rechts der Beichtstuhl mit den täglichen Quests. lane: -1 Päckchen, 0 Start, 1 Quests.
    Gedreht wird um den Standplatz die Kirche und das vordere Bild, nicht die Kamera. So bleibt das Öffnen des Päckchens, wie es war: Dort steht alles ungedreht */
 const LANE = { turn: 1.45, pivot: new THREE.Vector3(0, 0, 5.2) };          // Winkel zwischen Start und Päckchen, Drehpunkt = Platz der Kamera
 let lane = 0, laneTo = 0, laneHold = null;                                   // laneHold = wohin der Finger gerade zieht
 const spin = (o, a) => { o.rotation.y = a; o.position.copy(LANE.pivot).sub(LANE.pivot.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a)); };
-const confessor = buildConfessor(), questSide = new THREE.Group(); questSide.add(confessor.g); confessor.g.position.set(0, 0.3, -7.5); scene.add(questSide); spin(questSide, -2 * LANE.turn);
+const confessor = buildConfessor(), questSide = new THREE.Group(); questSide.add(confessor.g); confessor.g.position.set(0, -0.79, -1.33); scene.add(questSide); spin(questSide, 2 * LANE.turn); confessor.g.scale.setScalar(1.6);
+const shrine = buildShrine(); scene.add(shrine.g);               // Schrein um das Päckchen, dreht sich mit der Kirche
+const questFov = (aspect) => THREE.MathUtils.radToDeg(2 * Math.atan(Math.max(3.2, 2.16 / aspect) / 2 / 5.65));     // Buch füllt am Handy fast die Breite, quer bleibt ihr Gesicht im Bild
 
 /* ---------- Objekte laden ---------- */
 const draco = new DRACOLoader();
@@ -402,7 +406,7 @@ function showStage(jump = false) {          // zeigt die erreichte Stufe, aber n
 }
 
 async function startTapping() {
-  if (mode !== 'idle' || moving || walkHome(startTapping, 1)) return;
+  if (mode !== 'idle' || moving || walkHome(startTapping, -1)) return;
   nave = naveTo = 0; yaw = yawTo = 0; buehne.reset(); game.closeMenu();
   let item = pendingFile && ITEMS.find((i) => i.file === pendingFile);
   if (!item) {                              // neues Päckchen auswürfeln
@@ -819,7 +823,7 @@ const endDrag = (ev) => {
     aimAt(ev);
     if (facing() < 0) { game.askLeave(); return; }            // umgedreht beim Päckchen: vor dem großen Tor
     if (nave > doors.LAST - 0.4) { if (ray.intersectObject(altar.hit).length) game.askHand(); return; }
-    if (nave < 0.3) { if (laneTo === 1 && !$('openBtn').disabled && ray.intersectObject(target).length) startTapping(); return; }      // Päckchen antippen öffnet es, wenn es bereit ist
+    if (nave < 0.3) { if (laneTo === -1 && !$('openBtn').disabled && ray.intersectObject(target).length) startTapping(); return; }      // Päckchen antippen öffnet es, wenn es bereit ist
     const hit = ray.intersectObjects(doors.hits)[0]; if (!hit) return;
     const r = doors.roomOf(hit.object), pair = doors.pairOf(r) + 1;
     if (Math.round(naveTo) !== pair) naveTo = pair; else document.querySelector(`.door[data-room="${r}"]`).click();   // weiter hinten: erst hingehen
@@ -956,10 +960,20 @@ let lastNow = 0; const frameMs = (now) => { const d = lastNow ? now - lastNow : 
 let mirrorTurn = false;                     // am Handy Spiegel nur in jedem zweiten Bild
 /** Sagt, wie man geht, wenn man eine Weile nichts tut. Nach den ersten Schritten erst später */
 let hinted = '';
+/** Quest-Buch: HTML-Seiten liegen perspektivisch genau auf dem Buch in Schwester Hespers Händen (wie das Buch in der Krypta) */
+const QB = { w: 640, h: 441 }, qBook = $('questBook'), qPaper = qBook.querySelector('.paper'), qLeaves = qBook.querySelectorAll('.leaf'); let qbAt = -9;
+qPaper.style.width = QB.w + 'px'; qPaper.style.height = QB.h + 'px';
+function placeQuestBook(t) {
+  const k = questSide.visible ? THREE.MathUtils.smoothstep(lane, 0.55, 0.95) : 0; qBook.classList.toggle('on', k > 0); qBook.classList.toggle('live', k > 0.98 && mode === 'idle'); if (!k) return;
+  qBook.style.opacity = k.toFixed(2); camera.updateMatrixWorld(); questSide.updateMatrixWorld(true);
+  const quad = confessor.corners().map((p) => { p.project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; });
+  qPaper.style.transform = `matrix3d(${quadMatrix(QB.w, QB.h, quad).map((x) => +x.toFixed(8)).join()})`;
+  if (t - qbAt > 0.5) { qbAt = t; const p = game.questPages(); [p.l, p.r].forEach((html, i) => { if (qLeaves[i].dataset.html !== html) { qLeaves[i].dataset.html = html; qLeaves[i].innerHTML = html; } }); }
+}
 function walkHint(t) {
   const place = mode === 'crypt' ? 'crypt-' + document.body.dataset.crypt : mode === 'idle' ? document.body.dataset.place : '', free = place && !moving && !reading && !drag && !game.modalOpen() && !document.body.classList.contains('drawer') && !$('coach').classList.contains('on');
   const walkIt = TOUCH ? 'Swipe down to walk' : 'Scroll up to walk', back = TOUCH ? 'Swipe up to go back' : 'Scroll down to go back', turn = TOUCH ? 'Swipe down to turn around' : 'Scroll up to turn around';
-  const lanes = { home: walkIt + ' · ' + (TOUCH ? 'Swipe sideways for package and quests' : 'Drag sideways for package and quests'), pack: TOUCH ? 'Swipe left to go back' : 'Drag left to go back', quests: TOUCH ? 'Swipe right to go back' : 'Drag right to go back' };
+  const lanes = { home: walkIt + ' · ' + (TOUCH ? 'Swipe sideways for package and quests' : 'Drag sideways for package and quests'), pack: TOUCH ? 'Swipe right to go back' : 'Drag right to go back', quests: TOUCH ? 'Swipe left to go back' : 'Drag left to go back' };
   const text = { package: lanes[document.body.dataset.lane] || walkIt, doors: walkIt, baba: back, gate: turn, 'crypt-entry': walkIt + ' · ' + back, 'crypt-aisle': walkIt, 'crypt-stairs': back, 'crypt-desk': (TOUCH ? 'Swipe down to open the book' : 'Scroll up to open the book') + ' · ' + back }[place] || '';
   const on = !!(free && text && t - lastWalk > (['crypt-entry', 'crypt-desk', 'gate'].includes(place) ? 1.6 : 5)), key = on ? text : ''; if (key === hinted) return; hinted = key; if (on) $('walkHint').textContent = text; $('walkHint').classList.toggle('on', on);
 }
@@ -975,8 +989,8 @@ renderer.setAnimationLoop((now) => {
   const t = clock.elapsedTime;
   if (mode !== shownMode) { shownMode = mode; document.body.dataset.mode = mode; document.body.classList.toggle('play', PLAY.includes(mode)); }
   { const home = ['idle', 'tapping', 'opening', 'reveal'].includes(mode), aim = laneHold ?? laneTo; if (!home) laneTo = 0; if (nave < 0.3 || !home) lane += (aim - lane) * (calm.matches ? 1 : 1 - Math.exp(-dt * (laneHold !== null ? 16 : 4.5))); if (Math.abs(aim - lane) < 0.001) lane = aim;
-    spin(church.scene, -lane * LANE.turn); spin(scene, (1 - lane) * LANE.turn); questSide.visible = mode === 'idle' && nave < 0.6 && lane < -0.05; if (questSide.visible) confessor.update(t, Math.max(0, -lane));
-    const ln = ['quests', 'home', 'pack'][laneTo + 1]; if (document.body.dataset.lane !== ln) { document.body.dataset.lane = ln; game.quests(ln === 'quests'); } }
+    spin(church.scene, -lane * LANE.turn); spin(scene, -(lane + 1) * LANE.turn); questSide.visible = mode === 'idle' && nave < 0.6 && lane > 0.05; shrine.g.visible = home && nave < 0.6 && lane < -0.05; if (shrine.g.visible) shrine.update(t); if (questSide.visible) confessor.update(t, Math.max(0, lane));
+    const ln = ['pack', 'home', 'quests'][laneTo + 1]; if (document.body.dataset.lane !== ln) document.body.dataset.lane = ln; }
   { const want = mode === 'room' && innerWidth > 900 ? 356 : 0; if (side !== want) { side += (want - side) * (calm.matches ? 1 : Math.min(1, dt * 7)); if (Math.abs(side - want) < 0.5) side = want; shiftView(); } }
   game.frame(dt, mode === 'room' && !moving);
   buehne.showAltar(mode === 'room');
@@ -1001,6 +1015,7 @@ renderer.setAnimationLoop((now) => {
     const go = calm.matches ? 1 : 1 - Math.exp(-dt * 3.6); nave += (naveTo - nave) * go; if (Math.abs(naveTo - nave) < 0.002) nave = naveTo;
     const at = doors.pose(nave, camera.aspect), k = turned(); let pitch = 2 * Math.atan2(at.quat.x, at.quat.w);
     if (k > 0.0005) { const { lerp } = THREE.MathUtils, g = doors.pose(-1, camera.aspect); at.pos.lerp(g.pos, k); at.fov = lerp(at.fov, g.fov, k); pitch = lerp(pitch, -0.06, k); }      // umgedreht steht man beim Päckchen weiter hinten, damit das Tor ins Bild passt
+    if (lane > 0) at.fov = THREE.MathUtils.lerp(at.fov, questFov(camera.aspect), THREE.MathUtils.smoothstep(lane, 0, 1));
     camera.position.copy(at.pos); camera.position.x += Math.sin(t * 0.25) * 0.1; camera.position.y += Math.sin(t * 0.2) * 0.05; camera.quaternion.setFromEuler(tilt.set(pitch, yaw, 0, 'YXZ'));
     if (settle) { settle.t += dt / 1.1; const q = THREE.MathUtils.smoothstep(settle.t, 0, 1), p = settle; camera.position.lerpVectors(p.pos, camera.position.clone(), q); camera.quaternion.slerpQuaternions(p.quat, camera.quaternion.clone(), q); at.fov = THREE.MathUtils.lerp(p.fov, at.fov, q); if (settle.t >= 1) settle = null; }
     if (altar.rite.on) { const r = altar.rite, q = calm.matches ? 0 : r.shake * 0.06; camera.position.x += (Math.random() - 0.5) * q; camera.position.y += (Math.random() - 0.5) * q; camera.position.z -= r.push * 0.55; } setFov(at.fov);
@@ -1158,6 +1173,7 @@ renderer.setAnimationLoop((now) => {
   renderer.setClearColor(0x020405, drawChurch || below || mode === 'travel' ? 1 : 0);
   { const inCrypt = drawCrypt && mode !== 'idle', first = inCrypt && !cryptSeen; cryptSeen = inCrypt; if (drawCrypt && (warmUp > 0 || first || (inCrypt && (!TOUCH || (mirrorTurn = !mirrorTurn))))) crypt.reflect(renderer, camera, closeup, warmUp > 0 || first); }
   if (drawChurch && ['idle', 'reveal'].includes(mode)) { const jump = Math.abs(nave - mirrorAt) > 0.5; mirrorAt = nave; if (jump || !TOUCH || (mirrorTurn = !mirrorTurn)) church.reflect(renderer, camera, turned() > 0.5 && nave < 0.5 ? -1 : nave, jump); } else mirrorAt = -9;      // Spiegel in den Bögen der Kirche
+  placeQuestBook(t);
   renderer.clear();
   if (drawCrypt) renderer.render(crypt.scene, camera);
   if (warmUp > 0) { warmUp--; renderer.clear(); }             // Krypta einmal vorab zeichnen, damit die erste Fahrt nicht ruckelt

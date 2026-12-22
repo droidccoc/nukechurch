@@ -685,4 +685,6 @@ Drag left to go back|Nach links ziehen, um zurückzugehen|Tire vers la gauche po
 Swipe right to go back|Nach rechts wischen, um zurückzugehen|Glisse vers la droite pour revenir
 Drag right to go back|Nach rechts ziehen, um zurückzugehen|Tire vers la droite pour revenir
 “Three tasks for today, child. Bring them to me before midnight.”|„Drei Aufgaben für heute, mein Kind. Bring sie mir vor Mitternacht.“|« Trois tâches pour aujourd’hui, mon enfant. Apporte-les-moi avant minuit. »
+Sister Hesper|Schwester Hesper|Sœur Hesper
+{1#} of 3 done today|{1} von 3 heute geschafft|{1} sur 3 faites aujourd’hui
 `;

@@ -250,7 +250,7 @@ export function startGame(H) {
     }
     if (tab === 'vows') {
       const [i, v] = G.vowPrize(), list = G.vows();
-      return (document.body.dataset.lane === 'quests' ? '<p class="speech">“Three tasks for today, child. Bring them to me before midnight.”</p>' : '') + `<p class="lead">Three quests for today</p><p>Each brings ${G.fmt(v)} signals and ${i} incense. Finish all three and everything gets ${VOWS.perDay} % stronger forever${S.vowDays ? `, now +${S.vowDays * VOWS.perDay} %` : ''}. New ones come at midnight.</p>` + list.map(({ vow, room: vr, have, done }) => `<div class="vow ${done ? 'done' : ''}" style="--p:${(have / vow.n).toFixed(3)}"><b>${vow.room ? `Hit ${vow.n} big points in the ${ROOMS[vr].n}` : vow.t}</b><i></i><span>${done ? 'done' : G.fmt(have) + ' / ' + vow.n}</span>${done ? '' : `<button class="pill ${have >= vow.n ? 'gold' : ''}" data-vow="${vow.id}" ${have >= vow.n ? '' : 'disabled'}>Collect</button>`}</div>`).join('');
+      return `<p class="lead">Three quests for today</p><p>Each brings ${G.fmt(v)} signals and ${i} incense. Finish all three and everything gets ${VOWS.perDay} % stronger forever${S.vowDays ? `, now +${S.vowDays * VOWS.perDay} %` : ''}. New ones come at midnight.</p>` + list.map(({ vow, room: vr, have, done }) => `<div class="vow ${done ? 'done' : ''}" style="--p:${(have / vow.n).toFixed(3)}"><b>${vow.room ? `Hit ${vow.n} big points in the ${ROOMS[vr].n}` : vow.t}</b><i></i><span>${done ? 'done' : G.fmt(have) + ' / ' + vow.n}</span>${done ? '' : `<button class="pill ${have >= vow.n ? 'gold' : ''}" data-vow="${vow.id}" ${have >= vow.n ? '' : 'disabled'}>Collect</button>`}</div>`).join('');
     }
     if (tab === 'ach') { cupNew = 0; cupDot(); }
     if (tab === 'ach') return `<p>${S.ach.length} / ${ACH.length} trophies, each gives +1 % on everything.</p><div class="grid">` + [...ACH].sort((a, b) => S.ach.includes(b.id) - S.ach.includes(a.id)).map((a) => `<div class="card cup ${S.ach.includes(a.id) ? '' : 'none'}"><i>${a.e}</i><b>${a.n}</b>${a.d}</div>`).join('') + '</div>';
@@ -284,7 +284,12 @@ export function startGame(H) {
   const fits = (t) => (document.body.dataset.mode === 'room' ? !['ach', 'opt'].includes(t) : !['up', 'shop'].includes(t));
   const setTab = (t) => { tab = t; renderTab(); $('tabbody').scrollTop = 0; };
   /** Beim Beichtstuhl am Startplatz liegen die Quests offen, geht man weg, schließen sie wieder */
-  api.quests = (on) => { if (on ? tab !== 'vows' : tab === 'vows') setTab(on ? 'vows' : null); };
+  /** Seiten des Quest-Buchs in Schwester Hespers Händen: links ihre Worte und der Lohn, rechts die drei Quests */
+  api.questPages = () => {
+    const S = G.S, [i, v] = G.vowPrize(), list = G.vows(), n = list.filter((q) => q.done).length;
+    return { l: `<h5>Sister Hesper</h5><p class="speech">“Three tasks for today, child. Bring them to me before midnight.”</p><p>Each brings ${G.fmt(v)} signals and ${i} incense. Finish all three and everything gets ${VOWS.perDay} % stronger forever${S.vowDays ? `, now +${S.vowDays * VOWS.perDay} %` : ''}. New ones come at midnight.</p><p class="dim">${n} of 3 done today</p>`,
+      r: '<h6>Three quests for today</h6>' + list.map(({ vow, room: vr, have, done }) => `<div class="q ${done ? 'done' : ''}" style="--p:${Math.min(1, have / vow.n).toFixed(3)}"><b>${vow.room ? `Hit ${vow.n} big points in the ${ROOMS[vr].n}` : vow.t}</b><i></i><span>${done ? 'done' : G.fmt(have) + ' / ' + vow.n}</span>${done || have < vow.n ? '' : `<button class="pill gold" data-vow="${vow.id}">Collect</button>`}</div>`).join('') };
+  };
   G.on('reboot', (n, got) => {
     tab = null; renderTab(); H.rite(n, () => { if (!api.pilot?.on) showArtifacts(got); }, got[0].a.n);
   });
