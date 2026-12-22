@@ -5,7 +5,7 @@ import * as THREE from '../raum/three-raum.js';
 import { makeCanvas, mergeParts, toTex, v3 } from '../raum/formen.js';
 
 const { lerp } = THREE.MathUtils;
-const PAGE = { w: 1.19, h: 0.82 };          // Doppelseite des Buchs; die Seiten legt main.js als HTML darauf
+const PAGE = { w: 1.19, h: 0.82 }, FOLD = 0.16;   // FOLD: so weit steigen die Seiten vom Falz an          // Doppelseite des Buchs; die Seiten legt main.js als HTML darauf
 
 export function buildConfessor() {
   const g = new THREE.Group(), uTime = { value: 0 }, add = (to, geo, mat) => { const m = new THREE.Mesh(geo, mat); to.add(m); return m; };
@@ -63,17 +63,23 @@ export function buildConfessor() {
     const web = new THREE.BufferGeometry(); web.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); web.setIndex(idx); web.computeVertexNormals(); add(squid, web, glass(0x3a0a2a, 0xff8ab0, 0.25)); }
   add(squid, mergeParts(spots), glow(0xff6a2a));
   { const pts = new THREE.BufferGeometry(); pts.setAttribute('position', new THREE.Float32BufferAttribute(dots, 3)); squid.add(new THREE.Points(pts, new THREE.PointsMaterial({ color: 0xf0e8ff, size: 0.028, transparent: true, opacity: 0.8 }))); }
-  // Das Buch: offen, die Seiten leer, Goldecken und ein Lesezeichen
-  add(book, new THREE.BoxGeometry(PAGE.w + 0.1, PAGE.h + 0.09, 0.05).translate(0, 0, -0.035), lit(0x5a1428));
-  add(book, mergeParts([-1, 1].flatMap((sx) => [-1, 1].map((sy) => new THREE.BoxGeometry(0.1, 0.1, 0.06).translate(sx * (PAGE.w / 2 + 0.01), sy * (PAGE.h / 2 + 0.01), -0.03)))), lit(0xe0b050, 0.25));
-  add(book, mergeParts([-1, 1].map((sx) => new THREE.BoxGeometry(PAGE.w / 2, PAGE.h, 0.03).translate(sx * PAGE.w / 4, 0, 0))), lit(0xf2e2bc));
-  add(book, new THREE.BoxGeometry(0.035, 0.3, 0.01).translate(0.12, -PAGE.h / 2 - 0.13, 0.01), glow(0xa0203a));
-  const corners = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([x, y]) => v3(x * PAGE.w / 2, y * PAGE.h / 2, 0.016));
-
+  // Das Buch: aufgeschlagen, beide Seiten steigen vom Falz leicht zum Betrachter an. Einband aus dunkelblauem Leder mit Goldecken und Schließe,
+  // am Rand sieht man die Blätter, zwei Lesebänder hängen heraus. Die Seiten bleiben leer: Den Text legt main.js je Seite als HTML genau darauf
+  const edges = (() => { const [c, q] = makeCanvas(8, 64); for (let y = 0; y < 64; y++) { q.fillStyle = y % 3 ? '#efe0bc' : '#bfa478'; q.fillRect(0, y, 8, 1); } const tx = toTex(c); tx.magFilter = THREE.NearestFilter; return tx; })();
+  const leather = lit(0x14244a), goldMat = lit(0xe0b050, 0.3), paper = new THREE.MeshLambertMaterial({ color: 0xf4e6c4 }), side = new THREE.MeshLambertMaterial({ map: edges });
+  const leaves = [-1, 1].map((sx) => { const L = new THREE.Group(); L.rotation.y = sx * -FOLD; book.add(L);
+    add(L, new THREE.BoxGeometry(PAGE.w / 2 + 0.06, PAGE.h + 0.1, 0.04).translate(sx * (PAGE.w / 4 + 0.03), 0, -0.05), leather);
+    add(L, mergeParts([-1, 1].map((sy) => new THREE.BoxGeometry(0.11, 0.11, 0.05).translate(sx * (PAGE.w / 2 + 0.02), sy * (PAGE.h / 2 + 0.02), -0.045))), goldMat);
+    add(L, new THREE.BoxGeometry(PAGE.w / 2, PAGE.h, 0.05).translate(sx * PAGE.w / 4, 0, -0.012), [side, side, side, side, paper, paper]);      // Blätterblock: Schnitt gestreift, oben Papier
+    return L; });
+  add(book, new THREE.CylinderGeometry(0.035, 0.035, PAGE.h + 0.1, 8).translate(0, 0, -0.07), leather);                                     // Rücken
+  add(book, mergeParts([new THREE.BoxGeometry(0.09, 0.16, 0.03).translate(PAGE.w / 2 + 0.07, 0, -0.03), new THREE.TorusGeometry(0.035, 0.012, 5, 12).translate(PAGE.w / 2 + 0.1, 0, -0.01)]), goldMat);   // Schließe
+  [[0.1, 0xa0203a, 0.34], [-0.06, 0xff7a2a, 0.26]].forEach(([x, col, len]) => add(book, new THREE.BoxGeometry(0.03, len, 0.008).translate(x, -PAGE.h / 2 - len / 2 + 0.02, 0.02), glow(col)));
+  const corners = [-1, 1].map((sx) => [[-1, 1], [0, 1], [0, -1], [-1, -1]].map(([x, y]) => v3(sx < 0 ? (x + 0) * PAGE.w / 2 : (x + 1) * PAGE.w / 2, y * PAGE.h / 2, 0.016)));
   return {
     g,
-    /** Die vier Ecken der offenen Doppelseite in Weltkoordinaten: oben links, oben rechts, unten rechts, unten links */
-    corners: () => corners.map((c) => book.localToWorld(c.clone())),
+    /** Je Seite (links, rechts) die vier Ecken in Weltkoordinaten: oben links, oben rechts, unten rechts, unten links */
+    corners: () => corners.map((list, i) => list.map((c) => leaves[i].localToWorld(c.clone()))),
     /** near = 1, wenn man vor ihr steht: Dann leuchten die Augen heller */
     update(t, near = 0) {
       uTime.value = t;

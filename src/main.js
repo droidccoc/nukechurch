@@ -985,12 +985,11 @@ let mirrorTurn = false;                     // am Handy Spiegel nur in jedem zwe
 let hinted = '';
 /** Quest-Buch: HTML-Seiten liegen perspektivisch genau auf dem Buch in Schwester Hespers Händen (wie das Buch in der Krypta) */
 const QB = { w: 640, h: 441 }, qBook = $('questBook'), qPaper = qBook.querySelector('.paper'), qLeaves = qBook.querySelectorAll('.leaf'); let qbAt = -9;
-qPaper.style.width = QB.w + 'px'; qPaper.style.height = QB.h + 'px';
+qLeaves.forEach((l) => { l.style.width = QB.w / 2 + 'px'; l.style.height = QB.h + 'px'; });
 function placeQuestBook(t) {
   const k = questSide.visible ? THREE.MathUtils.smoothstep(lane, 0.55, 0.95) : 0; qBook.classList.toggle('on', k > 0); qBook.classList.toggle('live', k > 0.98 && nearK > 0.9 && mode === 'idle'); if (!k) return;
   qBook.style.opacity = k.toFixed(2); camera.updateMatrixWorld(); questSide.updateMatrixWorld(true);
-  const quad = confessor.corners().map((p) => { p.project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; });
-  qPaper.style.transform = `matrix3d(${quadMatrix(QB.w, QB.h, quad).map((x) => +x.toFixed(8)).join()})`;
+  confessor.corners().forEach((list, i) => { const quad = list.map((p) => { p.project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }); qLeaves[i].style.transform = `matrix3d(${quadMatrix(QB.w / 2, QB.h, quad).map((x) => +x.toFixed(8)).join()})`; });      // jede Seite einzeln, sie liegen schräg zueinander
   if (t - qbAt > 0.5) { qbAt = t; const p = game.questPages(); [p.l, p.r].forEach((html, i) => { if (qLeaves[i].dataset.html !== html) { qLeaves[i].dataset.html = html; qLeaves[i].innerHTML = html; } }); }
 }
 function walkHint(t) {

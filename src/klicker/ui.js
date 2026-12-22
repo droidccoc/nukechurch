@@ -287,9 +287,13 @@ export function startGame(H) {
   /** Seiten des Quest-Buchs in Schwester Hespers Händen: links ihre Worte und der Lohn, rechts die drei Quests */
   api.questPages = () => {
     const S = G.S, [i, v] = G.vowPrize(), list = G.vows(), n = list.filter((q) => q.done).length;
-    return { l: `<h5>Sister Hesper</h5><p class="speech">“Three tasks for today, child. Bring them to me before midnight.”</p><p>Each brings ${G.fmt(v)} signals and ${i} incense. Finish all three and everything gets ${VOWS.perDay} % stronger forever${S.vowDays ? `, now +${S.vowDays * VOWS.perDay} %` : ''}. New ones come at midnight.</p><p class="dim">${n} of 3 done today</p>`,
-      r: '<h6>Three quests for today</h6>' + list.map(({ vow, room: vr, have, done }) => `<div class="q ${done ? 'done' : ''}" style="--p:${Math.min(1, have / vow.n).toFixed(3)}"><b>${vow.room ? `Hit ${vow.n} big points in the ${ROOMS[vr].n}` : vow.t}</b><i></i><span>${done ? 'done' : G.fmt(have) + ' / ' + vow.n}</span>${done || have < vow.n ? '' : `<button class="pill gold" data-vow="${vow.id}">Collect</button>`}</div>`).join('') };
+    return { l: `<div class="orn" aria-hidden="true"></div><h5>Sister Hesper</h5><p class="speech">“Three tasks for today, child. Bring them to me before midnight.”</p>`
+        + `<div class="prize"><span><b>${G.fmt(v)}</b><small>signals</small></span><span><b>${i}</b><small>incense</small></span></div>`
+        + `<p class="note">${S.vowDays ? `Finish all three: everything +${VOWS.perDay} % forever, now +${S.vowDays * VOWS.perDay} %.` : `Finish all three: everything +${VOWS.perDay} % forever.`}</p>`
+        + `<div class="seals" aria-label="${n} of 3 done today">${[0, 1, 2].map((k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</div><p class="dim">${n} of 3 done today · New ones come at midnight.</p>`,
+      r: '<div class="orn" aria-hidden="true"></div><h6>Three quests for today</h6>' + list.map(({ vow, room: vr, have, done }) => `<div class="q ${done ? 'done' : have >= vow.n ? 'ready' : ''}" style="--p:${Math.min(1, have / vow.n).toFixed(3)}"><b>${vow.room ? `Hit ${vow.n} big points in the ${ROOMS[vr].n}` : vow.t}</b><i></i><span>${done ? 'done' : G.fmt(have) + ' / ' + vow.n}</span>${done || have < vow.n ? '' : `<button class="pill gold" data-vow="${vow.id}">Collect</button>`}</div>`).join('') };
   };
+
   G.on('reboot', (n, got) => {
     tab = null; renderTab(); H.rite(n, () => { if (!api.pilot?.on) showArtifacts(got); }, got[0].a.n);
   });

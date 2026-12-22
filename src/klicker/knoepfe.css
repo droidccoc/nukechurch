@@ -67,16 +67,25 @@ button.card b svg{color:var(--hell)}
 /* ---- Startplatz: Mitte Spielen und Sammlung, rechts das Päckchen, links der Beichtstuhl (Quests liegen dort im Fenster unten) ---- */
 body[data-mode=idle][data-lane=home] #openBtn,body[data-lane=pack] #playBtn,body[data-mode=idle][data-lane=pack] #naveRow,body[data-mode=idle][data-lane=quests] #bottom{display:none!important}
 
-/* ---- Quest-Buch in Schwester Hespers Händen: Papier wie das Buch in der Krypta, große Schrift, weil es klein im Bild liegt ---- */
-#questBook{--ink:#3a2010;position:fixed;inset:0;z-index:2;overflow:hidden;pointer-events:none;visibility:hidden;font-family:var(--info);color:var(--ink)}#questBook.on{visibility:visible}
-#questBook .paper{position:absolute;left:0;top:0;transform-origin:0 0;display:flex;filter:drop-shadow(0 6px 10px rgba(10,4,20,.6))}
-#questBook .leaf{flex:1 1 0;box-sizing:border-box;padding:24px 22px 18px 30px;overflow:hidden;background:repeating-linear-gradient(0deg,rgba(90,50,20,.05) 0 1px,transparent 1px 4px),linear-gradient(90deg,rgba(80,40,10,.42),transparent 9%),radial-gradient(120% 90% at 55% 40%,#fff6dc,#ecd6a4 80%,#cfae74)}
-#questBook .leaf.l{padding:24px 30px 18px 22px;background:repeating-linear-gradient(0deg,rgba(90,50,20,.05) 0 1px,transparent 1px 4px),linear-gradient(270deg,rgba(80,40,10,.42),transparent 9%),radial-gradient(120% 90% at 55% 40%,#fff6dc,#ecd6a4 80%,#cfae74)}
-#questBook h5{margin:0 0 12px;font:800 2.1rem/1.05 Cinzel,serif;text-align:center;color:#7a1830}#questBook h6{margin:0 0 12px;font:800 1.55rem/1.1 Cinzel,serif;text-align:center;color:#7a1830}
-#questBook p{margin:0 0 12px;font-size:1.3rem;line-height:1.35}#questBook .speech{font:italic 600 1.4rem/1.3 var(--info);color:#7a1830}#questBook .dim{color:#70502c;font-weight:700}
-#questBook .q{--p:0;display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 10px;margin:0 0 12px;padding:0 0 10px;border-bottom:1.5px solid rgba(120,70,30,.4)}
-#questBook .q b{grid-column:1/-1;font:700 1.3rem/1.2 var(--info)}#questBook .q i{height:12px;border:1.5px solid #8a5a24;background:linear-gradient(#e86a9a,#a02060) 0/calc(100%*var(--p)) 100% no-repeat,#f6e6c4}
-#questBook .q span{font:700 1.15rem/1 var(--info);color:#70502c;font-variant-numeric:tabular-nums}#questBook .q.done b{color:#1a6a5a}#questBook .q.done i{background:#3a9a7a}
-#questBook .q .pill{grid-column:1/-1;justify-self:end;pointer-events:auto;zoom:1;min-height:40px;padding:7px 16px!important;font-size:1.05rem!important}
+/* ---- Quest-Buch in Schwester Hespers Armen: jede Seite liegt einzeln und schräg auf dem 3D-Buch. Altes Papier mit Wasserflecken,
+   Tinte in Tiefseeblau, Zierlinien, Lohn als zwei Medaillen, Siegel für erledigte Quests. Große Schrift, weil das Buch klein im Bild liegt ---- */
+#questBook{--ink:#1c2448;--rot:#8a1830;--see:#1a4a8a;position:fixed;inset:0;z-index:2;overflow:hidden;pointer-events:none;visibility:hidden;font-family:var(--info);color:var(--ink)}#questBook.on{visibility:visible}
+#questBook .paper{position:absolute;inset:0}
+#questBook .leaf{position:absolute;left:0;top:0;transform-origin:0 0;box-sizing:border-box;padding:20px 20px 16px 30px;overflow:hidden;
+  background:radial-gradient(30% 22% at 78% 84%,rgba(60,110,170,.13),transparent 70%),radial-gradient(22% 16% at 20% 18%,rgba(60,110,170,.1),transparent 70%),repeating-linear-gradient(0deg,rgba(90,50,20,.05) 0 1px,transparent 1px 4px),linear-gradient(90deg,rgba(70,36,10,.5),transparent 11%),radial-gradient(120% 90% at 55% 40%,#fff6dc,#ecd6a4 80%,#c9a66a)}
+#questBook .leaf.l{padding:20px 30px 16px 20px;background:radial-gradient(26% 20% at 24% 80%,rgba(60,110,170,.13),transparent 70%),repeating-linear-gradient(0deg,rgba(90,50,20,.05) 0 1px,transparent 1px 4px),linear-gradient(270deg,rgba(70,36,10,.5),transparent 11%),radial-gradient(120% 90% at 45% 40%,#fff6dc,#ecd6a4 80%,#c9a66a)}
+#questBook .orn{height:14px;margin:0 auto 8px;width:78%;background:radial-gradient(circle,var(--rot) 0 4px,transparent 5px) 50%/14px 14px no-repeat,linear-gradient(var(--see),var(--see)) 0 50%/42% 2px no-repeat,linear-gradient(var(--see),var(--see)) 100% 50%/42% 2px no-repeat}
+#questBook h5{margin:0 0 6px;font:800 1.75rem/1.05 Cinzel,serif;text-align:center;color:var(--rot)}#questBook h6{margin:0 0 10px;font:800 1.45rem/1.1 Cinzel,serif;text-align:center;color:var(--rot)}
+#questBook p{margin:0 0 10px;font-size:1.2rem;line-height:1.3}#questBook .speech{font:italic 600 1.15rem/1.25 var(--info);color:var(--see)}#questBook .speech::first-letter{font:800 2.4rem/.8 Cinzel,serif;color:var(--rot)}
+#questBook .note{margin-bottom:8px;font-size:1rem;color:#3a3050}#questBook .dim{color:#6a5030;font-weight:700;font-size:.92rem;text-align:center;margin:5px 0 0}
+#questBook .prize{display:flex;justify-content:center;gap:16px;margin:4px 0 10px}#questBook .prize span{display:grid;place-items:center;width:84px;height:84px;border-radius:50%;border:3px double #a07a2a;background:radial-gradient(circle at 40% 35%,#fff4c8,#e8c06a 70%,#b48632);box-shadow:inset 0 0 0 5px rgba(255,255,255,.25)}
+#questBook .prize b{font:900 1.2rem/1 Cinzel,serif;color:#3a1a08;margin-top:12px}#questBook .prize small{font:700 .85rem/1 var(--info);color:#5a3410;margin-bottom:14px}
+#questBook .seals{display:flex;justify-content:center;gap:12px}#questBook .seals i{width:26px;height:26px;border-radius:50%;border:2px dashed #a08a6a}#questBook .seals i.on{border:0;background:radial-gradient(circle at 40% 35%,#e04a5a,#8a1020 70%);box-shadow:0 2px 0 #5a0a14}
+#questBook .r{counter-reset:q}#questBook .q{--p:0;counter-increment:q;position:relative;display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 10px;margin:0 0 10px;padding:0 0 9px 38px;border-bottom:1.5px solid rgba(26,74,138,.35)}
+#questBook .q::before{content:counter(q,upper-roman);position:absolute;left:0;top:-2px;width:28px;font:800 1.35rem/1.2 Cinzel,serif;color:var(--rot);text-align:center}
+#questBook .q.done::before{content:'';top:2px;height:28px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#e04a5a,#8a1020 70%);box-shadow:0 2px 0 #5a0a14}
+#questBook .q b{grid-column:1/-1;font:700 1.2rem/1.2 var(--info)}#questBook .q i{height:12px;border:1.5px solid var(--see);background:linear-gradient(90deg,#3a7ad0,#ff7a3a) 0/calc(100%*var(--p)) 100% no-repeat,#f6e6c4}
+#questBook .q span{font:700 1.08rem/1 var(--info);color:#5a4a6a;font-variant-numeric:tabular-nums}#questBook .q.done b{color:#1a6a5a;text-decoration:line-through 1.5px rgba(26,106,90,.5)}#questBook .q.done i{background:#3a9a7a}
+#questBook .q.ready b{color:var(--rot)}#questBook .q .pill{grid-column:1/-1;justify-self:end;zoom:1;min-height:40px;padding:7px 16px!important;font-size:1.05rem!important}
 #questBook.live .q .pill{pointer-events:auto}#questBook:not(.live) .q .pill{pointer-events:none}
 body[data-mode=idle][data-lane=quests] #walkHint{bottom:calc(max(var(--in),env(safe-area-inset-bottom)) + 62px)!important;top:auto!important}

@@ -697,4 +697,8 @@ Swipe down to come closer|Nach unten wischen, um näher zu gehen|Glisse vers le 
 Scroll up to come closer|Nach oben scrollen, um näher zu gehen|Défile vers le haut pour t’approcher
 Swipe up to step back|Nach oben wischen, um zurückzutreten|Glisse vers le haut pour reculer
 Scroll down to step back|Nach unten scrollen, um zurückzutreten|Défile vers le bas pour reculer
+signals|Signale|signaux
+Finish all three: everything +{1#} % forever.|Schaffst du alle drei: alles für immer +{1} %.|Si tu réussis les trois : tout +{1} % pour toujours.
+Finish all three: everything +{1#} % forever, now +{2#} %.|Schaffst du alle drei: alles für immer +{1} %, jetzt +{2} %.|Si tu réussis les trois : tout +{1} % pour toujours, maintenant +{2} %.
+New ones come at midnight.|Neue kommen um Mitternacht.|De nouvelles arrivent à minuit.
 `;
