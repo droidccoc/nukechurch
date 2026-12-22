@@ -5,6 +5,7 @@
 import * as THREE from '../raum/three-raum.js';
 import { makeCanvas, mergeParts, pipe, toTex, v3 } from '../raum/formen.js';
 import { softHand, thermalMaterial } from './heiliger.js';
+import { boneLook, taper } from './abgrund.js';
 
 export const AURA = ['#ff3a3a', '#ff8a2a', '#ffd23a', '#4ad04a', '#2ac8e0', '#3a6aff', '#8a4aff'];       // auch für die Vorhalle (vorhalle.js)
 const FLOOR = -1.7;
@@ -39,6 +40,13 @@ function sky() {
   AURA.forEach((col, i) => { g.fillStyle = col; g.globalAlpha = 0.25; g.fillRect(0, H * 0.56 + i * 5, W, 4); }); g.globalAlpha = 1;
   return toTex(c);
 }
+/** Wand der Apsis: Sternenhimmel, unten Regenbogenbänder wie ein Horizont, darüber blasse Blumen des Lebens */
+function apseWall() {
+  const W = 1024, H = 512, [c, g] = makeCanvas(W, H), gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#02010a'); gr.addColorStop(0.6, '#140a3a'); gr.addColorStop(1, '#2a0a4a'); g.fillStyle = gr; g.fillRect(0, 0, W, H); stars(g, W, H, 600);
+  for (let i = 0; i < 6; i++) flowerOfLife(g, 90 + i * 170, H * 0.42, 22, 'rgba(220,240,120,.16)', 1.5);
+  AURA.forEach((col, i) => { g.fillStyle = col; g.globalAlpha = 0.5; g.fillRect(0, H * 0.8 + i * 6, W, 4); }); g.globalAlpha = 1;
+  return toTex(c);
+}
 /** Wasser: dunkelblau, Regenbogenstreifen gespiegelt, Wellenringe */
 function water() {
   const S = 512, [c, g] = makeCanvas(S, S), m = S / 2, gr = g.createRadialGradient(m, m, 0, m, m, m); gr.addColorStop(0, '#2a4ac0'); gr.addColorStop(1, '#060a2a'); g.fillStyle = gr; g.fillRect(0, 0, S, S);
@@ -52,6 +60,13 @@ export function buildMandala() {
   const glow = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity === 1, side: THREE.DoubleSide });
   const back = add(new THREE.CircleGeometry(4.4, 72).translate(0, 0.9, -4), new THREE.MeshBasicMaterial({ map: painting() }));
   add(new THREE.TorusGeometry(4.42, 0.06, 6, 80).translate(0, 0.9, -3.98), glow(0x8a7ad0));
+  // Apsis um den Raum: ein runder Sternenraum statt der Kirchenwände, dazu Rippen aus Knochen mit Perlen in den Aura-Farben, die sich über ihm wölben
+  const apse = new THREE.Group(); apse.position.set(0, FLOOR, -1); g.add(apse); const R = 4.5, H = 4.2, open = Math.PI * 0.6;
+  add(new THREE.CylinderGeometry(R, R, H, 48, 1, true, open, Math.PI * 2 - 2 * open).translate(0, H / 2, 0), new THREE.MeshBasicMaterial({ map: apseWall(), side: THREE.DoubleSide }), apse);
+  add(new THREE.SphereGeometry(R, 48, 16, Math.PI / 2 + open, Math.PI * 2 - 2 * open, 0, Math.PI / 2).scale(1, 0.55, 1).translate(0, H, 0), new THREE.MeshBasicMaterial({ color: '#05031a', side: THREE.DoubleSide }), apse);
+  const bone = boneLook(), ribAngles = Array.from({ length: 9 }, (_, i) => open + 0.12 + (i / 8) * (Math.PI * 2 - 2 * open - 0.24));
+  add(mergeParts(ribAngles.map((a) => { const d = (r) => v3(Math.sin(a) * r, 0, Math.cos(a) * r); return taper([d(R - 0.1), d(R - 0.2).setY(H * 0.6), d(R - 0.35).setY(H), d(R * 0.6).setY(H + R * 0.42), d(R * 0.15).setY(H + R * 0.55)], 0.12, 0.03, 28); })), bone, apse);
+  const beadMats = ribAngles.map((a, j) => { const m = add(mergeParts(Array.from({ length: 6 }, (_, k) => new THREE.SphereGeometry(0.1, 8, 6).translate(Math.sin(a) * (R - 0.28), 0.4 + k * 0.62, Math.cos(a) * (R - 0.28)))), glow(AURA[j % AURA.length], 0.9), apse); return m.material; });
   const around = add(new THREE.SphereGeometry(11, 40, 20), new THREE.MeshBasicMaterial({ map: sky(), side: THREE.BackSide }));      // nur beim Öffnen
   const pool = add(new THREE.CircleGeometry(4.3, 64).rotateX(-Math.PI / 2).translate(0, FLOOR + 0.01, -0.6), new THREE.MeshBasicMaterial({ map: water() }));
   // Blume des Lebens hinter dem Päckchen, aus leuchtenden Ringen
@@ -86,7 +101,8 @@ export function buildMandala() {
     g,
     /** open = beim Öffnen und danach: Sternenhimmel rundum */
     update(t, open = false) {
-      uTime.value = t; around.visible = open;
+      uTime.value = t; around.visible = open; apse.visible = !open;
+      beadMats.forEach((m, i) => { m.opacity = 0.6 + 0.4 * Math.sin(t * 1.5 - i * 0.6); });
       life.rotation.z = t * 0.06; aura.children.forEach((m, i) => { m.material.opacity = 0.55 + 0.35 * Math.sin(t * 1.4 - i * 0.5); });
       threads.children.forEach((m, i) => { m.rotation.z = Math.sin(t * 0.7 + i) * 0.06; });
       blooms.forEach((f, i) => { f.rotation.z = t * (i % 2 ? 0.4 : -0.4); f.position.y += Math.sin(t * 1.2 + i) * 0.0008; });

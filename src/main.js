@@ -25,6 +25,7 @@ import { buildConfessor } from './klicker/beichte.js';
 import { quadMatrix } from './klicker/buch.js';
 import { buildMandala } from './klicker/mandala.js';
 import { buildChamber } from './klicker/kammer.js';
+import { buildAbyss } from './klicker/abgrund.js';
 import { buildHall } from './klicker/vorhalle.js';
 import { bboxUV, lancetPath, shine } from './raum/formen.js';
 import { mirrorPlane } from './raum/spiegel.js';
@@ -183,6 +184,7 @@ const mandala = buildMandala(); scene.add(mandala.g);            // Mandala-Raum
 // Rechts eine Kammer wie die Räume bei Schwester Hesper, dem gläsernen Tintenfisch
 const questRoom = buildChamber(church.shared, { walls: [[0, '#02040c'], [2.5, '#081030'], [5, '#141a50'], [7.5, '#03050f']], floor: '#0a0e22', glow: '#ff7a3a', seed: 6.2, veil: [[0, '#000008'], [0.35, '#0a1a4a'], [0.6, '#4a2a8a'], [0.82, '#ff7a3a'], [1, '#ffe0c0']] }, { y: -1.7, w: 4.6, h: 4.6, front: 1.5, back: -6.6, disc: [0.9, 2.7] });      // Tiefsee: fast schwarz, Kaleidoskop in Blau und Orange
 questSide.add(questRoom.g);
+const abyss = buildAbyss({ y: -1.7, w: 4.6, h: 4.6, front: 1.5, back: -6.6 }); questSide.add(abyss.g);      // Tiefsee: Lichtstrahlen, Quallen, Knochenrippen, Lichtnetz am Boden
 { const path = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 2.6).rotateX(-Math.PI / 2).translate(0, -1.67, 0.3), new THREE.MeshBasicMaterial({ color: 0xffb0e0, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false })); questSide.add(path); }      // Lichtbahn aus der Vorhalle läuft bis zu ihr
 // Tiefsee: Schwebeteilchen treiben langsam nach oben. Fenster an beiden Seiten sind echte Spiegel (wie in der Kirche), je Bild wird eine Seite neu gezeichnet
 const plankton = (() => { const n = 260, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) p.set([(Math.random() - 0.5) * 8.6, -1.7 + Math.random() * 6.5, -6.4 + Math.random() * 7.6], i * 3); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xbfd8ff, size: 0.035, transparent: true, opacity: 0.7, depthWrite: false })); questSide.add(m); return m; })();
@@ -1012,7 +1014,7 @@ renderer.setAnimationLoop((now) => {
   const t = clock.elapsedTime;
   if (mode !== shownMode) { shownMode = mode; document.body.dataset.mode = mode; document.body.classList.toggle('play', PLAY.includes(mode)); }
   { const home = ['idle', 'tapping', 'opening', 'reveal'].includes(mode), aim = laneHold ?? laneTo; if (!home) laneTo = 0; if (!laneTo) sideNear = 0; nearK += ((laneTo && sideNear ? 1 : 0) - nearK) * (calm.matches ? 1 : 1 - Math.exp(-dt * 4)); if (Math.abs(nearK - (laneTo && sideNear ? 1 : 0)) < 0.002) nearK = laneTo && sideNear ? 1 : 0; if (nave < 0.3 || !home) lane += (aim - lane) * (calm.matches ? 1 : 1 - Math.exp(-dt * (laneHold !== null ? 16 : 5))); if (Math.abs(aim - lane) < 0.001) lane = aim;
-    spin(church.scene, -lane * LANE.turn); spin(scene, -(lane + 1) * LANE.turn); questSide.visible = mode === 'idle' && nave < 0.6 && lane > 0.05; mandala.g.visible = home && nave < 0.6 && lane < -0.05; if (mandala.g.visible) mandala.update(t, mode !== 'idle'); if (questSide.visible) questRoom.update(t); hallPivot.visible = mode === 'idle' && nave < 2.5; if (hallPivot.visible) hall.update(t); if (questSide.visible) confessor.update(t, Math.max(0, lane));
+    spin(church.scene, -lane * LANE.turn); spin(scene, -(lane + 1) * LANE.turn); questSide.visible = mode === 'idle' && nave < 0.6 && lane > 0.05; mandala.g.visible = home && nave < 0.6 && lane < -0.05; if (mandala.g.visible) mandala.update(t, mode !== 'idle'); if (questSide.visible) { questRoom.update(t); abyss.update(t); } hallPivot.visible = mode === 'idle' && nave < 2.5; if (hallPivot.visible) hall.update(t); if (questSide.visible) confessor.update(t, Math.max(0, lane));
     const ln = facing() < 0 ? 'gate' : ['pack', 'home', 'quests'][laneTo + 1]; if (document.body.dataset.lane !== ln) document.body.dataset.lane = ln; }
   { const want = mode === 'room' && innerWidth > 900 ? 356 : 0; if (side !== want) { side += (want - side) * (calm.matches ? 1 : Math.min(1, dt * 7)); if (Math.abs(side - want) < 0.5) side = want; shiftView(); } }
   game.frame(dt, mode === 'room' && !moving);
