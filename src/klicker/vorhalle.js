@@ -5,7 +5,8 @@ import * as THREE from '../raum/three-raum.js';
 import { graded, lancetPath, mergeParts, pipe, shine, v3 } from '../raum/formen.js';
 import { kaleidoscope, veil } from '../raum/muster.js';
 
-export const HALL = { r: 3.5, open: Math.PI / 6, spring: 3.3, apex: 4.6, ring: 4.9, top: 7.6 };    // Halbmesser, halbe Breite eines Bogens als Winkel, Höhen über dem Boden
+export const HALL = { r: 3.5, open: [Math.PI / 6, 0.72, Math.PI / 6, 0.72],     // halbe Breite der Bögen als Winkel: Gang, Päckchen, Tor, Quests. Seitlich ohne Bogen, dafür weiter
+  spring: 3.3, apex: 4.6, ring: 4.9, top: 7.6 };    // Halbmesser, halbe Breite eines Bogens als Winkel, Höhen über dem Boden
 const at = (a, r, y) => v3(Math.sin(a) * r, y, -Math.cos(a) * r);                                     // a = 0 zeigt in den Gang, PI / 2 zum Päckchen
 
 export function buildHall(shared) {
@@ -13,11 +14,11 @@ export function buildHall(shared) {
   const { r, open, spring, apex, ring, top } = HALL, bone = new THREE.MeshLambertMaterial({ color: 0x6e6280, flatShading: true });
   const walls = [], niches = [];
   for (let k = 0; k < 4; k++) {
-    const mid = Math.PI / 4 + k * Math.PI / 2, a0 = mid - (Math.PI / 4 - open), a1 = mid + (Math.PI / 4 - open);
+    const a0 = k * Math.PI / 2 + open[k], a1 = (k + 1) * Math.PI / 2 - open[(k + 1) % 4], mid = (a0 + a1) / 2;
     // gebogenes Wandstück vom Boden bis zum Ring, innen eine Spitzbogennische mit Farbschleier
     walls.push(new THREE.CylinderGeometry(r + 0.05, r + 0.05, ring, 10, 1, true, Math.PI - a1, a1 - a0).translate(0, ring / 2, 0));
-    const n = new THREE.ShapeGeometry(lancetPath(0.95, 2.4), 6); n.translate(0, 0.7, 0); n.rotateY(-mid); n.translate(...at(mid, r - 0.02, 0).toArray()); niches.push(n);
-    put('gold', pipe(lancetPath(1.1, 2.55).getPoints().map((q) => v3(q.x, q.y + 0.62, 0)), 0.05, 40).rotateY(-mid).translate(...at(mid, r - 0.06, 0).toArray()));
+    const n = new THREE.ShapeGeometry(lancetPath(0.78, 2.4), 6); n.translate(0, 0.7, 0); n.rotateY(-mid); n.translate(...at(mid, r - 0.02, 0).toArray()); niches.push(n);
+    put('gold', pipe(lancetPath(0.9, 2.55).getPoints().map((q) => v3(q.x, q.y + 0.62, 0)), 0.05, 40).rotateY(-mid).translate(...at(mid, r - 0.06, 0).toArray()));
     put('steel', new THREE.CylinderGeometry(0.1, 0.16, 0.35, 8).translate(...at(mid, r - 0.25, 0.45).toArray()));
   }
   add(mergeParts(walls, 3.4), graded(new THREE.MeshStandardMaterial({ ...shared.wallTex, side: THREE.DoubleSide }), 'y', [[-1.7, '#1a1238'], [0.2, '#3a2f8a'], [2.2, '#7a4ab0'], [3.2, '#c8627a']]));
@@ -25,13 +26,13 @@ export function buildHall(shared) {
   niches.forEach((n) => { const uv = n.attributes.uv, p = n.attributes.position; n.computeBoundingBox(); const b = n.boundingBox; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5, (p.getY(i) - b.min.y) / (b.max.y - b.min.y)); });
   add(mergeParts(niches), nicheMat);
   // Säulen an jedem Bogen, Perlen davor, Bögen darüber, Ring und Rippen zum Lichtauge
-  for (let k = 0; k < 4; k++) for (const s of [-1, 1]) {
-    const a = k * Math.PI / 2 + s * open;
+  for (const k of [0, 2]) for (const s of [-1, 1]) {
+    const a = k * Math.PI / 2 + s * open[k];
     add(new THREE.CylinderGeometry(0.15, 0.2, spring, 10).translate(...at(a, r, spring / 2).toArray()), bone);
     for (let i = 0; i < 7; i++) put('pearl', new THREE.SphereGeometry(i % 3 === 1 ? 0.11 : 0.08, 10, 7).translate(...at(a, r - 0.2, 0.4 + i * 0.45).toArray()));
     put('gold', new THREE.TorusGeometry(0.28, 0.06, 6, 16).rotateX(Math.PI / 2).translate(...at(a, r, spring).toArray()));
   }
-  for (let k = 0; k < 4; k++) { const c = k * Math.PI / 2; put('pearl', pipe([-1, -0.5, 0, 0.5, 1].map((u) => at(c + u * open, r, spring + (apex - spring) * Math.sqrt(1 - u * u))), 0.13, 30)); }
+  for (const k of [0, 2]) { const c = k * Math.PI / 2; put('pearl', pipe([-1, -0.5, 0, 0.5, 1].map((u) => at(c + u * open[k], r, spring + (apex - spring) * Math.sqrt(1 - u * u))), 0.13, 30)); }
   put('chrome', new THREE.TorusGeometry(r, 0.11, 8, 64).rotateX(Math.PI / 2).translate(0, ring, 0));
   for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; put('oil', pipe([at(a, r, ring), at(a, r * 0.75, ring + 1.5), at(a, r * 0.32, top - 0.25), at(a, 0.62, top)], 0.09, 24)); }
   put('gold', new THREE.TorusGeometry(0.62, 0.08, 8, 30).rotateX(Math.PI / 2).translate(0, top, 0));

@@ -693,4 +693,8 @@ Swipe right to go back, left to the gate|Nach rechts wischen geht zurück, nach 
 Drag right to go back, left to the gate|Nach rechts ziehen geht zurück, nach links zum Tor|Tire à droite pour revenir, à gauche vers la porte
 Swipe left to go back, right to the gate|Nach links wischen geht zurück, nach rechts zum Tor|Glisse à gauche pour revenir, à droite vers la porte
 Drag left to go back, right to the gate|Nach links ziehen geht zurück, nach rechts zum Tor|Tire à gauche pour revenir, à droite vers la porte
+Swipe down to come closer|Nach unten wischen, um näher zu gehen|Glisse vers le bas pour t’approcher
+Scroll up to come closer|Nach oben scrollen, um näher zu gehen|Défile vers le haut pour t’approcher
+Swipe up to step back|Nach oben wischen, um zurückzutreten|Glisse vers le haut pour reculer
+Scroll down to step back|Nach unten scrollen, um zurückzutreten|Défile vers le bas pour reculer
 `;
