@@ -1,4 +1,4 @@
-// Beichtstuhl links vom Startplatz: Dort sitzt Schwester Hesper und sagt die täglichen Quests an. Er steht im vorderen Bild wie das Päckchen,
+// Rechts vom Startplatz, in einer Kammer wie die Räume (kammer.js): Dort steht Schwester Hesper und sagt die täglichen Quests an. Er steht im vorderen Bild wie das Päckchen,
 // seine Mitte liegt bei (0, 0, 0), man schaut aus +z darauf. Harte PS2-Flächen, Rahmen aus Knochen und Gold wie die Türen in der Kirche.
 import * as THREE from '../raum/three-raum.js';
 import { mergeParts, v3 } from '../raum/formen.js';
@@ -14,33 +14,6 @@ export function buildConfessor() {
   const glow = (color) => new THREE.MeshBasicMaterial({ color });
   const add = (to, geo, mat) => { const m = new THREE.Mesh(geo, mat); to.add(m); return m; };
   const bone = lit(0xd9c8bd), gold = lit(0xe0b050, 0.25), wood = lit(0x2a1838), dark = glow(0x0b0612);
-
-  // Gehäuse: Rückwand, Seiten, Boden und Giebel
-  add(g, new THREE.BoxGeometry(w, h, 0.12).translate(0, floor + h / 2, back), wood);
-  [-1, 1].forEach((s) => add(g, new THREE.BoxGeometry(0.14, h, front - back).translate(s * w / 2, floor + h / 2, (front + back) / 2), wood));
-  add(g, new THREE.BoxGeometry(w, 0.12, front - back).translate(0, floor + 0.06, (front + back) / 2), lit(0x1a0f26));
-  const roof = new THREE.Shape([new THREE.Vector2(-w / 2 - 0.25, 0), new THREE.Vector2(0, 0.95), new THREE.Vector2(w / 2 + 0.25, 0)]);
-  add(g, new THREE.ExtrudeGeometry(roof, { depth: front - back + 0.2, bevelEnabled: false }).translate(0, top, back - 0.1), wood);
-  add(g, mergeParts([new THREE.BoxGeometry(0.07, 0.62, 0.07).translate(0, top + 1.25, front + 0.1), new THREE.BoxGeometry(0.36, 0.07, 0.07).translate(0, top + 1.36, front + 0.1)]), gold);   // Kreuz auf dem Giebel
-
-  // Gitterfenster hinter dem Kopf, dahinter glimmt es violett
-  const pane = add(g, new THREE.PlaneGeometry(1.9, 2.1).translate(0, 0.45, back + 0.08), glow(0x6a2a8a));
-  const bars = [];
-  for (let i = -4; i <= 4; i++) bars.push(new THREE.BoxGeometry(0.035, 2.1, 0.04).translate(i * 0.22, 0.45, back + 0.12), new THREE.BoxGeometry(1.9, 0.035, 0.04).translate(0, 0.45 + i * 0.24, back + 0.12));
-  bars.push(new THREE.TorusGeometry(0.98, 0.05, 6, 24, Math.PI).translate(0, 1.5, back + 0.13));
-  add(g, mergeParts(bars), gold);
-
-  // Vorderer Bogen aus Knochen mit Perlen an den Pfosten, wie an den Türen
-  const arch = new THREE.CatmullRomCurve3([v3(-w / 2 + 0.1, floor, front), v3(-w / 2 + 0.1, top - 1.2, front), v3(-w / 2 + 0.6, top - 0.35, front), v3(0, top - 0.05, front), v3(w / 2 - 0.6, top - 0.35, front), v3(w / 2 - 0.1, top - 1.2, front), v3(w / 2 - 0.1, floor, front)]);
-  add(g, new THREE.TubeGeometry(arch, 60, 0.11, 7, false), bone);
-  const pearls = []; for (const s of [-1, 1]) for (let k = 0; k < 9; k++) pearls.push(new THREE.SphereGeometry(k % 4 === 2 ? 0.12 : 0.085, 8, 6).translate(s * (w / 2 - 0.1), floor + 0.35 + k * 0.38, front + 0.1));
-  add(g, mergeParts(pearls), lit(0xbfd8f0, 0.2));
-
-  // Vorhang links und rechts, zur Seite gerafft
-  const curtain = (s) => { const geo = new THREE.PlaneGeometry(0.62, h - 0.5, 12, 10), p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), u = (y / (h - 0.5)) + 0.5, pull = (1 - Math.abs(u - 0.38) * 1.4) * 0.35; p.setXYZ(i, s * (w / 2 - 0.42) + x * (1 - Math.max(0, pull)) + s * Math.max(0, pull) * 0.3, y + floor + (h - 0.5) / 2 + 0.05, front - 0.12 + Math.sin(x * 14) * 0.07); }
-    geo.computeVertexNormals(); return geo; };
-  [-1, 1].forEach((s) => add(g, curtain(s), new THREE.MeshLambertMaterial({ color: 0x7a1838, flatShading: true, side: THREE.DoubleSide })));
 
   // Kerzen vorne auf der Brüstung
   const flames = [-1, 1].map((s) => { const c = new THREE.Group(); c.position.set(s * 1.15, floor + 0.12, front - 0.25); g.add(c);
@@ -81,7 +54,7 @@ export function buildConfessor() {
       uTime.value = t;
       nun.rotation.z = Math.sin(t * 0.6) * 0.02; head.rotation.x = 0.12 + Math.sin(t * 2.6) * 0.05 * near; head.rotation.y = Math.sin(t * 0.4) * 0.12;
       const shut = Math.sin(t * 0.9) > 0.985; eyes.forEach((e) => { e.scale.y = shut ? 0.15 : 1; }); eyeMat.color.setRGB(1, lerp(0.62, 0.86, near), lerp(0.25, 0.5, near));
-      pane.material.color.setRGB(0.36 + 0.08 * Math.sin(t * 1.3), 0.14, 0.5 + 0.08 * Math.sin(t * 1.3));
+     
       flames.forEach((f, i) => { f.scale.set(1, 1 + 0.25 * Math.sin(t * 13 + i * 2) + 0.1 * Math.sin(t * 31 + i), 1); });
     },
   };

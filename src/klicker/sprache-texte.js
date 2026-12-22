@@ -687,4 +687,10 @@ Drag right to go back|Nach rechts ziehen, um zurückzugehen|Tire vers la droite 
 “Three tasks for today, child. Bring them to me before midnight.”|„Drei Aufgaben für heute, mein Kind. Bring sie mir vor Mitternacht.“|« Trois tâches pour aujourd’hui, mon enfant. Apporte-les-moi avant minuit. »
 Sister Hesper|Schwester Hesper|Sœur Hesper
 {1#} of 3 done today|{1} von 3 heute geschafft|{1} sur 3 faites aujourd’hui
+Swipe left for the quests, right for the package|Nach links wischen zu den Quests, nach rechts zum Päckchen|Glisse à gauche pour les quêtes, à droite pour le colis
+Drag left for the quests, right for the package|Nach links ziehen zu den Quests, nach rechts zum Päckchen|Tire à gauche pour les quêtes, à droite pour le colis
+Swipe right to go back, left to the gate|Nach rechts wischen geht zurück, nach links zum Tor|Glisse à droite pour revenir, à gauche vers la porte
+Drag right to go back, left to the gate|Nach rechts ziehen geht zurück, nach links zum Tor|Tire à droite pour revenir, à gauche vers la porte
+Swipe left to go back, right to the gate|Nach links wischen geht zurück, nach rechts zum Tor|Glisse à gauche pour revenir, à droite vers la porte
+Drag left to go back, right to the gate|Nach links ziehen geht zurück, nach rechts zum Tor|Tire à gauche pour revenir, à droite vers la porte
 `;

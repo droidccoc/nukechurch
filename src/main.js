@@ -24,6 +24,7 @@ import { buildAutopilot } from './klicker/autopilot.js';
 import { buildConfessor } from './klicker/beichte.js';
 import { quadMatrix } from './klicker/buch.js';
 import { buildShrine } from './klicker/schrein.js';
+import { buildChamber } from './klicker/kammer.js';
 import { BYE, OBJECTS, OUTSIDE, ROOMS } from './klicker/daten.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
@@ -171,11 +172,15 @@ const holder = new THREE.Group();            // macht das Päckchen im Hauptraum
 holder.add(pack); scene.add(holder);
 /* Seitlich wischen am Startplatz: links wartet das tägliche Päckchen, rechts der Beichtstuhl mit den täglichen Quests. lane: -1 Päckchen, 0 Start, 1 Quests.
    Gedreht wird um den Standplatz die Kirche und das vordere Bild, nicht die Kamera. So bleibt das Öffnen des Päckchens, wie es war: Dort steht alles ungedreht */
-const LANE = { turn: 1.45, pivot: new THREE.Vector3(0, 0, 5.2) };          // Winkel zwischen Start und Päckchen, Drehpunkt = Platz der Kamera
+const LANE = { turn: Math.PI / 2, pivot: new THREE.Vector3(0, 0, 5.2) };          // Winkel zwischen Start und Päckchen, Drehpunkt = Platz der Kamera
 let lane = 0, laneTo = 0, laneHold = null;                                   // laneHold = wohin der Finger gerade zieht
 const spin = (o, a) => { o.rotation.y = a; o.position.copy(LANE.pivot).sub(LANE.pivot.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a)); };
 const confessor = buildConfessor(), questSide = new THREE.Group(); questSide.add(confessor.g); confessor.g.position.set(0, -0.79, -1.33); scene.add(questSide); spin(questSide, 2 * LANE.turn); confessor.g.scale.setScalar(1.6);
-const shrine = buildShrine(); scene.add(shrine.g);               // Schrein um das Päckchen, dreht sich mit der Kirche
+const shrine = buildShrine(); scene.add(shrine.g);               // Sockel und Kerzen um das Päckchen, dreht sich mit der Kirche
+// Zwei Kammern wie die Räume: links (teal und orange wie das Päckchen) und rechts (violett und rosa) bei Schwester Hesper
+const packRoom = buildChamber(church.shared, { walls: [[0, '#0c2030'], [1.6, '#1c4a5a'], [3.2, '#3a6a8a'], [4.6, '#c86a4a']], floor: '#2a4a6a', glow: '#7fc6f0', seed: 4.1, veil: [[0, '#04101a'], [0.3, '#1c6a7a'], [0.55, '#a4cf2f'], [0.75, '#ff7a2a'], [1, '#fff0c0']] }, { y: -2.05, w: 3.4, h: 3.6, front: 1.6, back: -6, disc: [1.3, 2.3] });
+const questRoom = buildChamber(church.shared, { walls: [[0, '#1c0c30'], [2.5, '#4a1c5a'], [5, '#8a3a7a'], [7.5, '#2a1440']], floor: '#3a2a5a', glow: '#ff8ad6', seed: 3.7, veil: [[0, '#1a0a3a'], [0.3, '#6a2aa0'], [0.55, '#ff5ab0'], [0.8, '#ffd08a'], [1, '#ffffff']] }, { y: -4.15, w: 3.6, h: 7.2, front: 1.8, back: -6.6, disc: [0.9, 2.7] });
+scene.add(packRoom.g); questSide.add(questRoom.g);
 const questFov = (aspect) => THREE.MathUtils.radToDeg(2 * Math.atan(Math.max(3.2, 2.16 / aspect) / 2 / 5.65));     // Buch füllt am Handy fast die Breite, quer bleibt ihr Gesicht im Bild
 
 /* ---------- Objekte laden ---------- */
@@ -771,7 +776,7 @@ $('resetTimer').addEventListener('click', () => {
 });
 addEventListener('keydown', (ev) => {
   if (((mode === 'idle' && !moving) || (mode === 'crypt' && !reading)) && !game.modalOpen() && !/TEXTAREA/.test(ev.target.tagName)) {
-    if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { ev.preventDefault(); if (toGate(ev.key === 'ArrowUp' ? 1 : -1)) turnRound(1); else if (ev.key === 'ArrowUp' && atLast(aisleTo)) openBook(); else walk((ev.key === 'ArrowUp' ? 1 : -1) * facing()); } else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { const d = ev.key === 'ArrowRight' ? 1 : -1; if (sideways()) laneTo = THREE.MathUtils.clamp(laneTo + d, -1, 1); else turnRound(-d); }
+    if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { ev.preventDefault(); if (ev.key === 'ArrowUp' && atLast(aisleTo)) openBook(); else walk((ev.key === 'ArrowUp' ? 1 : -1) * facing()); } else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { const d = ev.key === 'ArrowRight' ? 1 : -1; if (sideways()) ringStep(d); }
     else if (ev.key === 'Escape' && mode === 'crypt') leaveCrypt();
   } else if (mode === 'closeup' && ev.key === 'Escape') leaveCloseup(true);
 });
@@ -779,8 +784,16 @@ addEventListener('keydown', (ev) => {
 // Wischen und Scrollen bewegen durch den Gang, in der Nahaufnahme dreht Ziehen das Objekt
 let drag = null, wheelTimer = null, wheelTurn = -9, wheelAt = -999, wheelFrom = 0, wheelSum = 0;
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
-/** sideways = man steht am Startplatz und schaut nach vorn, dann führt Wischen zur Seite zum Päckchen oder zu den Quests. toGate(d) = Schritt d (1 vor, -1 zurück) dreht zum Tor oder vom Tor weg */
-const sideways = () => mode === 'idle' && facing() > 0 && Math.round(naveTo) <= 0, toGate = (d) => mode === 'idle' && canTurn() && d * facing() < 0;
+/* Rundgang am Startplatz. Mit dem Finger nach rechts: Start, Quests, Tor, Päckchen und wieder Start, nach links andersherum.
+   Zwischen Start, Quests und Päckchen dreht sich die Kirche (lane), zum Tor dreht man sich selbst um (yaw), beides zusammen ergibt eine Drehung */
+const sideways = () => mode === 'idle' && Math.round(naveTo) <= 0;
+/** Wohin ein Wisch führt: from = { lane, yaw } beim Aufsetzen, p = Weg des Fingers von -1 bis 1 */
+function ringPose(from, p) {
+  if (Math.abs(Math.round(from.yaw / Math.PI)) % 2) return { lane: -p, yaw: from.yaw + p * Math.PI };                       // am Tor: rechts zum Päckchen, links zu den Quests
+  if (from.lane * p > 0) return { lane: from.lane * (1 - Math.abs(p)), yaw: from.yaw + p * Math.PI };                       // von den Quests weiter nach rechts oder vom Päckchen nach links: zum Tor
+  return { lane: THREE.MathUtils.clamp(from.lane + p, -1, 1), yaw: from.yaw };
+}
+function ringStep(d) { const to = ringPose({ lane: laneTo, yaw: yawTo }, d); laneTo = Math.round(to.lane); yawTo = Math.round(to.yaw / Math.PI) * Math.PI; lastWalk = clock.elapsedTime; }
 function aimAt(ev) { mouse.set((ev.clientX / innerWidth) * 2 - 1, 1 - (ev.clientY / innerHeight) * 2); ray.setFromCamera(mouse, camera); return ray; }
 canvas.addEventListener('pointerdown', (ev) => {
   if ((mode !== 'crypt' && mode !== 'closeup' && mode !== 'idle') || moving || reading || drag) return;
@@ -799,7 +812,7 @@ canvas.addEventListener('pointermove', (ev) => {
   if (mode === 'crypt' || mode === 'idle') {
     if (moving) return; const ax = ev.clientX - drag.x0, ay = ev.clientY - drag.y0; if (!drag.axis && Math.hypot(ax, ay) > 9) drag.axis = Math.abs(ax) > Math.abs(ay) * 1.15 ? 'turn' : 'walk';
     if (drag.axis === 'walk' && ay > WALK.flick * 1.5 && atLast(drag.from)) { openBook(); return; }
-    if (drag.axis === 'walk') walk(dy * (mode === 'crypt' && ev.pointerType === 'touch' ? WALK.touch : WALK.px) * facing(), true); if (mode === 'crypt' && ev.pointerType === 'touch') stayDown(drag.from); else if (drag.axis === 'turn' && drag.side) { laneHold = THREE.MathUtils.clamp(drag.lane + ax / Math.min(innerWidth * 0.75, 620), Math.max(-1, drag.lane - 1), Math.min(1, drag.lane + 1)); lastWalk = clock.elapsedTime; }
+    if (drag.axis === 'walk') walk(dy * (mode === 'crypt' && ev.pointerType === 'touch' ? WALK.touch : WALK.px) * facing(), true); if (mode === 'crypt' && ev.pointerType === 'touch') stayDown(drag.from); else if (drag.axis === 'turn' && drag.side) { const to = ringPose({ lane: drag.lane, yaw: drag.yaw }, THREE.MathUtils.clamp(ax / Math.min(innerWidth * 0.75, 620), -1, 1)); laneHold = to.lane; yawTo = to.yaw; lastWalk = clock.elapsedTime; }
     else if (drag.axis === 'turn' && canTurn()) { yawTo = drag.yaw + THREE.MathUtils.clamp(ax / Math.min(innerWidth * 0.75, 620), -1, 1) * Math.PI; lastWalk = clock.elapsedTime; }
   }
   else if (closeup) {
@@ -813,8 +826,7 @@ const endDrag = (ev) => {
   drag = null;
   if (mode === 'idle' || mode === 'crypt') {
     // Loslassen: Drehung zu Ende führen oder zurück, beim Gehen zur nächsten Station. Ein kurzer Wisch reicht für eine
-    if (was.axis === 'turn' && was.side) { const k = (laneHold ?? was.lane) - was.lane; laneHold = null; if (Math.abs(k) > WALK.turn) laneTo = THREE.MathUtils.clamp(was.lane + Math.sign(k), -1, 1); }
-    else if (was.axis === 'walk' && toGate(Math.sign(ev.clientY - was.y0) || 1) && Math.abs(ev.clientY - was.y0) > WALK.flick) { naveTo = 0; turnRound(1); }      // am Start nach oben wischen: zum Tor, dort nach unten: zurück
+    if (was.axis === 'turn' && was.side) { const p = THREE.MathUtils.clamp((ev.clientX - was.x0) / Math.min(innerWidth * 0.75, 620), -1, 1); laneHold = null; laneTo = was.lane; yawTo = was.yaw; if (Math.abs(p) > WALK.turn && ev.type === 'pointerup') ringStep(Math.sign(p)); }
     else if (was.axis === 'turn') { const k = (yawTo - was.yaw) / Math.PI; yawTo = was.yaw; if (Math.abs(k) > WALK.turn) turnRound(Math.sign(k)); }
     else if (was.axis === 'walk' && !moving) { if (mode === 'crypt' && ev.pointerType === 'touch' && ev.type === 'pointerup' && ev.timeStamp - was.t < 80 && aisleTo > -0.3) walk(THREE.MathUtils.clamp(was.v * WALK.fling, -WALK.far, WALK.far), true); if (mode === 'crypt' && ev.pointerType === 'touch') stayDown(was.from); const far = (ev.clientY - was.y0) * facing(), now = mode === 'crypt' ? aisleTo : naveTo; if (Math.abs(far) > WALK.flick && Math.round(now) === Math.round(was.from) && !(mode === 'crypt' && now < -0.3)) { if (mode === 'crypt') aisleTo = Math.round(was.from); else naveTo = Math.round(was.from); walk(Math.sign(far)); } else walk(0); }
   }
@@ -839,10 +851,9 @@ canvas.addEventListener('pointercancel', endDrag);
 canvas.addEventListener('wheel', (ev) => {
   if ((mode !== 'idle' && mode !== 'crypt') || moving || reading) return;
   ev.preventDefault();
-  if (Math.abs(ev.deltaX) > Math.abs(ev.deltaY) * 1.5) { if (sideways() && Math.abs(ev.deltaX) > 14 && clock.elapsedTime - wheelTurn > 0.7) { wheelTurn = clock.elapsedTime; laneTo = THREE.MathUtils.clamp(laneTo + (ev.deltaX < 0 ? 1 : -1), -1, 1); } else if (canTurn() && Math.abs(ev.deltaX) > 14 && clock.elapsedTime - wheelTurn > 1) { wheelTurn = clock.elapsedTime; turnRound(ev.deltaX > 0 ? -1 : 1); } return; }
+  if (Math.abs(ev.deltaX) > Math.abs(ev.deltaY) * 1.5) { if (sideways() && Math.abs(ev.deltaX) > 14 && clock.elapsedTime - wheelTurn > 0.7) { wheelTurn = clock.elapsedTime; ringStep(ev.deltaX < 0 ? 1 : -1); } else if (canTurn() && Math.abs(ev.deltaX) > 14 && clock.elapsedTime - wheelTurn > 1) { wheelTurn = clock.elapsedTime; turnRound(ev.deltaX > 0 ? -1 : 1); } return; }
   // Beim letzten Paar öffnet erst eine neue Scrollbewegung das Buch, nicht der Schwung, mit dem man dort angekommen ist
   if (ev.timeStamp - wheelAt > 160) { wheelFrom = mode === 'crypt' ? aisleTo : naveTo; wheelSum = 0; } wheelAt = ev.timeStamp; wheelSum -= ev.deltaY;
-  if (Math.abs(wheelSum) > 60 && Math.round(wheelFrom) <= 0 && toGate(Math.sign(wheelSum)) && clock.elapsedTime - wheelTurn > 1) { wheelTurn = clock.elapsedTime; clearTimeout(wheelTimer); naveTo = 0; turnRound(1); return; }
   if (wheelSum > 40 && atLast(wheelFrom)) { clearTimeout(wheelTimer); openBook(); return; }
   walk(-ev.deltaY * 0.0046 * facing(), true);                                                              // nach oben scrollen geht in Blickrichtung
   clearTimeout(wheelTimer); wheelTimer = setTimeout(() => walk(0), 160);
@@ -972,8 +983,8 @@ function placeQuestBook(t) {
 }
 function walkHint(t) {
   const place = mode === 'crypt' ? 'crypt-' + document.body.dataset.crypt : mode === 'idle' ? document.body.dataset.place : '', free = place && !moving && !reading && !drag && !game.modalOpen() && !document.body.classList.contains('drawer') && !$('coach').classList.contains('on');
-  const walkIt = TOUCH ? 'Swipe down to walk' : 'Scroll up to walk', back = TOUCH ? 'Swipe up to go back' : 'Scroll down to go back', turn = TOUCH ? 'Swipe down to turn around' : 'Scroll up to turn around';
-  const lanes = { home: walkIt + ' · ' + (TOUCH ? 'Swipe sideways for package and quests' : 'Drag sideways for package and quests'), pack: TOUCH ? 'Swipe right to go back' : 'Drag right to go back', quests: TOUCH ? 'Swipe left to go back' : 'Drag left to go back' };
+  const walkIt = TOUCH ? 'Swipe down to walk' : 'Scroll up to walk', back = TOUCH ? 'Swipe up to go back' : 'Scroll down to go back', turn = TOUCH ? 'Swipe left for the quests, right for the package' : 'Drag left for the quests, right for the package';
+  const lanes = { home: walkIt + ' · ' + (TOUCH ? 'Swipe sideways for package and quests' : 'Drag sideways for package and quests'), pack: TOUCH ? 'Swipe right to go back, left to the gate' : 'Drag right to go back, left to the gate', quests: TOUCH ? 'Swipe left to go back, right to the gate' : 'Drag left to go back, right to the gate' };
   const text = { package: lanes[document.body.dataset.lane] || walkIt, doors: walkIt, baba: back, gate: turn, 'crypt-entry': walkIt + ' · ' + back, 'crypt-aisle': walkIt, 'crypt-stairs': back, 'crypt-desk': (TOUCH ? 'Swipe down to open the book' : 'Scroll up to open the book') + ' · ' + back }[place] || '';
   const on = !!(free && text && t - lastWalk > (['crypt-entry', 'crypt-desk', 'gate'].includes(place) ? 1.6 : 5)), key = on ? text : ''; if (key === hinted) return; hinted = key; if (on) $('walkHint').textContent = text; $('walkHint').classList.toggle('on', on);
 }
@@ -988,9 +999,9 @@ renderer.setAnimationLoop((now) => {
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
   if (mode !== shownMode) { shownMode = mode; document.body.dataset.mode = mode; document.body.classList.toggle('play', PLAY.includes(mode)); }
-  { const home = ['idle', 'tapping', 'opening', 'reveal'].includes(mode), aim = laneHold ?? laneTo; if (!home) laneTo = 0; if (nave < 0.3 || !home) lane += (aim - lane) * (calm.matches ? 1 : 1 - Math.exp(-dt * (laneHold !== null ? 16 : 4.5))); if (Math.abs(aim - lane) < 0.001) lane = aim;
-    spin(church.scene, -lane * LANE.turn); spin(scene, -(lane + 1) * LANE.turn); questSide.visible = mode === 'idle' && nave < 0.6 && lane > 0.05; shrine.g.visible = home && nave < 0.6 && lane < -0.05; if (shrine.g.visible) shrine.update(t); if (questSide.visible) confessor.update(t, Math.max(0, lane));
-    const ln = ['pack', 'home', 'quests'][laneTo + 1]; if (document.body.dataset.lane !== ln) document.body.dataset.lane = ln; }
+  { const home = ['idle', 'tapping', 'opening', 'reveal'].includes(mode), aim = laneHold ?? laneTo; if (!home) laneTo = 0; if (nave < 0.3 || !home) lane += (aim - lane) * (calm.matches ? 1 : 1 - Math.exp(-dt * (laneHold !== null ? 16 : 5))); if (Math.abs(aim - lane) < 0.001) lane = aim;
+    spin(church.scene, -lane * LANE.turn); spin(scene, -(lane + 1) * LANE.turn); questSide.visible = mode === 'idle' && nave < 0.6 && lane > 0.05; shrine.g.visible = packRoom.g.visible = home && nave < 0.6 && lane < -0.05; if (shrine.g.visible) { shrine.update(t); packRoom.update(t); } if (questSide.visible) questRoom.update(t); if (questSide.visible) confessor.update(t, Math.max(0, lane));
+    const ln = facing() < 0 ? 'gate' : ['pack', 'home', 'quests'][laneTo + 1]; if (document.body.dataset.lane !== ln) document.body.dataset.lane = ln; }
   { const want = mode === 'room' && innerWidth > 900 ? 356 : 0; if (side !== want) { side += (want - side) * (calm.matches ? 1 : Math.min(1, dt * 7)); if (Math.abs(side - want) < 0.5) side = want; shiftView(); } }
   game.frame(dt, mode === 'room' && !moving);
   buehne.showAltar(mode === 'room');
