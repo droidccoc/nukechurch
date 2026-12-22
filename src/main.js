@@ -25,6 +25,8 @@ import { buildConfessor } from './klicker/beichte.js';
 import { quadMatrix } from './klicker/buch.js';
 import { buildShrine } from './klicker/schrein.js';
 import { buildChamber } from './klicker/kammer.js';
+import { buildHall } from './klicker/vorhalle.js';
+import { shine } from './raum/formen.js';
 import { BYE, OBJECTS, OUTSIDE, ROOMS } from './klicker/daten.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
@@ -178,9 +180,13 @@ const spin = (o, a) => { o.rotation.y = a; o.position.copy(LANE.pivot).sub(LANE.
 const confessor = buildConfessor(), questSide = new THREE.Group(); questSide.add(confessor.g); confessor.g.position.set(0, -0.79, -1.33); scene.add(questSide); spin(questSide, 2 * LANE.turn); confessor.g.scale.setScalar(1.6);
 const shrine = buildShrine(); scene.add(shrine.g);               // Sockel und Kerzen um das Päckchen, dreht sich mit der Kirche
 // Zwei Kammern wie die Räume: links (teal und orange wie das Päckchen) und rechts (violett und rosa) bei Schwester Hesper
-const packRoom = buildChamber(church.shared, { walls: [[0, '#0c2030'], [1.6, '#1c4a5a'], [3.2, '#3a6a8a'], [4.6, '#c86a4a']], floor: '#2a4a6a', glow: '#7fc6f0', seed: 4.1, veil: [[0, '#04101a'], [0.3, '#1c6a7a'], [0.55, '#a4cf2f'], [0.75, '#ff7a2a'], [1, '#fff0c0']] }, { y: -2.05, w: 3.4, h: 3.6, front: 1.6, back: -6, disc: [1.3, 2.3] });
-const questRoom = buildChamber(church.shared, { walls: [[0, '#1c0c30'], [2.5, '#4a1c5a'], [5, '#8a3a7a'], [7.5, '#2a1440']], floor: '#3a2a5a', glow: '#ff8ad6', seed: 3.7, veil: [[0, '#1a0a3a'], [0.3, '#6a2aa0'], [0.55, '#ff5ab0'], [0.8, '#ffd08a'], [1, '#ffffff']] }, { y: -4.15, w: 3.6, h: 7.2, front: 1.8, back: -6.6, disc: [0.9, 2.7] });
+const packRoom = buildChamber(church.shared, { walls: [[0, '#0c2030'], [1.6, '#1c4a5a'], [3.2, '#3a6a8a'], [4.6, '#c86a4a']], floor: '#2a4a6a', glow: '#7fc6f0', seed: 4.1, veil: [[0, '#04101a'], [0.3, '#1c6a7a'], [0.55, '#a4cf2f'], [0.75, '#ff7a2a'], [1, '#fff0c0']] }, { y: -1.7, w: 3.4, h: 3.4, front: 1.5, back: -6, disc: [1.3, 2.3] });
+const questRoom = buildChamber(church.shared, { walls: [[0, '#1c0c30'], [2.5, '#4a1c5a'], [5, '#8a3a7a'], [7.5, '#2a1440']], floor: '#3a2a5a', glow: '#ff8ad6', seed: 3.7, veil: [[0, '#1a0a3a'], [0.3, '#6a2aa0'], [0.55, '#ff5ab0'], [0.8, '#ffd08a'], [1, '#ffffff']] }, { y: -1.7, w: 3.6, h: 4.6, front: 1.5, back: -6.6, disc: [0.9, 2.7] });
 scene.add(packRoom.g); questSide.add(questRoom.g);
+{ const desk = new THREE.Mesh(new THREE.CylinderGeometry(1.32, 1.2, 0.5, 18, 1, false, -Math.PI / 2, Math.PI), new THREE.MeshLambertMaterial({ color: 0x3a2458, flatShading: true })); desk.position.set(0, -1.45, -1.3); questSide.add(desk);      // Pult vor Schwester Hesper
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.05, 6, 24, Math.PI).rotateX(Math.PI / 2).rotateY(Math.PI), shine('gold')); rim.position.set(0, -1.2, -1.3); questSide.add(rim); }
+// Runde Vorhalle um den Startplatz, in den Maßen der Kirche: Bögen zum Gang, zu den Quests, zum Tor und zum Päckchen
+const hall = buildHall(church.shared), hallPivot = new THREE.Group(); hall.g.position.set(0, -1.7, 5.2); hallPivot.add(hall.g); scene.add(hallPivot); spin(hallPivot, LANE.turn);
 const questFov = (aspect) => THREE.MathUtils.radToDeg(2 * Math.atan(Math.max(3.2, 2.16 / aspect) / 2 / 5.65));     // Buch füllt am Handy fast die Breite, quer bleibt ihr Gesicht im Bild
 
 /* ---------- Objekte laden ---------- */
@@ -1000,7 +1006,7 @@ renderer.setAnimationLoop((now) => {
   const t = clock.elapsedTime;
   if (mode !== shownMode) { shownMode = mode; document.body.dataset.mode = mode; document.body.classList.toggle('play', PLAY.includes(mode)); }
   { const home = ['idle', 'tapping', 'opening', 'reveal'].includes(mode), aim = laneHold ?? laneTo; if (!home) laneTo = 0; if (nave < 0.3 || !home) lane += (aim - lane) * (calm.matches ? 1 : 1 - Math.exp(-dt * (laneHold !== null ? 16 : 5))); if (Math.abs(aim - lane) < 0.001) lane = aim;
-    spin(church.scene, -lane * LANE.turn); spin(scene, -(lane + 1) * LANE.turn); questSide.visible = mode === 'idle' && nave < 0.6 && lane > 0.05; shrine.g.visible = packRoom.g.visible = home && nave < 0.6 && lane < -0.05; if (shrine.g.visible) { shrine.update(t); packRoom.update(t); } if (questSide.visible) questRoom.update(t); if (questSide.visible) confessor.update(t, Math.max(0, lane));
+    spin(church.scene, -lane * LANE.turn); spin(scene, -(lane + 1) * LANE.turn); questSide.visible = mode === 'idle' && nave < 0.6 && lane > 0.05; shrine.g.visible = packRoom.g.visible = home && nave < 0.6 && lane < -0.05; if (shrine.g.visible) { shrine.update(t); packRoom.update(t); } if (questSide.visible) questRoom.update(t); hallPivot.visible = home && nave < 2.5; if (hallPivot.visible) hall.update(t); if (questSide.visible) confessor.update(t, Math.max(0, lane));
     const ln = facing() < 0 ? 'gate' : ['pack', 'home', 'quests'][laneTo + 1]; if (document.body.dataset.lane !== ln) document.body.dataset.lane = ln; }
   { const want = mode === 'room' && innerWidth > 900 ? 356 : 0; if (side !== want) { side += (want - side) * (calm.matches ? 1 : Math.min(1, dt * 7)); if (Math.abs(side - want) < 0.5) side = want; shiftView(); } }
   game.frame(dt, mode === 'room' && !moving);

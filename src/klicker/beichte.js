@@ -15,11 +15,6 @@ export function buildConfessor() {
   const add = (to, geo, mat) => { const m = new THREE.Mesh(geo, mat); to.add(m); return m; };
   const bone = lit(0xd9c8bd), gold = lit(0xe0b050, 0.25), wood = lit(0x2a1838), dark = glow(0x0b0612);
 
-  // Kerzen vorne auf der Brüstung
-  const flames = [-1, 1].map((s) => { const c = new THREE.Group(); c.position.set(s * 1.15, floor + 0.12, front - 0.25); g.add(c);
-    add(c, new THREE.CylinderGeometry(0.08, 0.09, 0.85, 8).translate(0, 0.42, 0), lit(0xf0e6da)); return add(c, new THREE.ConeGeometry(0.06, 0.2, 6).translate(0, 0.1, 0), glow(0xffb040)); });
-  flames.forEach((f) => { f.position.y = 0.88; });
-
   // Schwester Hesper: Kutte, Kapuze ohne Gesicht, zwei glühende Augen, in den Händen die Rolle mit den Quests
   const nun = new THREE.Group(); nun.position.set(0, -1.98 * (1 - NUN), -0.15); nun.scale.setScalar(NUN); g.add(nun);
   const robe = new THREE.LatheGeometry([[0, floor + 0.12], [0.82, floor + 0.12], [0.74, -1.4], [0.58, -0.6], [0.5, -0.05], [0.4, 0.3], [0.16, 0.5]].map(([x, y]) => new THREE.Vector2(x, y)), 12);
@@ -55,7 +50,6 @@ export function buildConfessor() {
       nun.rotation.z = Math.sin(t * 0.6) * 0.02; head.rotation.x = 0.12 + Math.sin(t * 2.6) * 0.05 * near; head.rotation.y = Math.sin(t * 0.4) * 0.12;
       const shut = Math.sin(t * 0.9) > 0.985; eyes.forEach((e) => { e.scale.y = shut ? 0.15 : 1; }); eyeMat.color.setRGB(1, lerp(0.62, 0.86, near), lerp(0.25, 0.5, near));
      
-      flames.forEach((f, i) => { f.scale.set(1, 1 + 0.25 * Math.sin(t * 13 + i * 2) + 0.1 * Math.sin(t * 31 + i), 1); });
     },
   };
 }

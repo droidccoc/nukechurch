@@ -7,7 +7,7 @@ const COLORS = [0x7fc6f0, 0xa4cf2f, 0xff7a2a, 0xe571c4, 0x6a5ae0];     // diesel
 export function buildShrine() {
   const g = new THREE.Group(), add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); g.add(m); return m; };
   const lit = (color, emissive = 0) => new THREE.MeshLambertMaterial({ color, flatShading: true, emissive: emissive ? color : 0x000000, emissiveIntensity: emissive });
-  const bone = lit(0x8a7c90), gold = lit(0xe0b050, 0.3), stone = lit(0x3a2a58), floor = -2.05;
+  const bone = lit(0x8a7c90), gold = lit(0xe0b050, 0.3), stone = lit(0x3a2a58), floor = -1.75;
 
   // Licht fällt vom Kaleidoskop der Kammer auf das Päckchen
   const rays = [-0.5, 0, 0.5].map((x, i) => { const m = add(new THREE.CylinderGeometry(0.35, 1.1, 5.2, 10, 1, true).rotateX(0.55).translate(x * 0.8, 0.7, -1.9), new THREE.MeshBasicMaterial({ color: COLORS[i * 2 % COLORS.length], transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); return m; });
