@@ -29,7 +29,7 @@ export function buildAbyss({ y, w, h, front, back }) {
   const rayMat = new THREE.ShaderMaterial({ uniforms: { uT }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vertexShader: 'varying vec2 vQ; void main(){ vQ = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: 'uniform float uT; varying vec2 vQ; void main(){ float d = abs(vQ.x - .5) * 2., a = (1. - d * d) * smoothstep(0., .9, vQ.y) * (.55 + .45 * sin(uT * .7 + vQ.x * 3.)); gl_FragColor = vec4(vec3(.35, .75, 1.) * a * .4, 1.); }' });
-  const rays = [[-2.6, -5.2, 0.25], [-0.9, -4.4, 0.15], [1.4, -5.6, -0.2], [3, -3.4, -0.3], [-3.4, -2.6, 0.35], [0.4, -2.2, -0.1]].map(([x, z, tilt], i) => { const m = add(new THREE.PlaneGeometry(0.7 + (i % 3) * 0.3, h + 3).translate(0, (h + 3) / 2, 0), rayMat); m.position.set(x, y, z); m.rotation.set(0, i * 0.7, tilt); m.userData.tilt = tilt; return m; });
+  const rays = [[-2.6, -5.2, 0.25], [-0.9, -4.4, 0.15], [1.4, -5.6, -0.2], [3, -3.4, -0.3], [-3.4, -2.6, 0.35], [0.4, -2.2, -0.1], [3.6, front - 1.2, -0.25], [-3.6, front - 1, 0.25]].map(([x, z, tilt], i) => { const m = add(new THREE.PlaneGeometry(0.7 + (i % 3) * 0.3, h + 3).translate(0, (h + 3) / 2, 0), rayMat); m.position.set(x, y, z); m.rotation.set(0, i * 0.7, tilt); m.userData.tilt = tilt; return m; });
   // Lichtnetz auf dem Boden, wie Sonnenlicht durch Wellen
   const caustic = add(new THREE.PlaneGeometry(2 * w, len).rotateX(-Math.PI / 2).translate(0, y + 0.015, (front + back) / 2), new THREE.ShaderMaterial({ uniforms: { uT }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
@@ -42,10 +42,10 @@ export function buildAbyss({ y, w, h, front, back }) {
     ...[0.3, 0.55, 0.8].map((k) => taper([v3(s * (w - 0.2), y + h * k, z + 0.1), v3(s * (w - 0.7), y + h * k - 0.1, z + 0.25), v3(s * (w - 0.95), y + h * k - 0.45, z + 0.3)], 0.06, 0.01, 10))]))), bone);
   // Leuchtende Stängel an den Wänden, die Spitzen glühen
   const stalks = [], tips = glow('#6af0ff', 0.9);
-  for (let i = 0; i < 16; i++) { const s = i % 2 ? 1 : -1, z = lerp(0.6, back + 0.6, Math.floor(i / 2) / 7) + (i % 3) * 0.2, L = 1.2 + ((i * 7) % 5) * 0.45, st = new THREE.Group(); st.position.set(s * (w - 0.6 - (i % 3) * 0.25), y, z); g.add(st);
+  for (let i = 0; i < 22; i++) { const s = i % 2 ? 1 : -1, z = lerp(front - 0.4, back + 0.6, Math.floor(i / 2) / 10) + (i % 3) * 0.2, L = 1.2 + ((i * 7) % 5) * 0.45, st = new THREE.Group(); st.position.set(s * (w - 0.6 - (i % 3) * 0.25), y, z); g.add(st);
     add(taper([v3(0, 0, 0), v3(-s * 0.1, L * 0.4, 0.05), v3(s * 0.08, L * 0.75, 0), v3(-s * 0.05, L, 0)], 0.05, 0.012, 14), bone, st); add(new THREE.SphereGeometry(0.05, 8, 6).translate(-s * 0.05, L, 0), i % 3 ? tips : glow('#ff5ab4', 0.9), st); stalks.push(st); }
   // Quallen treiben an den Seiten und hinten, weit weg vom Buch
-  const jellies = [[-3.2, 2.2, -4.6, '#6af0ff'], [3.3, 1.4, -5.4, '#ff7ad8'], [-2.4, 3.6, -6, '#b48aff'], [2.6, 3.2, -3, '#6af0ff'], [0.6, 4.2, -6.1, '#ff7ad8']].map(([x, yy, z, c], i) => {
+  const jellies = [[-3.2, 2.2, -4.6, '#6af0ff'], [3.3, 1.4, -5.4, '#ff7ad8'], [-2.4, 3.6, -6, '#b48aff'], [2.6, 3.2, -3, '#6af0ff'], [0.6, 4.2, -6.1, '#ff7ad8'], [3.7, 2.4, front - 1.4, '#b48aff'], [-3.7, 2.8, front - 1.2, '#6af0ff']].map(([x, yy, z, c], i) => {
     const j = new THREE.Group(); j.userData = { x, y: y + yy + 1.7, z, i }; g.add(j); const s = 0.8 + (i % 2) * 0.4;
     add(new THREE.SphereGeometry(0.32 * s, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), glow(c, 0.45), j); add(new THREE.TorusGeometry(0.3 * s, 0.015, 4, 24).rotateX(Math.PI / 2), glow('#ffffff', 0.5), j);
     add(mergeParts(Array.from({ length: 7 }, (_, k) => { const a = (k / 7) * Math.PI * 2; return taper([v3(Math.cos(a) * 0.22 * s, 0, Math.sin(a) * 0.22 * s), v3(Math.cos(a) * 0.18 * s, -0.4 * s, Math.sin(a) * 0.18 * s + 0.04), v3(Math.cos(a) * 0.25 * s, -0.9 * s, Math.sin(a) * 0.25 * s)], 0.012, 0.002, 12); })), glow(c, 0.5), j);
