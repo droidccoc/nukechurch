@@ -64,3 +64,25 @@ export function buildAbyss({ y, w, h, front, back }) {
     },
   };
 }
+/** Staatsqualle (nach einem Bild des Nutzers): ein leuchtend oranger Stamm mit goldener Schwimmblase oben, daran gläserne Glocken
+    abwechselnd links und rechts, unten ein flauschiger oranger Schweif. Steht senkrecht, Fuß bei y = 0, Höhe h. */
+export function siphonophore(h = 3.6, seed = 0) {
+  const g = new THREE.Group(), add = (geo, mat, to = g) => { const m = new THREE.Mesh(geo, mat); to.add(m); return m; };
+  const stem = add(taper([v3(0, h, 0), v3(0.03, h * 0.7, 0.02), v3(-0.02, h * 0.4, 0), v3(0.02, h * 0.22, 0.01)], 0.022, 0.014, 20), glow('#ff7a0a', 1));
+  add(new THREE.SphereGeometry(0.07, 12, 8).scale(1, 1.2, 1).translate(0, h + 0.05, 0), glow('#ffb030', 0.95));
+  add(new THREE.ConeGeometry(0.02, 0.1, 6).translate(0, h + 0.17, 0), glow('#fff4e0', 0.8));
+  const cup = new THREE.LatheGeometry(Array.from({ length: 10 }, (_, i) => { const k = i / 9; return new THREE.Vector2(0.06 + Math.sin(k * Math.PI * 0.85) * 0.22, 0.4 * k); }), 16);
+  const shell = glow('#7ab0ff', 0.12), rimMat = glow('#ff9a3a', 0.85), veins = glow('#ff7a1a', 0.5), bells = [], N = 9;
+  for (let i = 0; i < N; i++) { const s = i % 2 ? 1 : -1, y = h - 0.25 - i * ((h * 0.72) / N), b = new THREE.Group(); b.position.set(s * 0.17, y, 0.02 * s); b.rotation.z = s * 1.25; b.userData = { s, i }; g.add(b);
+    add(cup, shell, b); add(new THREE.TorusGeometry(0.07, 0.014, 5, 16).rotateX(Math.PI / 2), rimMat, b);
+    add(taper([v3(0.04, 0.02, 0.1), v3(0.12, 0.16, 0.08), v3(0.06, 0.3, 0.04)], 0.006, 0.003, 8), veins, b); bells.push(b); }
+  const tail = new THREE.Group(); g.add(tail);
+  for (let i = 0; i < 26; i++) { const k = i / 25, a = i * 2.4 + seed; add(new THREE.SphereGeometry(0.045 * (1 - k * 0.5), 6, 4).scale(1.6, 0.7, 1).rotateZ(a).translate(Math.cos(a) * 0.06 * (1 - k), h * 0.22 - k * h * 0.2, Math.sin(a) * 0.06), glow(i % 3 ? '#ff6a1a' : '#ffb040', 0.75), tail); }
+  return {
+    g,
+    update(t) {
+      g.rotation.z = Math.sin(t * 0.5 + seed) * 0.03; tail.rotation.y = t * 0.4 + seed; stem.material.opacity = 0.75 + 0.2 * Math.sin(t * 1.7 + seed);
+      bells.forEach((b) => { const p = Math.sin(t * 2.2 - b.userData.i * 0.5 + seed); b.scale.set(1 + p * 0.07, 1 - p * 0.09, 1 + p * 0.07); });
+    },
+  };
+}

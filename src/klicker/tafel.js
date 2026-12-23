@@ -1,32 +1,12 @@
 // Gemalte Tafeln im Stil der Bilder des Nutzers (esoterische Diagramme): goldene Strahlen aus einer Sonne, ein großes Auge, blasse Kreise,
-// Rahmen aus bunten Feldern mit winziger Schrift, hellblaue Tafeln mit goldenen Strahlen und Farbringen. Benutzt vom Päckchen-Raum
-// (mandala.js) und von den Wandstücken der Vorhalle (vorhalle.js).
+// Rahmen aus bunten Feldern mit winziger Schrift, hellblaue Tafeln mit goldenen Strahlen und Farbringen. Benutzt vom Päckchen-Raum (mandala.js).
 import { makeCanvas, toTex } from '../raum/formen.js';
 
 const rng = (seed) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-/** winzige „Schrift“: Reihen aus kurzen Strichen */
-function script(g, x, y, w, h, color, rows, r) { g.fillStyle = color; for (let i = 0; i < rows; i++) { let cx = x; const yy = y + (i + 0.5) * (h / rows); while (cx < x + w - 4) { const l = 3 + r() * 14; g.fillRect(cx, yy, Math.min(l, x + w - cx), Math.max(1, h / rows * 0.35)); cx += l + 3; } } }
-/** Sechsstern im Kreis wie in den Ecken der Tafel */
-function hexagram(g, x, y, r, color) { g.strokeStyle = color; g.lineWidth = Math.max(1.5, r * 0.08); g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.stroke(); [0, Math.PI].forEach((o) => { g.beginPath(); for (let k = 0; k < 3; k++) { const a = o + (k / 3) * Math.PI * 2 - Math.PI / 2; g[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8); } g.closePath(); g.stroke(); }); }
 /** Auge in Mandelform */
 export function eye(g, x, y, w) { g.fillStyle = '#f4ecd8'; g.strokeStyle = '#1a1020'; g.lineWidth = w * 0.03; g.beginPath(); g.moveTo(x - w, y); g.quadraticCurveTo(x, y - w * 0.62, x + w, y); g.quadraticCurveTo(x, y + w * 0.62, x - w, y); g.fill(); g.stroke();
   g.fillStyle = '#2a7ad8'; g.beginPath(); g.arc(x, y, w * 0.3, 0, Math.PI * 2); g.fill(); g.fillStyle = '#0a0a18'; g.beginPath(); g.arc(x, y, w * 0.13, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x - w * 0.08, y - w * 0.08, w * 0.05, 0, Math.PI * 2); g.fill();
   g.strokeStyle = '#d8302a'; g.lineWidth = w * 0.025; g.beginPath(); g.moveTo(x - w * 1.05, y + w * 0.02); g.quadraticCurveTo(x, y - w * 0.75, x + w * 1.05, y + w * 0.02); g.stroke(); }
-/** Schmale Tafel für Wandstücke: gerahmte Felder mit Schrift, Sechsstern, Auge, Perlenkette, Dreiecke. seed macht jede anders */
-export function strip(seed = 1, W = 256, H = 1024) {
-  const [c, g] = makeCanvas(W, H), r = rng(seed * 977 + 13), cols = ['#c8302a', '#e8c050', '#f4f0e8', '#5a8ae0', '#f0c0d0', '#1a1a1a'];
-  g.fillStyle = '#0e3a40'; g.fillRect(0, 0, W, H); g.strokeStyle = '#e8c050'; g.lineWidth = 4; g.strokeRect(6, 6, W - 12, H - 12);
-  hexagram(g, W / 2, 60, 38, '#e8c050');
-  let y = 120; const box = (h, col) => { g.fillStyle = col; g.fillRect(18, y, W - 36, h); script(g, 28, y + 8, W - 56, h - 16, col === '#1a1a1a' || col === '#c8302a' ? '#f4e0a0' : '#1a1a1a', Math.max(3, Math.floor(h / 14)), r); y += h + 10; };
-  box(90, cols[Math.floor(r() * 2)]);
-  g.fillStyle = '#5a8ae0'; g.fillRect(18, y, W - 36, 150); eye(g, W / 2, y + 75, 70); y += 160;
-  box(70, '#f4f0e8');
-  g.fillStyle = '#1a1a1a'; g.fillRect(18, y, W - 36, 120); g.fillStyle = '#c8302a'; g.beginPath(); g.moveTo(W / 2, y + 14); g.lineTo(W / 2 + 46, y + 104); g.lineTo(W / 2 - 46, y + 104); g.closePath(); g.fill(); g.fillStyle = '#e8c050'; g.beginPath(); g.arc(W / 2, y + 72, 16, 0, Math.PI * 2); g.fill(); y += 130;
-  for (let i = 0; i < 7; i++) { g.fillStyle = '#e8f0ff'; g.beginPath(); g.arc(W / 2, y + 16 + i * 30, 12 - i, 0, Math.PI * 2); g.fill(); } y += 220;
-  while (y < H - 120) box(50 + Math.floor(r() * 50), cols[Math.floor(r() * cols.length)]);
-  hexagram(g, W / 2, H - 60, 38, '#e8c050');
-  return toTex(c);
-}
 /** Tafel nach „Mind-Body Alpha“: hellblauer Grund mit dichten goldenen Strahlen, großer dunkler Kreis mit Farbringen,
     oben eine weiße Scheibe aus Nebelringen, unten ein blaues Speichenrad mit Auge, dazwischen zwei Sichelbänder, Rahmen mit Schrift */
 export function alpha() {
