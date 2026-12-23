@@ -11,7 +11,9 @@ const owned = () => G.S.owned.reduce((a, n) => a + n, 0), pct = (k) => Math.roun
 const place = () => document.body.dataset.place, first = () => place() === 'doors' && document.body.dataset.nave === '1', way = () => (place() === 'package' ? ['#playBtn'] : first() ? ['.door[data-room="2"]'] : []);
 const touch = matchMedia('(hover: none)').matches, go = touch ? 'down to walk into the church, up to step back.' : 'up to walk into the church, down to step back.';
 const machine = () => Math.min(...inRoom(G.room).map((i) => G.cost(i, 1)));
-const saving = (what, c) => `Keep tapping. ${what} costs ${G.fmt(c)} signals, you have ${G.fmt(G.S.signals)}.`;
+// Deckt ein offenes Menü die Punkte zu, sagt die Sprechblase zuerst, dass man es schließen soll, und umrandet seinen Knopf
+const menu = () => document.body.classList.contains('drawer'), closer = () => (menu() ? ['#tabs button.sel'] : []);
+const saving = (what, c) => `${menu() ? 'Close the menu and keep tapping.' : 'Keep tapping.'} ${what} costs ${G.fmt(c)} signals, you have ${G.fmt(G.S.signals)}.`;
 
 /* ============ HIER STEHEN DIE SCHRITTE ============ */
 // text und at (Ziele, das erste sichtbare wird umrandet) dürfen Funktionen sein. done(b) = erledigt, b = Werte zu Beginn des Schritts. room = nur im Raum
@@ -19,8 +21,8 @@ const STEPS = [
   { text: () => (place() === 'package' ? 'Press Play. It walks you to the first doors.' : first() ? 'This door is open for you. Step into the Ossuary.' : `${touch ? 'Swipe' : 'Scroll'} ${go} The Ossuary is behind the first door on the left.`), at: way, done: () => mode() === 'room' },
   { room: true, text: 'Points appear here. Tap one before its ring runs out, that sends signals.', done: (b) => G.comboState().p > b.combo },
   { room: true, text: 'Every fifth point is a big one. Hits in a row build a combo, a tap beside a point breaks it.', done: (b) => G.S.clicks > b.clicks },
-  { room: true, text: () => (G.S.signals < machine() ? saving('The first machine', machine()) : 'You can afford a machine. Machines send signals on their own, even while you are away.'), at: () => (G.S.signals < machine() ? [] : ['#tabbody [data-buy]:not(.no)', '#tabs [data-t="shop"]', '#shop [data-buy]:not(.no)']), done: (b) => owned() > b.owned },
-  { room: true, text: () => (G.S.signals < G.keeperCost(1) ? saving('Your next level', G.keeperCost(1)) : 'Now raise yourself, the keeper. Every level makes your taps stronger.'), at: () => (G.S.signals < G.keeperCost(1) ? [] : ['#tabbody [data-keeper]:not(.no)', '#tabs [data-t="up"]']), done: (b) => G.S.keeper > b.keeper },
+  { room: true, text: () => (G.S.signals < machine() ? saving('The first machine', machine()) : 'You can afford a machine. Machines send signals on their own, even while you are away.'), at: () => (G.S.signals < machine() ? closer() : ['#tabbody [data-buy]:not(.no)', '#tabs [data-t="shop"]', '#shop [data-buy]:not(.no)']), done: (b) => owned() > b.owned },
+  { room: true, text: () => (G.S.signals < G.keeperCost(1) ? saving('Your next level', G.keeperCost(1)) : 'Now raise yourself, the keeper. Every level makes your taps stronger.'), at: () => (G.S.signals < G.keeperCost(1) ? closer() : ['#tabbody [data-keeper]:not(.no)', '#tabs [data-t="up"]']), done: (b) => G.S.keeper > b.keeper },
   { text: `That is all you need. In the church: ${touch ? 'swipe' : 'scroll'} ${go.replace(' into the church', '')} Further in, more doors open for signals.`, last: true, done: () => false },
 ];
 const TIPS = [

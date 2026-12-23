@@ -89,7 +89,7 @@ export function buildPoints() {
   };
   function spawn(room, rules, tall) {
     made++; if (made % FEEL.round === 1) gold = random() < rules.gold;
-    const big = made % FEEL.round === 0, W = tall ? 0.8 : innerWidth > innerHeight * 2 ? 0.95 : 1.28, live = list.filter((p) => !p.b && !p.gone); let best = null, far = -1;
+    const big = made % FEEL.round === 0, W = tall ? 0.8 : innerWidth > innerHeight * 2 ? 0.95 : 1.28, live = list.filter((p) => !p.b && !p.gone); let best = null, far = -Infinity;
     for (let i = 0; i < 24; i++) { const x = lerp(-W, W, random()), y = lerp(-0.92, 1.0, random()), d = Math.min(9, ...live.map((p) => Math.hypot(p.x - x, p.y - y))), q = Math.min(d, FEEL.space * 1.5) + random() * 0.25 - (Math.hypot(spot.x - x, spot.y - y) < 0.35 ? 0.5 : 0) - covered(x, y, big, room, rules.rage ? 0.16 : 0) * 0.5; if (q > far) { far = q; best = [x, y]; } }
     list.push({ x: best[0], y: best[1], age: 0, life: rules.life * (big ? 1.25 : 1) * lerp(1, 0.82, rules.level), big, gold, b: 0, gone: 0, seed: random(), slack: rules.slack, wander: rules.rage ? 0.16 : 0, pos: v3(0, 0, 0) });
   }

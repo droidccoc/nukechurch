@@ -41,6 +41,8 @@ body[data-mode=idle].play[data-place=package] :is(#playBtn,#openBtn,#naveRow){wi
 /* ---- Leiste unten ---- */
 #tabs button{min-height:48px!important;padding:8px 15px max(8px,calc(env(safe-area-inset-bottom) - var(--rand,20px)*.4))!important;margin:0!important;translate:none!important}
 #tabs button::before,#tabs button::after{display:none!important}#tabs{padding-bottom:7px!important}
+/* Handy: alle Knöpfe passen nebeneinander, die Zahl sitzt auf der Ecke */
+@media (max-width:560px),(max-height:560px){#tabs{gap:3px;padding-top:9px}#tabs button{flex:1 1 auto;justify-content:center;text-align:center;padding-left:8px!important;padding-right:8px!important}#tabs button b{margin:0 auto}#tabs button i{position:absolute;right:0;top:-8px;z-index:1}}
 
 /* ---- Karten zum Kaufen ---- */
 :is(.item,button.card){padding:15px 21px 14px!important;color:#d8c4d0;text-shadow:0 1px 0 #12061f}
@@ -87,5 +89,12 @@ body[data-mode=idle][data-lane=home] #openBtn,body[data-lane=pack] #playBtn,body
 #questBook .q b{grid-column:1/-1;font:700 1.2rem/1.2 var(--info)}#questBook .q i{height:12px;border:1.5px solid var(--see);background:linear-gradient(90deg,#3a7ad0,#ff7a3a) 0/calc(100%*var(--p)) 100% no-repeat,#f6e6c4}
 #questBook .q span{font:700 1.08rem/1 var(--info);color:#5a4a6a;font-variant-numeric:tabular-nums}#questBook .q.done b{color:#1a6a5a;text-decoration:line-through 1.5px rgba(26,106,90,.5)}#questBook .q.done i{background:#3a9a7a}
 #questBook .q.ready b{color:var(--rot)}#questBook .q .pill{grid-column:1/-1;justify-self:end;zoom:1;min-height:40px;padding:7px 16px!important;font-size:1.05rem!important}
+/* Fertige Quest: der Knopf ersetzt den vollen Balken, und die ganze Zeile lässt sich antippen */
+#questBook .q.ready{gap:4px;margin-bottom:6px;padding-bottom:7px}#questBook .q.ready :is(i,span){display:none}#questBook .q.ready .pill{position:static;justify-self:stretch;min-height:50px;font-size:1.3rem!important;filter:none;translate:none}#questBook .q.ready .pill::before{display:none}#questBook .q.ready .pill::after{inset:0;width:auto;height:auto;translate:none;background:none}
 #questBook.live .q .pill{pointer-events:auto}#questBook:not(.live) .q .pill{pointer-events:none}
 body[data-mode=idle][data-lane=quests] #walkHint{bottom:calc(max(var(--in),env(safe-area-inset-bottom)) + 62px)!important;top:auto!important}
+/* Am Computer liegt das aufgeschlagene Quest-Buch bis unten im Bild, dort rückt der Hinweis nach oben, damit er keinen Knopf verdeckt */
+@media (min-width:901px) and (min-height:561px){body[data-mode=idle][data-lane=quests]:has(#questBook.live) #walkHint{bottom:auto!important;top:calc(max(var(--in),env(safe-area-inset-top)) + 84px)!important;max-width:min(86vw,calc(100vw - 560px))}}
+/* Handy: Knöpfe groß genug für den Finger. Den Platz dafür geben Überschrift und Abstände der Seite her. Trophäen einspaltig, damit lange Titel in ihre Karte passen */
+@media (max-width:560px){#hud #trialBtn{min-height:44px}#questBook .leaf.r{padding-top:14px}#questBook .leaf.r .orn{margin-bottom:4px}#questBook h6{margin-bottom:5px;font-size:1.25rem}#questBook .q.ready{margin-bottom:3px;padding-bottom:4px}#questBook .q.ready .pill{min-height:62px}}
+@media (max-width:560px),(max-height:560px){.grid:has(>.cup){grid-template-columns:1fr}}
