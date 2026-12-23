@@ -1,11 +1,11 @@
 // Runde Vorhalle um den Startplatz: vier Bögen führen in den Gang (vorn), zu den Quests (links), zum Tor (hinten) und zum Päckchen (rechts).
-// Dazwischen gebogene Wandstücke mit leuchtenden Nischen, Perlensäulen wie an den Türen, oben ein Ring mit Rippen zu einem Lichtauge,
+// Dazwischen gebogene Wandstücke mit gemalten Tafeln, Perlensäulen wie an den Türen, oben ein Ring mit Rippen zu einem Lichtauge,
 // am Boden ein Kaleidoskop mit Lichtbahnen zu den Bögen. Gebaut in den Maßen der Kirche: Mitte ist der Startplatz, -z ist der Gang.
 import * as THREE from '../raum/three-raum.js';
-import { graded, lancetPath, mergeParts, pipe, shine, v3 } from '../raum/formen.js';
-import { veil } from '../raum/muster.js';
+import { graded, mergeParts, pipe, shine, v3 } from '../raum/formen.js';
 import { makeCanvas, toTex } from '../raum/formen.js';
 import { AURA, flowerOfLife } from './mandala.js';
+import { strip } from './tafel.js';
 
 export const HALL = { r: 3.5, open: [Math.PI / 6, 0.72, Math.PI / 6, 0.72],     // halbe Breite der Bögen als Winkel: Gang, Päckchen, Tor, Quests. Seitlich ohne Bogen, dafür weiter
   spring: 3.3, apex: 4.6, ring: 4.9, top: 7.6 };    // Halbmesser, halbe Breite eines Bogens als Winkel, Höhen über dem Boden
@@ -14,20 +14,17 @@ const at = (a, r, y) => v3(Math.sin(a) * r, y, -Math.cos(a) * r);               
 export function buildHall(shared) {
   const g = new THREE.Group(), add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); g.add(m); return m; }, metal = {}, put = (n, ...q) => (metal[n] ||= []).push(...q);
   const { r, open, spring, apex, ring, top } = HALL, bone = new THREE.MeshLambertMaterial({ color: 0x6e6280, flatShading: true });
-  const walls = [], niches = [];
+  const walls = [];
   for (let k = 0; k < 4; k++) {
     const a0 = k * Math.PI / 2 + open[k], a1 = (k + 1) * Math.PI / 2 - open[(k + 1) % 4], mid = (a0 + a1) / 2;
     // gebogenes Wandstück vom Boden bis zum Ring, innen eine Spitzbogennische mit Farbschleier
     walls.push(new THREE.CylinderGeometry(r + 0.05, r + 0.05, ring, 10, 1, true, Math.PI - a1, a1 - a0).translate(0, ring / 2, 0));
-    const n = new THREE.ShapeGeometry(lancetPath(0.78, 2.4), 6); n.translate(0, 0.7, 0); n.rotateY(-mid); n.translate(...at(mid, r - 0.02, 0).toArray()); if (k === 0 || k === 3) niches.push(n);      // neben dem Tor bleibt die Wand frei
-    if (k === 1 || k === 2) continue;
-    put('gold', pipe(lancetPath(0.9, 2.55).getPoints().map((q) => v3(q.x, q.y + 0.62, 0)), 0.05, 40).rotateY(-mid).translate(...at(mid, r - 0.06, 0).toArray()));
-    put('steel', new THREE.CylinderGeometry(0.1, 0.16, 0.35, 8).translate(...at(mid, r - 0.25, 0.45).toArray()));
+    // statt einer Nische eine gemalte Tafel mit Goldrahmen wie im Päckchen-Raum (tafel.js)
+    const panel = new THREE.Mesh(new THREE.CylinderGeometry(r - 0.06, r - 0.06, 3.7, 6, 1, true, Math.PI - a1 + 0.04, a1 - a0 - 0.08).translate(0, 0.25 + 3.7 / 2, 0), new THREE.MeshBasicMaterial({ map: strip(k + 11), side: THREE.DoubleSide })); g.add(panel);
+    put('gold', ...[0.25, 3.95].map((y) => new THREE.TorusGeometry(r - 0.07, 0.04, 5, 12, a1 - a0 - 0.06).rotateX(Math.PI / 2).rotateY(Math.PI / 2 - a0 - 0.03).translate(0, y, 0)), ...[a0 + 0.04, a1 - 0.04].map((a) => new THREE.CylinderGeometry(0.04, 0.04, 3.7, 6).translate(...at(a, r - 0.07, 0.25 + 3.7 / 2).toArray())));
+
   }
   add(mergeParts(walls, 3.4), graded(new THREE.MeshStandardMaterial({ ...shared.wallTex, side: THREE.DoubleSide }), 'y', [[-1.7, '#1a1238'], [0.2, '#3a2f8a'], [2.2, '#7a4ab0'], [3.2, '#c8627a']]));
-  const glowTex = veil(64, 128, [[0, '#120a2a'], [0.25, '#3a6aff'], [0.45, '#2ac8e0'], [0.62, '#4ad04a'], [0.78, '#ffd23a'], [0.9, '#ff8a2a'], [1, '#fff6e0']], 2.2), nicheMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xb0a0c8, side: THREE.DoubleSide });
-  niches.forEach((n) => { const uv = n.attributes.uv, p = n.attributes.position; n.computeBoundingBox(); const b = n.boundingBox; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5, (p.getY(i) - b.min.y) / (b.max.y - b.min.y)); });
-  add(mergeParts(niches), nicheMat);
   // Säulen an jedem Bogen, Perlen davor, Bögen darüber, Ring und Rippen zum Lichtauge
   for (const k of [0, 2]) for (const s of [-1, 1]) {
     const a = k * Math.PI / 2 + s * open[k];
@@ -54,7 +51,7 @@ export function buildHall(shared) {
     g,
     update(t) {
       disc.rotation.y = t * 0.03; paths.material.opacity = 0.32 + 0.18 * Math.sin(t * 1.6);
-      eye.material.color.setHSL(0.08 + 0.04 * Math.sin(t * 0.3), 0.9, 0.75 + 0.1 * Math.sin(t * 1.2)); nicheMat.color.setScalar(0.65 + 0.15 * Math.sin(t * 0.9));
+      eye.material.color.setHSL(0.08 + 0.04 * Math.sin(t * 0.3), 0.9, 0.75 + 0.1 * Math.sin(t * 1.2));
     },
   };
 }
