@@ -164,6 +164,7 @@ const BONUS = {
   'datasworld.glb': { fx: 'clickSps', v: 0.2 }, 'swag-dogger.glb': { fx: 'crit', v: 3 }, 'objekt10.glb': { fx: 'skill', v: 25 }, 'zyrious.glb': { fx: 'energy', v: 25 },
   'lotto.glb': { fx: 'pkg', v: 8 }, 'orb-of-fes.glb': { fx: 'click', v: 10 }, 'saturn.glb': { fx: 'sps', v: 8 }, 'skyorb.glb': { fx: 'room', m: 5, v: 15 },
   'fastcar.glb': { fx: 'energy', v: 15 }, 'mooher.glb': { fx: 'offline', v: 15 }, 'ifly.glb': { fx: 'sps', v: 15 }, 'horseplay.glb': { fx: 'click', v: 20 },
+  'brine.glb': { fx: 'sps', v: 8 }, 'elaste.glb': { fx: 'click', v: 10 }, 'red-carillon.glb': { fx: 'crit', v: 2 }, 'five-towers.glb': { fx: 'skill', v: 10 },
 };
 const DUP = { common: 8, rare: 20, epic: 45, legendary: 90 };                       // Weihrauch für einen eingeschmolzenen Zwilling. Preis der Stufen: OBJ
 export const RARITY = Object.fromEntries(Object.entries(RARITIES).map(([k, r]) => [k, { ...r, dup: DUP[k] }]));
@@ -183,6 +184,7 @@ export const SETS = [
   { n: 'Lucky Stars', files: ['lotto.glb', 'orb-of-fes.glb', 'saturn.glb', 'skyorb.glb'], two: ['gold', 30], four: ['gold', 100] },
   { n: 'Wild Herd', files: ['fastcar.glb', 'mooher.glb', 'ifly.glb', 'horseplay.glb'], two: ['mach', 20], four: ['mach', 80] },
   { n: 'Radiant Order', files: ['datasworld.glb', 'swag-dogger.glb', 'objekt10.glb', 'zyrious.glb'], two: ['all', 50], four: ['all', 200] },
+  { n: 'Salt City', files: ['brine.glb', 'elaste.glb', 'red-carillon.glb', 'five-towers.glb'], two: ['swipe', 15], four: ['swipe', 60] },
 ];
 export const CANDLE = { cost: 25, sec: 600, mult: 2 };   // Kerze aus Weihrauch: mult-fach auf alles, sec Sekunden lang
 export const DROP = { object: 0.05, signals: 0.65 };     // Inhalt kleiner Päckchen: Anteil Objekt, Anteil Signale, der Rest ist Weihrauch
