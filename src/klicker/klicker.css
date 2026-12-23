@@ -379,6 +379,18 @@ body[data-mode=idle].play #openBtn.wait{height:50px;width:min(250px,64vw)}
 #hud #minor,body[data-mode=room] #hud #minor{flex-direction:row;justify-content:flex-start;gap:12px;margin:2px 0 0;padding-top:2px;border-top:1px solid color-mix(in srgb,var(--glow) 35%,transparent);font-size:.75rem}#hud #minor b{font-size:.8rem}#hud #minor svg{width:12px;height:12px}
 /* Text zum Neustart */
 #ritus{position:fixed;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(max(34px,env(safe-area-inset-top)) + 10px) 20px calc(max(34px,env(safe-area-inset-bottom)) + 26px);opacity:0;pointer-events:none;transition:opacity .5s}#ritus.on{opacity:1}
+/* Wiedergeburt: die Schrift taucht verschwommen aus der Tiefe auf, atmet mit dem Herzschlag (--glow), blitzt beim Aufbruch und schwebt dann */
+#riteName{position:relative;--glow:0;opacity:0;transform:translateY(30px) scale(.9);filter:blur(6px) brightness(.4);transition:opacity 1.4s,transform 2.4s cubic-bezier(.2,.8,.2,1),filter 1.6s}
+#riteName::after{content:'';position:absolute;inset:-20% -6% -40%;pointer-events:none;background:radial-gradient(circle,rgba(190,245,255,.8) 0 2px,transparent 3px) 0 0/38px 46px,radial-gradient(circle,rgba(255,150,210,.6) 0 1.5px,transparent 2.5px) 19px 23px/52px 60px;-webkit-mask:linear-gradient(transparent,#000 30%,#000 60%,transparent);mask:linear-gradient(transparent,#000 30%,#000 60%,transparent);opacity:0;animation:riseBubbles 4s linear infinite;transition:opacity 1s}
+#ritus[data-phase=sink] #riteName{opacity:.35}
+#ritus[data-phase=gather] #riteName{opacity:.9;transform:translateY(8px) scale(.97);filter:blur(1px) brightness(calc(.7 + var(--glow) * .8)) drop-shadow(0 0 calc(4px + var(--glow) * 22px) rgba(106,240,255,.85));animation:tide 3s ease-in-out infinite}
+#ritus[data-phase=burst] #riteName{opacity:1;transform:none;filter:brightness(calc(1 + var(--glow) * .9)) drop-shadow(0 0 calc(8px + var(--glow) * 30px) rgba(106,240,255,.9)) drop-shadow(0 0 calc(var(--glow) * 40px) rgba(255,58,154,.7));animation:reborn 1.1s cubic-bezier(.2,1.4,.4,1),hover 4s ease-in-out 1.1s infinite}
+#ritus[data-phase=burst] #riteName::after,#ritus[data-phase=gather] #riteName::after{opacity:1}
+@keyframes tide{50%{translate:0 -5px;rotate:-.6deg}}
+@keyframes reborn{0%{scale:1.45;filter:brightness(4) blur(3px) drop-shadow(0 0 40px #fff)}60%{scale:.96}100%{scale:1}}
+@keyframes hover{50%{translate:0 -6px}}
+@keyframes riseBubbles{to{background-position:0 -460px,19px -577px}}
+@media (prefers-reduced-motion:reduce){#riteName,#riteName::after{animation:none!important;transition:none}}
 #riteText{margin:0;padding:8px 20px 10px;font-family:var(--info);font-size:1.25rem;text-align:center;color:#fff4d0;background:radial-gradient(closest-side,rgba(6,4,20,.88),rgba(6,4,20,.6) 70%,transparent)}#riteText.big{font:800 2rem Cinzel,serif;color:#ffd970}
 @media (max-height:560px) and (min-width:561px){body[data-mode=idle].play #playBtn{width:150px;height:48px}body[data-mode=idle].play #playBtn .txt{font-size:1.1rem}body[data-mode=idle].play :is(#openBtn:not(.wait),#openBtn.wait){width:158px;height:48px}body[data-mode=idle][data-place=package] #drawer{right:calc(66% + 8px)}#riteName canvas{zoom:.7}}
 .door.unknown span{max-width:min(138px,38vw);text-align:center;text-wrap:balance;line-height:1.2}

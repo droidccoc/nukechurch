@@ -659,7 +659,7 @@ Test over, you won. No reward.|Test vorbei, du hast gewonnen. Keine Belohnung.|T
 Test over, the keeper stands. No reward.|Test vorbei, der Wächter steht noch. Keine Belohnung.|Test terminé, le gardien tient bon. Pas de récompense.
 VICTORY|SIEG|VICTOIRE
 {1} falls: +{2#} signals|{1} fällt: +{2} Signale|{1} tombe : +{2} signaux
-Revived|Wiederbelebt|Ressuscité
+Rebirth|Wiedergeburt|Renaissance
 Watch the revival|Wiederbelebung ansehen|Voir la résurrection
 New balance|Neues Gleichgewicht|Nouvel équilibre
 Your signals and artifacts were converted, you are as far from the next door as before.|Deine Signale und Artefakte wurden umgerechnet. Du bist genauso weit von der nächsten Tür entfernt wie vorher.|Tes signaux et artefacts ont été convertis, tu es aussi loin de la prochaine porte qu’avant.

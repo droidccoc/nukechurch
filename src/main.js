@@ -726,10 +726,10 @@ async function rebootRite(g, then, prize = '') {
   const until = async (ok, tries = 400) => { while (!ok() && tries-- > 0) await pauseFor(50); };
   if (mode === 'room' || mode === 'crypt') { goRoom(0); await until(() => mode === 'idle' && !moving); }               // der Autopilot startet auch aus einem Raum
   await until(() => mode === 'idle' && !moving); moving = true; faceFront(); document.body.classList.add('rite'); naveTo = doors.LAST; await until(() => Math.abs(naveTo - nave) < 0.05, 160);
-  setLetters($('riteName'), 'Revived', 'headHot', innerWidth > 900 ? { max: 520, maxH: 92, tall: 0.12 } : { max: 310, maxH: 58, tall: 0.1 });
+  setLetters($('riteName'), 'Rebirth', 'rebirth', innerWidth > 900 ? { max: 520, maxH: 92, tall: 0.12 } : { max: 310, maxH: 58, tall: 0.1 });
   const cue = [[0, 0, 'rise'], [2.2, 1, 'stage'], [RITE.pop - 0.03, -1, 'drop'], [RITE.pop + 0.1, 2, 'reboot'], [RITE.pop + 2.2, 3, 'reveal']]; let n = 0;
-  const watch = setInterval(() => { const T = altar.rite.t; while (altar.rite.on && n < cue.length && T >= cue[n][0]) { const [, line, sound] = cue[n++]; if (line >= 0) { $('riteText').textContent = RITE_TEXT[line] || prize; $('riteText').classList.toggle('big', line === 3); $('ritus').classList.add('on'); } else flashLevel = calm.matches ? 0 : 0.75; snd(sound, 2); } }, 40);
-  altar.rite.high = camera.aspect > 1 ? 0.08 : 0.42; snd('hand'); await altar.rite.play(g); clearInterval(watch); $('ritus').classList.remove('on'); document.body.classList.remove('rite'); moving = false; then?.();
+  const watch = setInterval(() => { const T = altar.rite.t; $('ritus').dataset.phase = T < 2.2 ? 'sink' : T < RITE.pop ? 'gather' : 'burst'; $('riteName').style.setProperty('--glow', Math.min(1.5, altar.rite.flare).toFixed(2)); /* die Schrift atmet mit dem Herzschlag des Käfigs */ while (altar.rite.on && n < cue.length && T >= cue[n][0]) { const [, line, sound] = cue[n++]; if (line >= 0) { $('riteText').textContent = RITE_TEXT[line] || prize; $('riteText').classList.toggle('big', line === 3); $('ritus').classList.add('on'); } else flashLevel = calm.matches ? 0 : 0.75; snd(sound, 2); } }, 40);
+  altar.rite.high = camera.aspect > 1 ? 0.08 : 0.42; snd('hand'); await altar.rite.play(g); clearInterval(watch); $('ritus').classList.remove('on'); delete $('ritus').dataset.phase; document.body.classList.remove('rite'); moving = false; then?.();
 }
 /** Das große Tor geht auf: hinaus ins Freie, dann die letzte Seite */
 async function leaveRite() {

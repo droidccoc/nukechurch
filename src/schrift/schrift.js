@@ -34,6 +34,7 @@ const STYLES = {
   // Überschriften in Fenstern, am Altar und am Tor. headHot = in Glut
   head: { art: 'type', font: '800 % Cinzel, serif', texture: 'bone', colors: [[0, '#fff8f2'], [0.5, '#e4cdc6'], [1, '#a58490']], line: '#160824', lit: '#80607a', base: '#3b2456', dark: '#0d0616', halo: 0.32 },
   headHot: { art: 'type', font: '900 % Cinzel, serif', texture: 'ember', colors: [[0, '#fff2a8'], [0.45, '#ff9a3a'], [1, '#d8281a']], line: '#160406', lit: '#5a6a80', base: '#1c222e', dark: '#0a0c12', halo: 0.32 },
+  rebirth: { art: 'type', font: '900 % Cinzel, serif', texture: 'waves', colors: [[0, '#f0ffff'], [0.4, '#6af0ff'], [0.75, '#4a6aff'], [1, '#ff3a9a']], line: '#020818', lit: '#ff5ab4', base: '#0a1040', dark: '#02040e', halo: 0.36 },      // Wiedergeburt: leuchtet wie Tiefseelicht
   sealed: { art: 'type', font: '400 % "IM Fell English SC", serif', texture: 'stone', colors: [[0, '#a8adc0'], [1, '#5a5f74']], line: '#0c0c16', lit: '#3a3f54', base: '#181a28', dark: '#0a0a12', halo: 0.3, rim: 0.05 },
   // Objektnamen je Seltenheit
   common: { art: 'type', font: '800 % Cinzel, serif', texture: 'stone', colors: [[0, '#f6f9ff'], [0.5, '#c2cede'], [1, '#7a8aa4']], line: '#141a28', lit: '#5d7488', base: '#1b2634', dark: '#0c1016', halo: 0.32 },
